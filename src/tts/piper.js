@@ -24,6 +24,15 @@ const defaultWorker = () => new Worker(new URL('./worker.js', import.meta.url))
  * The worker owns its URLs: init carries only the voice key, and the worker derives the model
  * directory from its own location (code-scanning #2 and #3) — nothing a message carries can
  * choose what code or model the worker loads.
+ *
+ * @param voice
+ * @param root0
+ * @param root0.createWorker
+ * @param root0.getContext
+ * @param root0.loadTimeoutMs
+ * @param root0.maxPhrases
+ * @param root0.retryIntervalMs
+ * @param root0.sayTimeoutMs
  */
 export function piperEngine(voice, { createWorker = defaultWorker, getContext = sharedContext, loadTimeoutMs = 60000, maxPhrases = 50, retryIntervalMs = 10 * 60000, sayTimeoutMs = 20000 } = {}) {
 	let worker = null
@@ -60,12 +69,11 @@ export function piperEngine(voice, { createWorker = defaultWorker, getContext = 
 				answered = true
 				clearTimeout(timer)
 				if (disposed) {
-					ok = false}
-				
-				else if (ok) {
+					ok = false
+				} else if (ok) {
 					ready = Promise.resolve(true)
 					retryAt = Infinity
-				} else {lose()}
+				} else { lose() }
 				resolve(ok)
 			}
 			abandon = () => answer(false)
@@ -74,15 +82,12 @@ export function piperEngine(voice, { createWorker = defaultWorker, getContext = 
 				worker.onerror = () => answer(false)
 				worker.onmessage = ({ data }) => {
 					if (data.type === 'ready') {
-						answer(true)}
-					
-					else if (data.type === 'failed') {
-						answer(false)}
-					
-					else if (data.type === 'audio') {
-						pending.get(data.id)?.resolve({ pcm: data.pcm, sampleRate: data.sampleRate })}
-					
-					else if (data.type === 'error') {
+						answer(true)
+					} else if (data.type === 'failed') {
+						answer(false)
+					} else if (data.type === 'audio') {
+						pending.get(data.id)?.resolve({ pcm: data.pcm, sampleRate: data.sampleRate })
+					} else if (data.type === 'error') {
 						pending.get(data.id)?.reject(new Error(data.error))
 					}
 				}
@@ -93,6 +98,9 @@ export function piperEngine(voice, { createWorker = defaultWorker, getContext = 
 		})
 	}
 
+	/**
+	 *
+	 */
 	function available() {
 		if (ready === null) {
 			// the first load, which warmUp starts, is awaited by every caller
@@ -104,6 +112,10 @@ export function piperEngine(voice, { createWorker = defaultWorker, getContext = 
 		return ready
 	}
 
+	/**
+	 *
+	 * @param text
+	 */
 	function prepare(text) {
 		let audio = phrases.get(text)
 		if (audio) {

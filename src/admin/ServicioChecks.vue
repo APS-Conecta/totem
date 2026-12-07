@@ -2,10 +2,11 @@
 <template>
 	<fieldset class="totem-fieldset">
 		<legend>{{ legend }}</legend>
-		<NcCheckboxRadioSwitch v-for="servicio in servicios"
+		<NcCheckboxRadioSwitch
+			v-for="servicio in servicios"
 			:key="servicio.id"
-			:model-value="modelValue.includes(servicio.id)"
-			@update:model-value="toggle(servicio.id, $event)">
+			:modelValue="modelValue.includes(servicio.id)"
+			@update:modelValue="toggle(servicio.id, $event)">
 			{{ servicio.name }}
 		</NcCheckboxRadioSwitch>
 	</fieldset>
@@ -23,6 +24,7 @@ export default {
 		servicios: { type: Array, required: true },
 		modelValue: { type: Array, required: true },
 	},
+
 	emits: ['update:modelValue'],
 	methods: {
 		toggle(servicioId, checked) {

@@ -1,7 +1,7 @@
+import { mount } from '@vue/test-utils'
 // @vitest-environment jsdom
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
 import BoxView from './BoxView.vue'
 import { box } from '../api.js'
 
@@ -64,14 +64,16 @@ describe('the box picker', () => {
 })
 
 /** A server state with nothing held, overridable per test. */
-const idle = (extra = {}) => ({
-	box: STATE_BOXES[0],
-	current: null,
-	waiting: [],
-	next: null,
-	why: 'No hay turnos en espera en las unidades de esta ventanilla.',
-	...extra,
-})
+function idle(extra = {}) {
+	return {
+		box: STATE_BOXES[0],
+		current: null,
+		waiting: [],
+		next: null,
+		why: 'No hay turnos en espera en las unidades de esta ventanilla.',
+		...extra,
+	}
+}
 
 async function choose(label = 'Box 3') {
 	await open()
@@ -130,7 +132,7 @@ describe('restoring the remembered box', () => {
 
 	it('works when storage throws', async () => {
 		// Only this page's key is blocked: Nextcloud's own components keep their storage.
-		const blocking = (original) => function (key, ...rest) {
+		const blocking = (original) => function(key, ...rest) {
 			if (key === 'totem.box') {
 				throw new Error('blocked')
 			}
@@ -166,16 +168,18 @@ describe('Cambiar ventanilla', () => {
 })
 
 const unixNow = () => Math.floor(Date.now() / 1000)
-const called = (extra = {}) => ({
-	id: 41,
-	label: 'FAR-P-014',
-	servicio: 'Farmacia',
-	color: '#1e88e5',
-	preferente: false,
-	estado: 'called',
-	since: unixNow() - 5,
-	...extra,
-})
+function called(extra = {}) {
+	return {
+		id: 41,
+		label: 'FAR-P-014',
+		servicio: 'Farmacia',
+		color: '#1e88e5',
+		preferente: false,
+		estado: 'called',
+		since: unixNow() - 5,
+		...extra,
+	}
+}
 
 describe('the current turno', () => {
 	it('shows its label, servicio and a Llamado clock that keeps counting', async () => {

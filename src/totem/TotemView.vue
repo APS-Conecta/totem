@@ -1,8 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup>
 import { loadState } from '@nextcloud/initial-state'
-import NcButton from '@nextcloud/vue/components/NcButton'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import NcButton from '@nextcloud/vue/components/NcButton'
 import { issueTurno, messageFrom, publicServicios, warnError } from '../api.js'
 import { readableOn } from '../lib/color.js'
 import { poll } from '../lib/poll.js'
@@ -34,6 +34,9 @@ const shown = computed(() => servicios.value.slice(currentPage.value * PAGE_SIZE
 
 // The servicios, kept fresh; the same poll tells whether the server can be reached.
 let polling = null
+/**
+ *
+ */
 function startPolling() {
 	polling?.stop()
 	polling = poll({
@@ -51,6 +54,9 @@ function startPolling() {
 startPolling()
 
 // A patient may walk away mid-question or on a later page: the next one must not find their servicio or page.
+/**
+ *
+ */
 function watchIdle() {
 	clearTimeout(idle)
 	if (step.value === 'question' || (step.value === 'home' && currentPage.value > 0)) {
@@ -71,10 +77,18 @@ const tooSoon = (event) => event.timeStamp - screenShownAt < DOUBLE_TAP_MS
 
 // A screen comes into view by a tap, or with nobody tapping (a timer, the offline notice clearing): then its window
 // starts now, on the same timeline.
+/**
+ *
+ * @param event
+ */
 function startWindow(event) {
 	screenShownAt = event?.timeStamp ?? performance.now()
 }
 
+/**
+ *
+ * @param event
+ */
 function goHome(event) {
 	departures += 1
 	clearInterval(countdown)
@@ -86,6 +100,11 @@ function goHome(event) {
 	startWindow(event)
 }
 
+/**
+ *
+ * @param s
+ * @param event
+ */
 function choose(s, event) {
 	if (tooSoon(event)) {
 		return
@@ -104,6 +123,11 @@ watch(offline, (isOffline) => {
 	}
 })
 
+/**
+ *
+ * @param preferente
+ * @param event
+ */
 async function answer(preferente, event) {
 	if (issuing.value || tooSoon(event)) {
 		return
@@ -150,6 +174,10 @@ async function answer(preferente, event) {
 }
 
 // The root's pointerdown runs before the pager's click, so a page turn arms the idle return itself.
+/**
+ *
+ * @param to
+ */
 function turnPage(to) {
 	page.value = to
 	watchIdle()
@@ -195,10 +223,18 @@ onBeforeUnmount(() => {
 						</NcButton>
 					</div>
 					<div v-if="pageCount > 1" class="t-pager">
-						<NcButton size="large" class="t-pagebtn" :disabled="currentPage === 0" @click="turnPage(currentPage - 1)">
+						<NcButton
+							size="large"
+							class="t-pagebtn"
+							:disabled="currentPage === 0"
+							@click="turnPage(currentPage - 1)">
 							Anterior
 						</NcButton>
-						<NcButton size="large" class="t-pagebtn" :disabled="currentPage >= pageCount - 1" @click="turnPage(currentPage + 1)">
+						<NcButton
+							size="large"
+							class="t-pagebtn"
+							:disabled="currentPage >= pageCount - 1"
+							@click="turnPage(currentPage + 1)">
 							Siguiente
 						</NcButton>
 					</div>
@@ -209,7 +245,11 @@ onBeforeUnmount(() => {
 				<template v-else-if="step === 'question'">
 					<header class="t-band" :style="{ background: servicio.color, color: readableOn(servicio.color) }">
 						<span>{{ servicio.name }}</span>
-						<NcButton size="large" variant="tertiary" class="t-back" @click="goHome">
+						<NcButton
+							size="large"
+							variant="tertiary"
+							class="t-back"
+							@click="goHome">
 							‹ Volver
 						</NcButton>
 					</header>
@@ -223,10 +263,21 @@ onBeforeUnmount(() => {
 						¿Tiene 60 años o más, una discapacidad o cuida a una persona con discapacidad?
 					</div>
 					<div v-if="!problem" class="t-choices">
-						<NcButton size="large" variant="primary" alignment="start" class="t-choice" :disabled="issuing" @click="answer(true, $event)">
+						<NcButton
+							size="large"
+							variant="primary"
+							alignment="start"
+							class="t-choice"
+							:disabled="issuing"
+							@click="answer(true, $event)">
 							Sí
 						</NcButton>
-						<NcButton size="large" alignment="start" class="t-choice" :disabled="issuing" @click="answer(false, $event)">
+						<NcButton
+							size="large"
+							alignment="start"
+							class="t-choice"
+							:disabled="issuing"
+							@click="answer(false, $event)">
 							No
 						</NcButton>
 					</div>

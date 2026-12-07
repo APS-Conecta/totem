@@ -1,15 +1,17 @@
 import { describe, expect, it, vi } from 'vitest'
 import { browserEngine, speak } from './voice.js'
 
-const engine = (name, { available = true, fails = false } = {}) => ({
-	name,
-	available: vi.fn(async () => available),
-	say: vi.fn(async () => {
-		if (fails) {
-			throw new Error(name + ' failed')
-		}
-	}),
-})
+function engine(name, { available = true, fails = false } = {}) {
+	return {
+		name,
+		available: vi.fn(async () => available),
+		say: vi.fn(async () => {
+			if (fails) {
+				throw new Error(name + ' failed')
+			}
+		}),
+	}
+}
 
 describe('speak', () => {
 	it('says the phrase twice, because a room is noisy and a voice is gone once spoken', async () => {

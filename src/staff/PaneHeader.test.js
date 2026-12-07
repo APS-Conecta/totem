@@ -1,7 +1,7 @@
+import { mount } from '@vue/test-utils'
 // @vitest-environment jsdom
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest'
-import { mount } from '@vue/test-utils'
 import PaneHeader from './PaneHeader.vue'
 
 describe('the header of a section', () => {

@@ -167,12 +167,14 @@ async function withWorkers(run) {
 			this.terminated = false
 			workers.push(this)
 		}
+
 		postMessage(message) {
 			if (message.type === 'init') {
 				this.voice = message.voice
 				queueMicrotask(() => this.onmessage({ data: { type: 'ready' } }))
 			}
 		}
+
 		terminate() { this.terminated = true }
 	})
 	try {
@@ -217,4 +219,3 @@ describe('warmUp', () => {
 		expect(workers).toEqual([])
 	}))
 })
-

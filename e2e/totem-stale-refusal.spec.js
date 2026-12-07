@@ -18,11 +18,19 @@ test.beforeEach(async ({ page }) => {
 		return `Farmacia ${id}`
 	} })
 	other = await call(page, 'POST', '/apps/totem/servicios', {
-		name: `Dental ${run}`, prefix: `${run.slice(-3)}D`, color: '#0b6e69', opens: '00:00', closes: '23:59', dailyQuota: null,
+		name: `Dental ${run}`,
+		prefix: `${run.slice(-3)}D`,
+		color: '#0b6e69',
+		opens: '00:00',
+		closes: '23:59',
+		dailyQuota: null,
 	})
 	// A totem that offers exactly these two, so another run's unidades never land on its page.
 	kioskTotem = await call(page, 'POST', '/apps/totem/totems', {
-		name: `Tótem ${run}`, servicioIds: [w.servicio.id, other.id], printerHost: '', printerPort: 9100,
+		name: `Tótem ${run}`,
+		servicioIds: [w.servicio.id, other.id],
+		printerHost: '',
+		printerPort: 9100,
 	})
 })
 

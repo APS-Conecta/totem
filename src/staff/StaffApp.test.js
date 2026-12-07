@@ -1,8 +1,8 @@
+import { loadState } from '@nextcloud/initial-state'
+import { mount } from '@vue/test-utils'
 // @vitest-environment jsdom
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
-import { loadState } from '@nextcloud/initial-state'
 import StaffApp from './StaffApp.vue'
 
 vi.mock('@nextcloud/initial-state', () => ({ loadState: vi.fn() }))

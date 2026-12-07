@@ -2,7 +2,12 @@
 
 // Shared by the admin component tests; not part of the bundle.
 
-/** The control a visible name belongs to, found the way a person finds it: by the text, through <label for> or aria-labelledby. */
+/**
+ * The control a visible name belongs to, found the way a person finds it: by the text, through <label for> or aria-labelledby.
+ *
+ * @param wrapper
+ * @param text
+ */
 export function field(wrapper, text) {
 	const label = wrapper.findAll('label').find((candidate) => candidate.text().startsWith(text))
 	if (label) {

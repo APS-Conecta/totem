@@ -15,7 +15,8 @@
 
 			<div class="totem-stats__bar">
 				<div class="totem-stats__seg" role="group" aria-label="Período">
-					<NcButton v-for="option in KINDS"
+					<NcButton
+						v-for="option in KINDS"
 						:key="option.value"
 						:pressed="kind === option.value"
 						:variant="kind === option.value ? 'primary' : 'secondary'"
@@ -51,12 +52,13 @@
 
 				<section>
 					<h3>Sectores <small>Unidades marcadas como sector</small></h3>
-					<StatsTable v-if="sectorRows.length"
+					<StatsTable
+						v-if="sectorRows.length"
 						caption="Tickets por sector"
-						first-heading="Sector"
+						firstHeading="Sector"
 						:rows="sectorRows"
 						:foot="{ label: 'Total sectores', figure: board.sectores.total }"
-						:selected-key="selectedKey"
+						:selectedKey="selectedKey"
 						@select="selectedKey = $event" />
 					<p v-else class="totem-pane__state">
 						Ninguna unidad está marcada como sector. Márquela en Configuración, en Unidades.
@@ -65,12 +67,13 @@
 
 				<section>
 					<h3>Otras unidades</h3>
-					<StatsTable v-if="unidadRows.length"
+					<StatsTable
+						v-if="unidadRows.length"
 						caption="Tickets por unidad"
-						first-heading="Unidad"
+						firstHeading="Unidad"
 						:rows="unidadRows"
 						:foot="{ label: 'Total otras unidades', figure: board.servicios.total }"
-						:selected-key="selectedKey"
+						:selectedKey="selectedKey"
 						@select="selectedKey = $event" />
 					<p v-else class="totem-pane__state">
 						No hay otras unidades.
@@ -79,11 +82,12 @@
 
 				<section v-if="board.period.kind !== 'day'">
 					<h3>Por día</h3>
-					<StatsTable caption="Tickets por día"
-						first-heading="Día"
+					<StatsTable
+						caption="Tickets por día"
+						firstHeading="Día"
 						:rows="dayRows"
 						:foot="{ label: 'Total del período', figure: board.total }"
-						:selected-key="selectedKey"
+						:selectedKey="selectedKey"
 						@select="selectedKey = $event" />
 				</section>
 			</template>
@@ -95,7 +99,8 @@
 		</div>
 	</NcAppContent>
 
-	<NcAppSidebar v-if="selected"
+	<NcAppSidebar
+		v-if="selected"
 		:key="selected.key"
 		:name="selected.label"
 		:subname="label"
@@ -109,12 +114,12 @@ import NcAppContent from '@nextcloud/vue/components/NcAppContent'
 import NcAppSidebar from '@nextcloud/vue/components/NcAppSidebar'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
-import { messageFrom, stats, warnError } from '../api.js'
 import PaneHeader from '../staff/PaneHeader.vue'
-import { dayLabel, periodLabel } from './format.js'
 import StatsDetail from './StatsDetail.vue'
 import StatsFigures from './StatsFigures.vue'
 import StatsTable from './StatsTable.vue'
+import { messageFrom, stats, warnError } from '../api.js'
+import { dayLabel, periodLabel } from './format.js'
 
 const KINDS = [
 	{ value: 'day', label: 'Día' },
@@ -128,26 +133,33 @@ export default {
 	data() {
 		return { KINDS, kind: 'week', board: null, error: '', selectedKey: null }
 	},
+
 	computed: {
 		label() {
 			return periodLabel(this.board.period)
 		},
+
 		csvUrl() {
 			return stats.csvUrl(this.board.period.kind, this.board.period.from)
 		},
+
 		isEmpty() {
 			return this.board.total.total.emitidos === 0
 		},
+
 		sectorRows() {
 			return this.unidadRowsOf(this.board.sectores)
 		},
+
 		unidadRows() {
 			return this.unidadRowsOf(this.board.servicios)
 		},
+
 		dayRows() {
 			const { days, period } = this.board
 			return days.map((d) => ({ key: `d-${d.day}`, label: dayLabel(d.day), future: d.day > period.today, figure: d }))
 		},
+
 		/** The row whose detail is open: still shown when the new period has it, gone when it has not (a day). */
 		selected() {
 			if (!this.board) {
@@ -156,24 +168,35 @@ export default {
 			return [...this.sectorRows, ...this.unidadRows, ...this.dayRows].find((row) => row.key === this.selectedKey && !row.future) ?? null
 		},
 	},
+
 	mounted() {
 		this.load('week', undefined)
 	},
+
 	methods: {
 		unidadRowsOf(block) {
 			return block.rows.map((r) => ({ key: `u-${r.id}`, label: r.name, color: r.color, off: !r.active, figure: r }))
 		},
+
 		choose(kind) {
 			this.kind = kind
 			this.load(kind, undefined)
 		},
+
 		go(date) {
 			this.load(this.board.period.kind, date)
 		},
+
 		reload() {
 			this.load(this.kind, this.board ? this.board.period.from : undefined)
 		},
-		/** The answer to the latest question is the one shown: an earlier one that arrives late is dropped. */
+
+		/**
+		 * The answer to the latest question is the one shown: an earlier one that arrives late is dropped.
+		 *
+		 * @param kind
+		 * @param date
+		 */
 		async load(kind, date) {
 			const ticket = (this.ticket = (this.ticket ?? 0) + 1)
 			try {
@@ -195,6 +218,7 @@ export default {
 	},
 }
 </script>
+
 <style scoped>
 .totem-stats__bar {
 	display: flex;

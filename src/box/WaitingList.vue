@@ -2,11 +2,13 @@
 <template>
 	<div class="totem-waiting totem-side">
 		<ul v-if="waiting.length" class="totem-waiting__rows">
-			<li v-for="turno in waiting"
+			<li
+				v-for="turno in waiting"
 				:key="turno.id"
 				class="totem-waiting__row"
 				:class="{ 'totem-waiting__row--next': turno.id === nextId }">
-				<span :data-kind="turno.preferente ? 'P' : 'G'"
+				<span
+					:data-kind="turno.preferente ? 'P' : 'G'"
 					class="totem-waiting__kind"
 					:class="{ 'totem-waiting__kind--p': turno.preferente }">{{ turno.preferente ? 'P' : 'G' }}</span>
 				<span>{{ turno.label }}</span>

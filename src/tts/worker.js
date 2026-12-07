@@ -9,6 +9,11 @@ import { feedsFor, ttsBase, VOICES } from './feeds.js'
 let session = null
 let config = null
 
+/**
+ *
+ * @param root0
+ * @param root0.voice
+ */
 async function load({ voice }) {
 	const model = VOICES[voice]
 	if (!model) {
@@ -24,7 +29,12 @@ async function load({ voice }) {
 	session = await self.ort.InferenceSession.create(bytes, { executionProviders: ['wasm'] })
 }
 
-/** Text to the model's phoneme ids, through the espeak-ng voice the model was trained with. */
+/**
+ * Text to the model's phoneme ids, through the espeak-ng voice the model was trained with.
+ *
+ * @param text
+ * @param base
+ */
 function phonemize(text, base) {
 	return new Promise((resolve, reject) => {
 		self.createPiperPhonemize({
@@ -36,6 +46,11 @@ function phonemize(text, base) {
 	})
 }
 
+/**
+ *
+ * @param text
+ * @param base
+ */
 async function synthesize(text, base) {
 	const ids = await phonemize(text, base)
 	const feeds = {}

@@ -1,6 +1,6 @@
 import axios from '@nextcloud/axios'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { admin, issueTurno, publicServicios, readFeed, box, stats } from './api.js'
+import { admin, box, issueTurno, publicServicios, readFeed, stats } from './api.js'
 
 vi.mock('@nextcloud/axios', () => ({ default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() } }))
 vi.mock('@nextcloud/router', () => ({ generateUrl: (path) => '/index.php' + path }))

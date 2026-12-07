@@ -13,7 +13,8 @@
 		</div>
 	</NcAppContent>
 
-	<NcAppSidebar v-if="editing"
+	<NcAppSidebar
+		v-if="editing"
 		:key="sidebarKey"
 		:name="sidebarName"
 		:subname="sidebarSubname"
@@ -48,6 +49,7 @@ export default {
 		/** Changes with the record, so the sidebar remounts and a half-armed confirmation cannot cross over. */
 		sidebarKey: { type: [String, Number], default: 'new' },
 	},
+
 	emits: ['new', 'close'],
 }
 </script>

@@ -2,7 +2,11 @@
 
 const pad = (n) => String(n).padStart(2, '0')
 
-/** The time of day of a Unix timestamp, HH:MM. */
+/**
+ * The time of day of a Unix timestamp, HH:MM.
+ *
+ * @param seconds
+ */
 function clock(seconds) {
 	const date = new Date(seconds * 1000)
 	return `${pad(date.getHours())}:${pad(date.getMinutes())}`

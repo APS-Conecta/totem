@@ -28,7 +28,7 @@ async function recordVoiceBuffers(room) {
 	await room.addInitScript(() => {
 		window.__voiceBuffers = []
 		const create = AudioContext.prototype.createBufferSource
-		AudioContext.prototype.createBufferSource = function () {
+		AudioContext.prototype.createBufferSource = function() {
 			const source = create.call(this)
 			const start = source.start.bind(source)
 			source.start = (...args) => {

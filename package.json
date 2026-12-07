@@ -1,17 +1,20 @@
 {
     "name": "totem",
     "version": "0.4.1",
+    "private": true,
     "description": "Totem de turnos para la atención de CESFAM, CECOSF y SAPU",
     "license": "AGPL-3.0-or-later",
-    "private": true,
     "scripts": {
         "build": "webpack --node-env production --progress",
         "dev": "webpack --node-env development --progress",
-        "watch": "webpack --node-env development --progress --watch",
-        "test": "vitest run",
+        "e2e": "playwright test",
         "lint-js": "eslint",
-        "e2e": "playwright test"
+        "test": "vitest run",
+        "watch": "webpack --node-env development --progress --watch"
     },
+    "browserslist": [
+        "extends @nextcloud/browserslist-config"
+    ],
     "dependencies": {
         "@nextcloud/axios": "^2.5.0",
         "@nextcloud/initial-state": "^3.0.0",
@@ -44,9 +47,6 @@
         "webpack": "^5.113.0",
         "webpack-cli": "^6.0.1"
     },
-    "browserslist": [
-        "extends @nextcloud/browserslist-config"
-    ],
     "engines": {
         "node": "^20.0.0 || ^22.0.0 || ^24.0.0"
     }

@@ -6,19 +6,38 @@
 const WEEKDAYS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado']
 const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 
-/** A Y-m-d day as a UTC date, so the machine's time zone never moves it. */
+/**
+ * A Y-m-d day as a UTC date, so the machine's time zone never moves it.
+ *
+ * @param day
+ */
 const parse = (day) => new Date(day + 'T00:00:00Z')
 
-/** A whole number with a dot between thousands, as es-CL writes it. */
+/**
+ * A whole number with a dot between thousands, as es-CL writes it.
+ *
+ * @param n
+ */
 export const count = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.')
 
-/** "lun, 19 oct". */
+/**
+ * "lun, 19 oct".
+ *
+ * @param day
+ */
 export function dayLabel(day) {
 	const d = parse(day)
 	return `${WEEKDAYS[d.getUTCDay()].slice(0, 3)}, ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()].slice(0, 3)}`
 }
 
-/** What the arrows are moving over: "Semana del 19 al 25 de octubre de 2026". */
+/**
+ * What the arrows are moving over: "Semana del 19 al 25 de octubre de 2026".
+ *
+ * @param root0
+ * @param root0.kind
+ * @param root0.from
+ * @param root0.to
+ */
 export function periodLabel({ kind, from, to }) {
 	const a = parse(from)
 	const b = parse(to)

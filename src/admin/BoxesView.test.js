@@ -1,7 +1,7 @@
+import { flushPromises, mount } from '@vue/test-utils'
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
 
 vi.mock('../api.js', async (importActual) => ({
 	...(await importActual()),
@@ -11,8 +11,8 @@ vi.mock('../api.js', async (importActual) => ({
 	},
 }))
 
-import { admin } from '../api.js'
 import BoxesView from './BoxesView.vue'
+import { admin } from '../api.js'
 import { field } from './test-helpers.js'
 
 const FARMACIA = { id: 1, name: 'Farmacia', prefix: 'FAR', color: '#0b6e4f', opens: '07:30', closes: '16:30', dailyQuota: null, active: true }

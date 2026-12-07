@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <template>
 	<div class="totem-stats__figures" role="group" aria-label="Totales del período">
-		<div v-for="(figure, index) in figures"
+		<div
+			v-for="(figure, index) in figures"
 			:key="figure.label"
 			class="totem-stats__figure"
 			:class="{ 'totem-stats__figure--main': index === 0 }">
@@ -24,6 +25,7 @@ export default {
 	props: {
 		total: { type: Object, required: true },
 	},
+
 	computed: {
 		figures() {
 			const { preferente, general, total } = this.total

@@ -24,10 +24,12 @@ const WHITE = 'rgb(255, 255, 255)'
 const BLACK = 'rgb(0, 0, 0)'
 
 /** The colours the browser prints the paper ticket in: the page's background, the paper's, and its text's. */
-const paperColours = (screen) => screen.evaluate(() => {
-	const paper = getComputedStyle(document.querySelector('.paper'))
-	return { page: getComputedStyle(document.body).backgroundColor, paper: paper.backgroundColor, text: paper.color }
-})
+function paperColours(screen) {
+	return screen.evaluate(() => {
+		const paper = getComputedStyle(document.querySelector('.paper'))
+		return { page: getComputedStyle(document.body).backgroundColor, paper: paper.backgroundColor, text: paper.color }
+	})
+}
 
 let w
 let totems
@@ -49,7 +51,11 @@ test.afterEach(async ({ page }) => {
 /** A totem for this run's unidad, with the fake printer (or another address) as its printer. */
 async function totem(page, over = {}) {
 	const created = await call(page, 'POST', '/apps/totem/totems', {
-		name: `Tótem ${w.prefix}`, servicioIds: [w.servicio.id], printerHost: 'printer', printerPort: 9100, ...over,
+		name: `Tótem ${w.prefix}`,
+		servicioIds: [w.servicio.id],
+		printerHost: 'printer',
+		printerPort: 9100,
+		...over,
 	})
 	totems.push(created)
 	return created
@@ -127,7 +133,12 @@ test('the default kiosk prints nothing on the server', async ({ browser }) => {
 
 test('a totem that lists unidades refuses a ticket for another one', async ({ page, browser }) => {
 	const other = await call(page, 'POST', '/apps/totem/servicios', {
-		name: `Otra ${w.prefix}`, prefix: w.prefix.startsWith('Z') ? 'Y' + w.prefix.slice(1) : 'Z' + w.prefix.slice(1), color: '#6b46c1', opens: '00:00', closes: '23:59', dailyQuota: null,
+		name: `Otra ${w.prefix}`,
+		prefix: w.prefix.startsWith('Z') ? 'Y' + w.prefix.slice(1) : 'Z' + w.prefix.slice(1),
+		color: '#6b46c1',
+		opens: '00:00',
+		closes: '23:59',
+		dailyQuota: null,
 	})
 	try {
 		const kiosk = await totem(page)
@@ -246,7 +257,12 @@ test.describe('on the totem screen', () => {
 
 	test('a totem only shows the unidades it offers', async ({ page, browser }) => {
 		const other = await call(page, 'POST', '/apps/totem/servicios', {
-			name: `Otra ${w.prefix}`, prefix: w.prefix.startsWith('Z') ? 'Y' + w.prefix.slice(1) : 'Z' + w.prefix.slice(1), color: '#6b46c1', opens: '00:00', closes: '23:59', dailyQuota: null,
+			name: `Otra ${w.prefix}`,
+			prefix: w.prefix.startsWith('Z') ? 'Y' + w.prefix.slice(1) : 'Z' + w.prefix.slice(1),
+			color: '#6b46c1',
+			opens: '00:00',
+			closes: '23:59',
+			dailyQuota: null,
 		})
 		try {
 			const own = await totem(page)

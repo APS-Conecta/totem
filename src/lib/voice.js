@@ -7,6 +7,13 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
  * can. An engine is `{ name, available(), say(text, volume) }`; an unavailable or failing one
  * hands over to the next. Answers the name of the engine that spoke, or null when none could:
  * the chime, the pulsing frame and the caption still announce, so this never throws.
+ *
+ * @param text
+ * @param root0
+ * @param root0.engines
+ * @param root0.volume
+ * @param root0.pauseMs
+ * @param root0.times
  */
 export async function speak(text, { engines, volume, pauseMs = 700, times = 2 }) {
 	if (volume <= 0) {
@@ -37,6 +44,9 @@ const spanish = (voices) => voices.find((v) => /^es[-_]CL/i.test(v.lang)) ?? voi
  * The voices `synth` has. Chromium-based browsers commonly answer the first getVoices() with an
  * empty list, load it in the background and then fire voiceschanged: an empty list waits for
  * that event, at most `ms`, so a browser that never fires it still answers.
+ *
+ * @param synth
+ * @param ms
  */
 function loadedVoices(synth, ms = 1000) {
 	const voices = synth.getVoices()

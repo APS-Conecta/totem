@@ -11,11 +11,20 @@ export { messageFrom, safeError, warnError }
 const url = (path) => generateUrl('/apps/totem' + path)
 const data = (response) => response.data
 
-/** The totem's calls: anonymous. */
+/**
+ * The totem's calls: anonymous.
+ *
+ * @param totem
+ */
 export const publicServicios = (totem) => axios.get(url('/public/servicios'), { params: { totem } }).then(data)
 export const issueTurno = (servicioId, preferente, totem) => axios.post(url('/turnos'), { servicioId, preferente, totem }).then(data)
 
-/** The display's poll: the llamados after `since`. */
+/**
+ * The display's poll: the llamados after `since`.
+ *
+ * @param slug
+ * @param since
+ */
 export const readFeed = (slug, since) => axios.get(url(`/display/${slug}/feed`), { params: { since } }).then(data)
 
 const ACTIONS = ['call', 'recall', 'start', 'finish', 'absent']
@@ -38,7 +47,13 @@ export const stats = {
 	csvUrl: (kind, date) => url('/stats/csv') + '?' + new URLSearchParams({ kind, date }),
 }
 
-/** One shape for the three admin lists: save(null, body) creates, save(id, body) updates. */
+/**
+ * One shape for the three admin lists: save(null, body) creates, save(id, body) updates.
+ *
+ * @param name
+ * @param root0
+ * @param root0.deletable
+ */
 function resource(name, { deletable }) {
 	return {
 		list: () => axios.get(url('/' + name)).then(data),
@@ -54,7 +69,11 @@ export const admin = {
 	pantallas: resource('pantallas', { deletable: true }),
 	totems: {
 		...resource('totems', { deletable: true }),
-		/** Print a sample ticket at the totem's network printer. */
+		/**
+		 * Print a sample ticket at the totem's network printer.
+		 *
+		 * @param id
+		 */
 		testPrint: (id) => axios.post(url(`/totems/${id}/test-print`)).then(data),
 	},
 }

@@ -1,7 +1,7 @@
+import { mount } from '@vue/test-utils'
 // @vitest-environment jsdom
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { afterEach, describe, expect, it } from 'vitest'
-import { mount } from '@vue/test-utils'
 import ConfigSection from './ConfigSection.vue'
 
 const SLOTS = { list: '<table id="the-list" />', form: '<form id="the-form" />' }

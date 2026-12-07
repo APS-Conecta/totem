@@ -8,6 +8,12 @@
 
 const { expect } = require('@playwright/test')
 
+/**
+ *
+ * @param page
+ * @param user
+ * @param password
+ */
 async function login(page, user = 'admin', password = 'admin') {
 	await page.goto('/login')
 	await page.fill('input[name=user]', user)
@@ -21,7 +27,14 @@ async function login(page, user = 'admin', password = 'admin') {
 	}
 }
 
-/** Call an app endpoint from inside the logged-in page, so the request token is the session's own. */
+/**
+ * Call an app endpoint from inside the logged-in page, so the request token is the session's own.
+ *
+ * @param page
+ * @param method
+ * @param url
+ * @param body
+ */
 async function call(page, method, url, body) {
 	return page.evaluate(async ([m, u, b]) => {
 		const res = await fetch(u, {
@@ -47,18 +60,33 @@ async function call(page, method, url, body) {
  * `prefix` overrides the servicio's prefix, which cleanup hands back so the next run can take it again.
  * A servicio open all day, a box that covers it and a pantalla that shows it. `pantalla` sets the
  * pantalla's sound; the default is silent so a test run makes no noise.
+ *
+ * @param page
+ * @param root0
+ * @param root0.pantalla
+ * @param root0.servicioName
+ * @param root0.boxName
+ * @param root0.prefix
  */
 async function world(page, { pantalla = { volume: 0, voice: 'off' }, servicioName, boxName, prefix } = {}) {
 	const run = Date.now().toString(36).toUpperCase()
 	prefix ??= run.slice(-4)
 	const servicio = await call(page, 'POST', '/apps/totem/servicios', {
-		name: servicioName ? servicioName(run) : `Farmacia ${run}`, prefix, color: '#0b6e69', opens: '00:00', closes: '23:59', dailyQuota: null,
+		name: servicioName ? servicioName(run) : `Farmacia ${run}`,
+		prefix,
+		color: '#0b6e69',
+		opens: '00:00',
+		closes: '23:59',
+		dailyQuota: null,
 	})
 	const box = await call(page, 'POST', '/apps/totem/boxes', { name: boxName ?? `Ventanilla ${run.slice(-3)}`, servicioIds: [servicio.id] })
 	const screen = await call(page, 'POST', '/apps/totem/pantallas', { name: `Sala ${run}`, servicioIds: [servicio.id], ...pantalla })
 
 	return {
-		servicio, box, screen, prefix,
+		servicio,
+		box,
+		screen,
+		prefix,
 		/** Leave the instance as found: free the box, then remove what can be removed and switch the servicio off. */
 		async cleanup() {
 			const state = await call(page, 'GET', `/apps/totem/console/${box.id}/state`).catch(() => null)
@@ -75,7 +103,12 @@ async function world(page, { pantalla = { volume: 0, voice: 'off' }, servicioNam
 	}
 }
 
-/** A patient at a kiosk page, with the browser's print counted instead of opening a dialog. */
+/**
+ * A patient at a kiosk page, with the browser's print counted instead of opening a dialog.
+ *
+ * @param browser
+ * @param path
+ */
 async function kiosk(browser, path) {
 	const patient = await browser.newContext({ locale: 'es-CL', viewport: { width: 1080, height: 1920 } })
 	await patient.addInitScript(() => {
@@ -89,24 +122,44 @@ async function kiosk(browser, path) {
 	return { patient, screen }
 }
 
-/** Sí and No ignore a tap within 500 ms of the servicio bar tap, and servicio bars one within 500 ms of a return home. */
+/**
+ * Sí and No ignore a tap within 500 ms of the servicio bar tap, and servicio bars one within 500 ms of a return home.
+ *
+ * @param page
+ */
 async function waitOutDoubleTap(page) {
 	await page.waitForTimeout(500)
 }
 
-/** A patient at the Tótem taps the bar of the servicio named `servicioName` once a way home's double-tap window is over. */
+/**
+ * A patient at the Tótem taps the bar of the servicio named `servicioName` once a way home's double-tap window is over.
+ *
+ * @param page
+ * @param servicioName
+ */
 async function openQuestion(page, servicioName) {
 	await waitOutDoubleTap(page)
 	await page.getByRole('button', { name: new RegExp(servicioName) }).click()
 }
 
-/** The patient answers the preferente question with `answer` ("Sí" or "No") once the servicio bar's double-tap window is over. */
+/**
+ * The patient answers the preferente question with `answer` ("Sí" or "No") once the servicio bar's double-tap window is over.
+ *
+ * @param page
+ * @param answer
+ */
 async function answerQuestion(page, answer) {
 	await waitOutDoubleTap(page)
 	await page.getByRole('button', { name: answer, exact: true }).click()
 }
 
-/** A patient at the Tótem takes a turno for the servicio named `servicioName`, answering the question with `answer`. */
+/**
+ * A patient at the Tótem takes a turno for the servicio named `servicioName`, answering the question with `answer`.
+ *
+ * @param page
+ * @param servicioName
+ * @param answer
+ */
 async function takeTurno(page, servicioName, answer) {
 	await openQuestion(page, servicioName)
 	await answerQuestion(page, answer)
@@ -118,6 +171,11 @@ const FEED = /\/apps\/totem\/display\/[^/]+\/feed/
 /**
  * The display of `w`'s Pantalla, its AudioContext kept on window.__audio; `locked` suspends it as it is made.
  * Every chime the page rings builds one compressor, so window.__chimes counts the chimes without playing them.
+ *
+ * @param browser
+ * @param w
+ * @param root0
+ * @param root0.locked
  */
 async function openDisplay(browser, w, { locked = false } = {}) {
 	const room = await (await browser.newContext({ locale: 'es-CL' })).newPage()
@@ -145,10 +203,19 @@ async function openDisplay(browser, w, { locked = false } = {}) {
 	return room
 }
 
-/** The chimes `room` (from openDisplay) has rung so far. */
+/**
+ * The chimes `room` (from openDisplay) has rung so far.
+ *
+ * @param room
+ */
 const chimes = (room) => room.evaluate(() => window.__chimes)
 
-/** Frees the box of its called turno, takes a new one and calls it; answers its label. */
+/**
+ * Frees the box of its called turno, takes a new one and calls it; answers its label.
+ *
+ * @param page
+ * @param w
+ */
 async function callNew(page, w) {
 	const { current } = await call(page, 'GET', `/apps/totem/console/${w.box.id}/state`)
 	if (current?.estado === 'called') {

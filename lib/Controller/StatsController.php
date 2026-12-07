@@ -26,7 +26,10 @@ use OCP\IRequest;
 class StatsController extends Controller {
 	use Refuses;
 
-	public function __construct(IRequest $request, private StatsService $stats) {
+	public function __construct(
+		IRequest $request,
+		private StatsService $stats,
+	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
 

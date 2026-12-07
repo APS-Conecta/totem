@@ -29,7 +29,11 @@ use OCP\Util;
  * than a unit test (farmacia's PageController is the same).
  */
 class PageController extends Controller {
-	public function __construct(IRequest $request, private IInitialState $initialState, private Defaults $defaults) {
+	public function __construct(
+		IRequest $request,
+		private IInitialState $initialState,
+		private Defaults $defaults,
+	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
 

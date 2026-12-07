@@ -20,12 +20,20 @@ test.beforeEach(async ({ page }) => {
 	extra = []
 	for (let n = 2; n <= 9; n++) {
 		extra.push(await call(page, 'POST', '/apps/totem/servicios', {
-			name: `Servicio ${n} ${run}`, prefix: `${run.slice(-3)}${n}`, color: '#0b6e69', opens: '00:00', closes: '23:59', dailyQuota: null,
+			name: `Servicio ${n} ${run}`,
+			prefix: `${run.slice(-3)}${n}`,
+			color: '#0b6e69',
+			opens: '00:00',
+			closes: '23:59',
+			dailyQuota: null,
 		}))
 	}
 	// A totem that offers exactly these nine, so another run's unidades never land on its pages.
 	kioskTotem = await call(page, 'POST', '/apps/totem/totems', {
-		name: `Tótem ${run}`, servicioIds: [w.servicio.id, ...extra.map((s) => s.id)], printerHost: '', printerPort: 9100,
+		name: `Tótem ${run}`,
+		servicioIds: [w.servicio.id, ...extra.map((s) => s.id)],
+		printerHost: '',
+		printerPort: 9100,
 	})
 })
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PACE, VOICES, feedsFor, ttsBase } from './feeds.js'
+import { feedsFor, PACE, ttsBase, VOICES } from './feeds.js'
 
 const config = {
 	audio: { sample_rate: 22050 },

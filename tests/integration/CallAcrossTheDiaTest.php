@@ -76,7 +76,7 @@ final class CallAcrossTheDiaTest extends IntegrationTestCase {
 
 	/**
 	 * @return array<string, array{string, string, int, int}> the action, the estado it leaves, the turno's
-	 * llamados on its own Día and on the next one
+	 *                                                        llamados on its own Día and on the next one
 	 */
 	public static function closings(): array {
 		return [

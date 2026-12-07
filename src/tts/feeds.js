@@ -11,12 +11,17 @@ export const PACE = 1.1
  * bundle (js/totem-src_tts_worker_js.js and js/tts/ are siblings). Derived from the worker's own
  * URL — never from a message — so no postMessage value can steer what gets loaded (code-scanning
  * #2 and #3, docs/adr/0005: everything the voice runs is files this app ships).
+ *
+ * @param workerUrl
  */
 export const ttsBase = (workerUrl) => new URL('tts/', workerUrl).href
 
 /**
  * What a Piper VITS model takes as input, as plain data (the worker turns each into an ort.Tensor).
  * `config` is the model's .onnx.json; `ids` are the phoneme ids the phonemizer produced.
+ *
+ * @param config
+ * @param ids
  */
 export function feedsFor(config, ids) {
 	const feeds = {

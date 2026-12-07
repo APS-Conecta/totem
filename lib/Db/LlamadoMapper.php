@@ -13,7 +13,10 @@ use OCP\IDBConnection;
 
 /** @template-extends QBMapper<Llamado> */
 class LlamadoMapper extends QBMapper {
-	public function __construct(IDBConnection $db, private Today $today) {
+	public function __construct(
+		IDBConnection $db,
+		private Today $today,
+	) {
 		parent::__construct($db, 'totem_llamado', Llamado::class);
 	}
 

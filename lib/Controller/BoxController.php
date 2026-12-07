@@ -19,7 +19,10 @@ use OCP\IRequest;
 class BoxController extends Controller {
 	use Refuses;
 
-	public function __construct(IRequest $request, private BoxService $service) {
+	public function __construct(
+		IRequest $request,
+		private BoxService $service,
+	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
 

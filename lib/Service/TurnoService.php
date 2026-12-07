@@ -48,7 +48,7 @@ class TurnoService {
 	/**
 	 * @param ?string $totem the slug of the totem the turno is taken at; null = the default kiosk
 	 * @return array{id: int, label: string, servicio: string, preferente: bool, printed: ?bool} `printed` is null when
-	 *         there is no network printer (the browser prints), true or false when the server tried
+	 *                                                                                           there is no network printer (the browser prints), true or false when the server tried
 	 * @throws DoesNotExistException the servicio is unknown
 	 * @throws Refused the servicio cannot issue a turno right now, or the totem does not offer it
 	 */

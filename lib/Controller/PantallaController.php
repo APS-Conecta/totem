@@ -19,7 +19,10 @@ use OCP\IRequest;
 class PantallaController extends Controller {
 	use Refuses;
 
-	public function __construct(IRequest $request, private PantallaService $service) {
+	public function __construct(
+		IRequest $request,
+		private PantallaService $service,
+	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
 

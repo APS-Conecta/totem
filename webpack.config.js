@@ -1,5 +1,5 @@
-const path = require('path')
 const webpackConfig = require('@nextcloud/webpack-vue-config')
+const path = require('path')
 
 // One small bundle per page, each its own surface: js/totem-<name>.js, matching
 // Util::addScript in PageController. The totem and display are public pages and
