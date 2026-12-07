@@ -20,7 +20,10 @@ use OCP\IRequest;
 class DisplayController extends Controller {
 	use Refuses;
 
-	public function __construct(IRequest $request, private DisplayFeed $feed) {
+	public function __construct(
+		IRequest $request,
+		private DisplayFeed $feed,
+	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
 

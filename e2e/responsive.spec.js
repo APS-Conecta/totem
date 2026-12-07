@@ -19,31 +19,54 @@ function audit() {
 	const W = window.innerWidth
 	const H = window.innerHeight
 	for (const el of document.body.querySelectorAll('*')) {
-		if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue
+		if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) {
+			continue
+		}
 		const style = getComputedStyle(el)
-		if (style.display === 'none' || style.visibility === 'hidden') continue
+		if (style.display === 'none' || style.visibility === 'hidden') {
+			continue
+		}
 		const r = el.getBoundingClientRect()
-		if (r.width === 0 || r.height === 0) continue
-		if (el.closest('.paper, [hidden]')) continue // the print-only ticket is not on the screen
+		if (r.width === 0 || r.height === 0) {
+			continue
+		}
+		// the print-only ticket is not on the screen
+		if (el.closest('.paper, [hidden]')) {
+			continue
+		}
 		const label = (el.className || el.tagName) + ':' + el.textContent.trim().slice(0, 16)
-		if (r.left < -1.5 || r.top < -1.5 || r.right > W + 1.5 || r.bottom > H + 1.5) bad.push('outside ' + label)
-		if (el.scrollWidth > el.clientWidth + 2 && style.overflowX === 'visible' && el.clientWidth > 0) bad.push('wider ' + label)
+		if (r.left < -1.5 || r.top < -1.5 || r.right > W + 1.5 || r.bottom > H + 1.5) {
+			bad.push('outside ' + label)
+		}
+		if (el.scrollWidth > el.clientWidth + 2 && style.overflowX === 'visible' && el.clientWidth > 0) {
+			bad.push('wider ' + label)
+		}
 	}
 	for (const row of document.querySelectorAll('.d-list')) {
 		const box = row.getBoundingClientRect()
-		for (const child of row.children) if (child.getBoundingClientRect().bottom > box.bottom + 1) bad.push('list overflow')
+		for (const child of row.children) {
+			if (child.getBoundingClientRect().bottom > box.bottom + 1) {
+				bad.push('list overflow')
+			}
+		}
 	}
 	// A footer is a strip at the bottom: nothing else may sit under it (the totem's bars once did).
 	for (const foot of document.querySelectorAll('.t-foot, .d-foot')) {
 		const f = foot.getBoundingClientRect()
 		for (const other of document.querySelectorAll('.t-bar, .t-choice, .t-pager, .d-now, .d-list, .t-ticket')) {
-			if (foot.contains(other)) continue
+			if (foot.contains(other)) {
+				continue
+			}
 			const o = other.getBoundingClientRect()
-			if (o.bottom > f.top + 1.5 && o.top < f.bottom - 1.5 && o.right > f.left && o.left < f.right) bad.push('overlaps footer: ' + other.className.toString().slice(0, 20))
+			if (o.bottom > f.top + 1.5 && o.top < f.bottom - 1.5 && o.right > f.left && o.left < f.right) {
+				bad.push('overlaps footer: ' + other.className.toString().slice(0, 20))
+			}
 		}
 	}
 	for (const bar of document.querySelectorAll('button, [role=button]')) {
-		if (bar.scrollHeight > bar.clientHeight + 2) bad.push('clipped ' + bar.textContent.trim().slice(0, 16))
+		if (bar.scrollHeight > bar.clientHeight + 2) {
+			bad.push('clipped ' + bar.textContent.trim().slice(0, 16))
+		}
 	}
 	return [...new Set(bad)]
 }
@@ -66,7 +89,9 @@ test.describe('screens adapt to any size', () => {
 			await call(page, 'POST', `/apps/totem/console/${w.box.id}/finish`)
 		}
 	})
-	test.afterAll(async () => { await w?.cleanup() })
+	test.afterAll(async () => {
+		await w?.cleanup()
+	})
 
 	/** Issues a turno of the given kind and serves the box until one of that kind is its called turno; returns its label. */
 	async function callKind(preferente) {
@@ -75,9 +100,15 @@ test.describe('screens adapt to any size', () => {
 		for (;;) {
 			// The totem tests leave turnos of both kinds waiting, and the 2:1 rule picks among them.
 			const { current } = await call(page, 'GET', `${boxUrl}/state`)
-			if (current?.estado === 'called' && current.preferente === preferente) return current.label
-			if (current?.estado === 'called') await call(page, 'POST', `${boxUrl}/start`)
-			if (current) await call(page, 'POST', `${boxUrl}/finish`)
+			if (current?.estado === 'called' && current.preferente === preferente) {
+				return current.label
+			}
+			if (current?.estado === 'called') {
+				await call(page, 'POST', `${boxUrl}/start`)
+			}
+			if (current) {
+				await call(page, 'POST', `${boxUrl}/finish`)
+			}
 			await call(page, 'POST', `${boxUrl}/call`)
 		}
 	}
@@ -85,7 +116,9 @@ test.describe('screens adapt to any size', () => {
 	for (const [width, height] of TOTEM_SIZES) {
 		test(`totem at ${width}x${height}: home, question and ticket`, async ({ browser }) => {
 			const patient = await (await browser.newContext({ locale: 'es-CL', viewport: { width, height } })).newPage()
-			await patient.addInitScript(() => { window.print = () => {} })
+			await patient.addInitScript(() => {
+				window.print = () => {}
+			})
 			const bar = patient.getByRole('button', { name: new RegExp(w.servicio.name) })
 			// No gives a general ticket (the widest number), Sí a preferente one (with its chip).
 			for (const answer of ['No', 'Sí']) {

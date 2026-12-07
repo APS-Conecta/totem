@@ -1,15 +1,15 @@
+import { flushPromises, mount } from '@vue/test-utils'
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
 
 vi.mock('../api.js', async (importActual) => ({
 	...(await importActual()),
 	admin: { servicios: { list: vi.fn(), save: vi.fn() } },
 }))
 
-import { admin } from '../api.js'
 import ServiciosView from './ServiciosView.vue'
+import { admin } from '../api.js'
 import { field } from './test-helpers.js'
 
 const FARMACIA = { id: 1, name: 'Farmacia', prefix: 'FAR', color: '#0b6e4f', opens: '07:30', closes: '16:30', dailyQuota: null, active: true, isSector: false }
@@ -216,7 +216,14 @@ describe('ServiciosView saving', () => {
 		await submit(wrapper)
 
 		expect(admin.servicios.save).toHaveBeenCalledWith(null, {
-			name: 'Vacunatorio', prefix: 'vac', dailyQuota: null, opens: '08:00', closes: '17:00', color: '#1d5a8a', active: true, isSector: false,
+			name: 'Vacunatorio',
+			prefix: 'vac',
+			dailyQuota: null,
+			opens: '08:00',
+			closes: '17:00',
+			color: '#1d5a8a',
+			active: true,
+			isSector: false,
 		})
 		expect(admin.servicios.list).toHaveBeenCalledTimes(1)
 		expect(wrapper.text()).toContain('Guardado.')

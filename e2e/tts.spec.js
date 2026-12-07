@@ -17,7 +17,9 @@ const BOX = 'Ventanilla'
 /** Servicios are never deleted: an earlier test's servicio keeps the name, so rename it out of the way. */
 async function freeServicioName(page, name) {
 	for (const s of await call(page, 'GET', '/apps/totem/servicios')) {
-		if (s.name === name) await call(page, 'PUT', `/apps/totem/servicios/${s.id}`, { ...s, name: `${name} ${s.id}` })
+		if (s.name === name) {
+			await call(page, 'PUT', `/apps/totem/servicios/${s.id}`, { ...s, name: `${name} ${s.id}` })
+		}
 	}
 }
 
@@ -26,10 +28,13 @@ async function recordVoiceBuffers(room) {
 	await room.addInitScript(() => {
 		window.__voiceBuffers = []
 		const create = AudioContext.prototype.createBufferSource
-		AudioContext.prototype.createBufferSource = function () {
+		AudioContext.prototype.createBufferSource = function() {
 			const source = create.call(this)
 			const start = source.start.bind(source)
-			source.start = (...args) => { window.__voiceBuffers.push(source.buffer.duration); return start(...args) }
+			source.start = (...args) => {
+				window.__voiceBuffers.push(source.buffer.duration)
+				return start(...args)
+			}
 			return source
 		}
 	})
@@ -46,14 +51,22 @@ async function recordVoiceWorkers(room) {
 				this.record = { voice: null, ready: false, said: 0, spoke: false, terminated: false }
 				window.__voiceWorkers.push(this.record)
 				this.addEventListener('message', ({ data }) => {
-					if (data?.type === 'ready') this.record.ready = true
-					if (data?.type === 'audio') this.record.spoke = true
+					if (data?.type === 'ready') {
+						this.record.ready = true
+					}
+					if (data?.type === 'audio') {
+						this.record.spoke = true
+					}
 				})
 			}
 
 			postMessage(message, ...rest) {
-				if (message?.type === 'init') this.record.voice = message.voice
-				if (message?.type === 'say') this.record.said += 1
+				if (message?.type === 'init') {
+					this.record.voice = message.voice
+				}
+				if (message?.type === 'say') {
+					this.record.said += 1
+				}
 				return super.postMessage(message, ...rest)
 			}
 
@@ -102,7 +115,10 @@ test('a phrase the bundled voice never answers leaves the next llamado its Aviso
 		const room = await openDisplay(browser, w)
 		// The espeak-ng data the phonemizer downloads for a phrase fails: the loaded worker never answers it (#35).
 		let refused = 0
-		await room.context().route('**/piper_phonemize.data', (route) => { refused += 1; return route.abort() })
+		await room.context().route('**/piper_phonemize.data', (route) => {
+			refused += 1
+			return route.abort()
+		})
 		const card = room.getByRole('status')
 
 		const unanswered = await callNew(page, w)
@@ -154,7 +170,9 @@ test('a model that downloads for longer than the load time limit still loads, an
 		const room = await openDisplay(browser, w)
 		// A slow link: the model's download is held past the 60 s a llamado waits for the load (#65), then let through.
 		let release
-		const held = new Promise((resolve) => { release = resolve })
+		const held = new Promise((resolve) => {
+			release = resolve
+		})
 		let requested = 0
 		await room.context().route('**/*.onnx', async (route) => {
 			requested += 1

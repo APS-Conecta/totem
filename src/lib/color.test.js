@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { INK, contrastRatio, hasLegibleText, readableOn } from './color.js'
+import { contrastRatio, hasLegibleText, INK, readableOn } from './color.js'
 
 describe('contrastRatio', () => {
 	it('is 21:1 for black on white and 1:1 for a color on itself', () => {

@@ -1,7 +1,7 @@
+import { mount } from '@vue/test-utils'
 // @vitest-environment jsdom
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
 import BoxView from './BoxView.vue'
 import { box } from '../api.js'
 
@@ -27,6 +27,8 @@ let wrapper
 
 /** Let pending promises and zero-delay timers settle. */
 const settle = () => vi.advanceTimersByTimeAsync(0)
+/** The text a person reads, whitespace collapsed. */
+const seen = () => wrapper.text().replace(/\s+/g, ' ')
 
 beforeEach(() => {
 	// Nextcloud's page shell provides this; NcContent teleports its skip links into it.
@@ -62,14 +64,16 @@ describe('the box picker', () => {
 })
 
 /** A server state with nothing held, overridable per test. */
-const idle = (extra = {}) => ({
-	box: STATE_BOXES[0],
-	current: null,
-	waiting: [],
-	next: null,
-	why: 'No hay turnos en espera en las unidades de esta ventanilla.',
-	...extra,
-})
+function idle(extra = {}) {
+	return {
+		box: STATE_BOXES[0],
+		current: null,
+		waiting: [],
+		next: null,
+		why: 'No hay turnos en espera en las unidades de esta ventanilla.',
+		...extra,
+	}
+}
 
 async function choose(label = 'Box 3') {
 	await open()
@@ -90,7 +94,9 @@ describe('choosing a box', () => {
 
 	it('shows the box name at once and adds its servicios when the state arrives (the list carries ids only)', async () => {
 		let answer
-		box.state.mockReturnValue(new Promise((resolve) => { answer = resolve }))
+		box.state.mockReturnValue(new Promise((resolve) => {
+			answer = resolve
+		}))
 		await choose()
 		expect(wrapper.find('h2').text()).toBe('Box 3')
 		expect(wrapper.text()).not.toContain('Farmacia')
@@ -126,8 +132,10 @@ describe('restoring the remembered box', () => {
 
 	it('works when storage throws', async () => {
 		// Only this page's key is blocked: Nextcloud's own components keep their storage.
-		const blocking = (original) => function (key, ...rest) {
-			if (key === 'totem.box') throw new Error('blocked')
+		const blocking = (original) => function(key, ...rest) {
+			if (key === 'totem.box') {
+				throw new Error('blocked')
+			}
 			return original.call(this, key, ...rest)
 		}
 		const realGet = window.Storage.prototype.getItem
@@ -160,18 +168,18 @@ describe('Cambiar ventanilla', () => {
 })
 
 const unixNow = () => Math.floor(Date.now() / 1000)
-const called = (extra = {}) => ({
-	id: 41,
-	label: 'FAR-P-014',
-	servicio: 'Farmacia',
-	color: '#1e88e5',
-	preferente: false,
-	estado: 'called',
-	since: unixNow() - 5,
-	...extra,
-})
-/** The text a person reads, whitespace collapsed. */
-const seen = () => wrapper.text().replace(/\s+/g, ' ')
+function called(extra = {}) {
+	return {
+		id: 41,
+		label: 'FAR-P-014',
+		servicio: 'Farmacia',
+		color: '#1e88e5',
+		preferente: false,
+		estado: 'called',
+		since: unixNow() - 5,
+		...extra,
+	}
+}
 
 describe('the current turno', () => {
 	it('shows its label, servicio and a Llamado clock that keeps counting', async () => {
@@ -264,7 +272,9 @@ describe('pressing a button', () => {
 	it('disables every button while a request is in flight', async () => {
 		let answer
 		box.state.mockResolvedValue(idle({ current: called() }))
-		box.act.mockReturnValue(new Promise((resolve) => { answer = resolve }))
+		box.act.mockReturnValue(new Promise((resolve) => {
+			answer = resolve
+		}))
 		await choose()
 		await button('Iniciar atención').trigger('click')
 		expect(isDisabled('Iniciar atención')).toBe(true)
@@ -487,7 +497,9 @@ describe('changing box while a request is in flight', () => {
 	it('ignores the late answer and leaves the next box usable', async () => {
 		let answer
 		box.state.mockResolvedValueOnce(idle({ next: NEXT }))
-		box.act.mockReturnValue(new Promise((resolve) => { answer = resolve }))
+		box.act.mockReturnValue(new Promise((resolve) => {
+			answer = resolve
+		}))
 		await choose()
 		await button('Llamar siguiente').trigger('click')
 		await button('Cambiar ventanilla').trigger('click')

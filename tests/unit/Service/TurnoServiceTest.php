@@ -59,7 +59,7 @@ class TurnoServiceTest extends TestCase {
 	}
 
 	private function uniqueViolation(): DbException {
-		return new class ('duplicate seq') extends DbException {
+		return new class('duplicate seq') extends DbException {
 			public function getReason(): ?int {
 				return DbException::REASON_UNIQUE_CONSTRAINT_VIOLATION;
 			}

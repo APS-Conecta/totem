@@ -22,7 +22,10 @@ use OCP\IRequest;
 class TotemController extends Controller {
 	use Refuses;
 
-	public function __construct(IRequest $request, private TotemService $service) {
+	public function __construct(
+		IRequest $request,
+		private TotemService $service,
+	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
 

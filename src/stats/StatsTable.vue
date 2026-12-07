@@ -38,14 +38,16 @@
 				</tr>
 			</thead>
 			<tbody>
-				<tr v-for="row in rows"
+				<tr
+					v-for="row in rows"
 					:key="row.key"
 					:class="{ 'totem-stats__future': row.future, 'totem-stats__selected': row.key === selectedKey }">
 					<th scope="row">
 						<template v-if="row.future">
 							{{ row.label }}
 						</template>
-						<NcButton v-else
+						<NcButton
+							v-else
 							variant="tertiary"
 							alignment="start"
 							:aria-pressed="String(row.key === selectedKey)"
@@ -84,7 +86,6 @@ import { count } from './format.js'
 export default {
 	name: 'StatsTable',
 	components: { NcButton },
-	emits: ['select'],
 	props: {
 		caption: { type: String, required: true },
 		firstHeading: { type: String, required: true },
@@ -95,6 +96,8 @@ export default {
 		/** The key of the row whose detail is open, if any. */
 		selectedKey: { type: String, default: null },
 	},
+
+	emits: ['select'],
 	methods: {
 		cellsOf({ figure, future }) {
 			const total = figure.total

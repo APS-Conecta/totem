@@ -14,7 +14,9 @@ use OCP\AppFramework\Db\DoesNotExistException;
 
 /** The admin's servicios: validated, unique by name and by prefix. */
 class ServicioService {
-	public function __construct(private ServicioMapper $servicios) {
+	public function __construct(
+		private ServicioMapper $servicios,
+	) {
 	}
 
 	/** @return list<array<string, mixed>> */

@@ -21,7 +21,9 @@ class ServicioLinks {
 	public const PANTALLA = ['totem_pantalla_servicio', 'pantalla_id'];
 	public const TOTEM = ['totem_totem_servicio', 'totem_id'];
 
-	public function __construct(private IDBConnection $db) {
+	public function __construct(
+		private IDBConnection $db,
+	) {
 	}
 
 	/**

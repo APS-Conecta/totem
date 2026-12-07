@@ -9,18 +9,29 @@
 <template>
 	<div class="stage">
 		<div class="screen display">
-			<div v-if="current"
+			<div
+				v-if="current"
 				class="d-now"
 				:class="{ pulse }"
 				role="status"
 				:style="{ background: current.color, color: readableOn(current.color) }">
-				<div class="srv">{{ current.servicio.toUpperCase() }}</div>
-				<div class="num">{{ current.label }}</div>
-				<div class="box">→ {{ current.box.toUpperCase() }}</div>
-				<div v-if="current.preferente" class="chip">Atención preferente</div>
+				<div class="srv">
+					{{ current.servicio.toUpperCase() }}
+				</div>
+				<div class="num">
+					{{ current.label }}
+				</div>
+				<div class="box">
+					→ {{ current.box.toUpperCase() }}
+				</div>
+				<div v-if="current.preferente" class="chip">
+					Atención preferente
+				</div>
 			</div>
 			<div v-else class="d-now d-empty" role="status">
-				<div class="srv">Esperando el primer llamado.</div>
+				<div class="srv">
+					Esperando el primer llamado.
+				</div>
 			</div>
 
 			<div class="d-list">
@@ -33,7 +44,12 @@
 			<div class="d-foot">
 				<span class="clock">{{ clock }}</span>
 				<span v-if="offline" class="d-offline">Sin conexión con el servidor. Reintentando…</span>
-				<NcButton v-if="!soundReady" size="large" variant="primary" class="d-unlock" @click="unlock">
+				<NcButton
+					v-if="!soundReady"
+					size="large"
+					variant="primary"
+					class="d-unlock"
+					@click="unlock">
 					Toque aquí para activar el sonido
 				</NcButton>
 				<span class="cap">{{ caption }}</span>
@@ -44,8 +60,8 @@
 
 <script setup>
 import { loadState } from '@nextcloud/initial-state'
-import NcButton from '@nextcloud/vue/components/NcButton'
 import { computed, onBeforeUnmount, ref } from 'vue'
+import NcButton from '@nextcloud/vue/components/NcButton'
 import { readFeed, warnError } from '../api.js'
 import { announce, hasVoice, warmUp } from '../lib/announce.js'
 import { audioReady, unlockAudio } from '../lib/chime.js'
@@ -71,6 +87,9 @@ let warmed = null // the voice last warmed up, so an answer that keeps it loads 
 let reconnected = false
 let pulseTimer = null
 
+/**
+ *
+ */
 function timeNow() {
 	const d = new Date()
 	return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0')
@@ -83,10 +102,14 @@ const recent = computed(() => {
 	const seen = new Set(current.value ? [current.value.label] : [])
 	const rows = []
 	for (const call of [...calls.value].reverse()) {
-		if (seen.has(call.label)) continue
+		if (seen.has(call.label)) {
+			continue
+		}
 		seen.add(call.label)
 		rows.push(call)
-		if (rows.length === ROWS) break
+		if (rows.length === ROWS) {
+			break
+		}
 	}
 	return rows
 })
@@ -97,6 +120,10 @@ const caption = computed(() => {
 	return current.value ? `${sound} · ${current.value.spoken}` : sound
 })
 
+/**
+ *
+ * @param data
+ */
 function onData(data) {
 	pantalla.value = data.pantalla
 	cursor = data.cursor
@@ -122,7 +149,9 @@ function onData(data) {
 		}
 		pulse.value = true
 		clearTimeout(pulseTimer)
-		pulseTimer = setTimeout(() => { pulse.value = false }, PULSE_MS)
+		pulseTimer = setTimeout(() => {
+			pulse.value = false
+		}, PULSE_MS)
 	}
 	opened = true
 	reconnected = false
@@ -138,8 +167,13 @@ const polling = poll({
 	},
 	every: 2000,
 })
-const clockTimer = setInterval(() => { clock.value = timeNow() }, 20000)
+const clockTimer = setInterval(() => {
+	clock.value = timeNow()
+}, 20000)
 
+/**
+ *
+ */
 async function unlock() {
 	soundReady.value = await unlockAudio()
 }

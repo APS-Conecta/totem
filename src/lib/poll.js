@@ -5,6 +5,14 @@
  * On failure it says `onOffline` once, then retries with the wait doubling up
  * to `maxBackoff`; on the first success after that it says `onOnline` once and
  * returns to the normal rhythm. The display and the totem both live on this.
+ *
+ * @param root0
+ * @param root0.load
+ * @param root0.onData
+ * @param root0.onOffline
+ * @param root0.onOnline
+ * @param root0.every
+ * @param root0.maxBackoff
  */
 export function poll({ load, onData, onOffline = () => {}, onOnline = () => {}, every = 2000, maxBackoff = 30000 }) {
 	let timer = null
@@ -12,10 +20,15 @@ export function poll({ load, onData, onOffline = () => {}, onOnline = () => {}, 
 	let wait = every
 	let offline = false
 
+	/**
+	 *
+	 */
 	async function tick() {
 		try {
 			const result = await load()
-			if (stopped) return
+			if (stopped) {
+				return
+			}
 			if (offline) {
 				offline = false
 				onOnline()
@@ -23,14 +36,18 @@ export function poll({ load, onData, onOffline = () => {}, onOnline = () => {}, 
 			wait = every
 			onData(result)
 		} catch {
-			if (stopped) return
+			if (stopped) {
+				return
+			}
 			if (!offline) {
 				offline = true
 				onOffline()
 			}
 			wait = Math.min(wait * 2, maxBackoff)
 		}
-		if (!stopped) timer = setTimeout(tick, wait)
+		if (!stopped) {
+			timer = setTimeout(tick, wait)
+		}
 	}
 
 	tick()

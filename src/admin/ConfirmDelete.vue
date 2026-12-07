@@ -1,6 +1,10 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <template>
-	<div v-if="asking" class="totem-confirm" role="group" :aria-labelledby="questionId">
+	<div
+		v-if="asking"
+		class="totem-confirm"
+		role="group"
+		:aria-labelledby="questionId">
 		<p :id="questionId" class="totem-confirm__question">
 			{{ question }}
 		</p>
@@ -33,10 +37,12 @@ export default {
 		/** The question the second step asks ("¿Eliminar Box 3?"). */
 		question: { type: String, required: true },
 	},
+
 	emits: ['confirm'],
 	data() {
 		return { asking: false, questionId: `totem-confirm-${++instances}` }
 	},
+
 	methods: {
 		async ask() {
 			this.asking = true
@@ -44,6 +50,7 @@ export default {
 			// The safe answer gets the focus, so a stray Enter cancels.
 			this.$refs.cancel?.$el.focus()
 		},
+
 		confirm() {
 			this.asking = false
 			this.$emit('confirm')

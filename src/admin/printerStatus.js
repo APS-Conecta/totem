@@ -2,7 +2,11 @@
 
 const pad = (n) => String(n).padStart(2, '0')
 
-/** The time of day of a Unix timestamp, HH:MM. */
+/**
+ * The time of day of a Unix timestamp, HH:MM.
+ *
+ * @param seconds
+ */
 function clock(seconds) {
 	const date = new Date(seconds * 1000)
 	return `${pad(date.getHours())}:${pad(date.getMinutes())}`
@@ -16,8 +20,12 @@ function clock(seconds) {
  * @return {{ text: string, bad: boolean }}
  */
 export function printerStatus({ printerHost, printerOk, printerCheckedAt }) {
-	if (!printerHost) return { text: '–', bad: false }
-	if (printerOk === null || printerCheckedAt === null) return { text: 'Sin probar', bad: false }
+	if (!printerHost) {
+		return { text: '–', bad: false }
+	}
+	if (printerOk === null || printerCheckedAt === null) {
+		return { text: 'Sin probar', bad: false }
+	}
 	return printerOk
 		? { text: `Imprimió a las ${clock(printerCheckedAt)}`, bad: false }
 		: { text: `No respondió a las ${clock(printerCheckedAt)}`, bad: true }

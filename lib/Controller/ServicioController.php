@@ -19,7 +19,10 @@ use OCP\IRequest;
 class ServicioController extends Controller {
 	use Refuses;
 
-	public function __construct(IRequest $request, private ServicioService $service) {
+	public function __construct(
+		IRequest $request,
+		private ServicioService $service,
+	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
 

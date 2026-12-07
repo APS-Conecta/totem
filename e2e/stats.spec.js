@@ -7,13 +7,15 @@
 //   a sector (a servicio flagged as one) with 3 tickets: P1 served, G1 absent, G2 still waiting
 //   an ordinary servicio with 1 general ticket, still waiting
 
-const fs = require('node:fs')
 const { test, expect } = require('@playwright/test')
+const fs = require('node:fs')
 const { call, login, world } = require('./helpers')
 
-const row = (page, caption, name) => page
-	.locator('table', { has: page.locator('caption', { hasText: caption }) })
-	.locator('tbody tr', { has: page.locator('th', { hasText: name }) })
+function row(page, caption, name) {
+	return page
+		.locator('table', { has: page.locator('caption', { hasText: caption }) })
+		.locator('tbody tr', { has: page.locator('th', { hasText: name }) })
+}
 const cells = (r) => r.locator('th, td').allInnerTexts().then((texts) => texts.map((t) => t.trim()))
 
 let w
@@ -43,7 +45,9 @@ test.beforeEach(async ({ page }) => {
 })
 
 test.afterEach(async ({ page }) => {
-	if (other) await call(page, 'PUT', `/apps/totem/servicios/${other.id}`, { ...other, active: false }).catch(() => {})
+	if (other) {
+		await call(page, 'PUT', `/apps/totem/servicios/${other.id}`, { ...other, active: false }).catch(() => {})
+	}
 	await w.cleanup()
 })
 

@@ -1,8 +1,8 @@
+import { loadState } from '@nextcloud/initial-state'
+import { mount } from '@vue/test-utils'
 // @vitest-environment jsdom
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
-import { loadState } from '@nextcloud/initial-state'
 import StaffApp from './StaffApp.vue'
 
 vi.mock('@nextcloud/initial-state', () => ({ loadState: vi.fn() }))
@@ -116,7 +116,9 @@ describe('the section showing', () => {
 
 	it('opens Box when the server gave nothing to go on', () => {
 		window.history.replaceState(null, '', '/index.php/apps/totem/')
-		loadState.mockImplementation(() => { throw new Error('no initial state') })
+		loadState.mockImplementation(() => {
+			throw new Error('no initial state')
+		})
 		document.body.innerHTML = '<div id="skip-actions"></div>'
 		wrapper = mount(StaffApp, { attachTo: document.body, global: { stubs: STUBS } })
 

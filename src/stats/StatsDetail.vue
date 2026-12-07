@@ -54,6 +54,7 @@ export default {
 	props: {
 		figure: { type: Object, required: true },
 	},
+
 	computed: {
 		lines() {
 			const { preferente, general, total } = this.figure

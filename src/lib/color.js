@@ -6,6 +6,10 @@
 export const INK = '#13202b'
 const WHITE = '#ffffff'
 
+/**
+ *
+ * @param hex
+ */
 function luminance(hex) {
 	const n = parseInt(hex.slice(1), 16)
 	const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
@@ -15,17 +19,30 @@ function luminance(hex) {
 	return 0.2126 * r + 0.7152 * g + 0.0722 * b
 }
 
+/**
+ *
+ * @param a
+ * @param b
+ */
 export function contrastRatio(a, b) {
 	const [x, y] = [luminance(a), luminance(b)]
 	return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
 }
 
-/** White or the ink, whichever reads better on this background. */
+/**
+ * White or the ink, whichever reads better on this background.
+ *
+ * @param background
+ */
 export function readableOn(background) {
 	return contrastRatio(background, WHITE) >= contrastRatio(background, INK) ? WHITE : INK
 }
 
-/** Whether the best text color reaches 4.5:1 (WCAG AA for body text) on this background. */
+/**
+ * Whether the best text color reaches 4.5:1 (WCAG AA for body text) on this background.
+ *
+ * @param background
+ */
 export function hasLegibleText(background) {
 	return contrastRatio(background, readableOn(background)) >= 4.5
 }

@@ -18,12 +18,19 @@ export const sharedContext = defaultContext
 /**
  * Ring the chime at `volume` (0–100). Answers how many seconds it rings, 0 when it did not
  * (silent volume, or audio unavailable: the visual cue and the caption still announce).
+ *
+ * @param volume
+ * @param getContext
  */
 export function playChime(volume, getContext = defaultContext) {
-	if (volume <= 0) return 0
+	if (volume <= 0) {
+		return 0
+	}
 	try {
 		const ctx = getContext()
-		if (ctx.state === 'suspended') ctx.resume()
+		if (ctx.state === 'suspended') {
+			ctx.resume()
+		}
 
 		const compressor = ctx.createDynamicsCompressor()
 		compressor.threshold.value = -24
@@ -59,7 +66,11 @@ export function playChime(volume, getContext = defaultContext) {
 	}
 }
 
-/** Whether the browser lets us make sound yet: a kiosk started with the autoplay flag always can. */
+/**
+ * Whether the browser lets us make sound yet: a kiosk started with the autoplay flag always can.
+ *
+ * @param getContext
+ */
 export function audioReady(getContext = defaultContext) {
 	try {
 		return getContext().state === 'running'
@@ -68,7 +79,11 @@ export function audioReady(getContext = defaultContext) {
 	}
 }
 
-/** Called from a tap: browsers only allow sound after one. Answers whether sound is now possible. */
+/**
+ * Called from a tap: browsers only allow sound after one. Answers whether sound is now possible.
+ *
+ * @param getContext
+ */
 export async function unlockAudio(getContext = defaultContext) {
 	try {
 		await getContext().resume()

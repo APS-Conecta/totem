@@ -20,7 +20,9 @@ test.describe('the Pantalla follows its sound state', () => {
 		await login(page)
 		w = await world(page, { pantalla: { volume: 100, voice: 'off' } })
 	})
-	test.afterEach(async () => { await w?.cleanup() })
+	test.afterEach(async () => {
+		await w?.cleanup()
+	})
 
 	test('sound that stops after the page opened asks for a touch and plays no Aviso until the touch', async ({ browser, page }) => {
 		const room = await openDisplay(browser, w)

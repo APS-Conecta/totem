@@ -15,9 +15,19 @@ import { audioReady, unlockAudio } from '../lib/chime.js'
 const pantalla = { name: 'Sala Farmacia', volume: 80, voice: 'mujer' }
 const DAY = '2026-10-26'
 const NEXT_DAY = '2026-10-27'
-const llamado = (id, label, box = 'Box 2', extra = {}) => ({
-	id, label, spoken: `Turno ${label}. Diríjase a ${box}.`, servicio: 'Farmacia', color: '#0b6e69', preferente: label.includes('-P-'), box, calledAt: 1000 + id, ...extra,
-})
+function llamado(id, label, box = 'Box 2', extra = {}) {
+	return {
+		id,
+		label,
+		spoken: `Turno ${label}. Diríjase a ${box}.`,
+		servicio: 'Farmacia',
+		color: '#0b6e69',
+		preferente: label.includes('-P-'),
+		box,
+		calledAt: 1000 + id,
+		...extra,
+	}
+}
 const feed = (llamados, cursor = llamados.at(-1)?.id ?? 0, day = DAY) => ({ pantalla, day, llamados, cursor })
 
 async function open(first) {
@@ -26,7 +36,7 @@ async function open(first) {
 	await flushPromises()
 	return wrapper
 }
-const next = async (data) => {
+async function next(data) {
 	readFeed.mockResolvedValueOnce(data)
 	await vi.advanceTimersByTimeAsync(2000)
 	await flushPromises()

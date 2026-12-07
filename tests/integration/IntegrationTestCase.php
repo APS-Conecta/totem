@@ -25,8 +25,8 @@ use OCA\Totem\Service\DisplayFeed;
 use OCA\Totem\Service\Today;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\IConfig;
-use OCP\IDBConnection;
 use OCP\IDateTimeZone;
+use OCP\IDBConnection;
 use OCP\Server;
 use PHPUnit\Framework\TestCase;
 

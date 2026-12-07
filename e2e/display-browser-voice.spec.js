@@ -38,7 +38,9 @@ test('the first llamado after a page load is spoken by the browser voice whose l
 				setTimeout(() => utterance.onend?.(), 0)
 			}
 			Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: synth })
-			window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text } }
+			window.SpeechSynthesisUtterance = class {
+				constructor(text) { this.text = text }
+			}
 		})
 		await room.reload()
 		await expect(room.locator('.d-foot .cap')).toHaveText(/^Sonido y voz activados/)

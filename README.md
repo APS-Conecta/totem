@@ -16,7 +16,8 @@ The approved mockups are in `docs/mockups/`.
 ## Develop
 
 ```
-make test                       # PHP units, in a bare container
+make test                       # the code style (the Makefile's target style; needs npm ci), then PHP units, in a bare container
+make format                     # the code style's tools fix what they can (the Makefile's target format)
 make instance-up                # throwaway Nextcloud 34 + PostgreSQL at http://localhost:8094 (admin / admin), plus a stand-in ticket printer for the e2e tests
 make test-integration           # mappers and migration against that instance
 make e2e                        # the walking skeleton (Playwright)
@@ -24,7 +25,7 @@ npm ci && npm test && npm run build
 make tts-assets                 # the bundled voice (re-creates the committed runtime + 2 Piper models in js/tts/, ~160 MB; only needed to upgrade them)
 ```
 
-CI (`.github/workflows/ci.yml`) runs the suites above (all but `make tts-assets`), plus `npm run lint-js` and the aps-common drift check, on every pull request.
+CI (`.github/workflows/ci.yml`) runs the suites above (all but `make format` and `make tts-assets`), plus `npm run lint-js`, the aps-common drift check and the org's shared style check (the `style` job), on every pull request.
 
 `aps-common` is consumed, never edited: `make aps-sync` copies it beside this repo into `vendor/aps/common/src` and `src/aps`.
 

@@ -18,10 +18,10 @@ test('six simultaneous admin logins all reach /apps/', async ({ browser }) => {
 			.map((result) => result.reason?.message ?? String(result.reason))
 		expect(
 			failures,
-			'a concurrent login never reached /apps/ — without the warm-up login, Nextcloud core ' +
-			'answers it with its Internal Server Error page: the admin\'s `core`/`timezone` user setting ' +
-			'raced (an OCP\\Config\\Exceptions\\UnknownKeyException in the instance log). global-setup.js ' +
-			'is what keeps them apart (#31)',
+			'a concurrent login never reached /apps/ — without the warm-up login, Nextcloud core '
+			+ 'answers it with its Internal Server Error page: the admin\'s `core`/`timezone` user setting '
+			+ 'raced (an OCP\\Config\\Exceptions\\UnknownKeyException in the instance log). global-setup.js '
+			+ 'is what keeps them apart (#31)',
 		).toEqual([])
 	} finally {
 		await Promise.all(contexts.map((context) => context.close()))

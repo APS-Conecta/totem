@@ -1,7 +1,7 @@
+import { mount } from '@vue/test-utils'
 // @vitest-environment jsdom
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
 import StatsView from './StatsView.vue'
 import { stats } from '../api.js'
 
@@ -13,19 +13,23 @@ vi.mock('../api.js', async (importOriginal) => ({
 }))
 
 const counts = (emitidos, atendidos = emitidos, noShow = 0, sinAtender = 0) => ({ emitidos, atendidos, noShow, sinAtender })
-const figure = (p, g) => ({
-	preferente: p,
-	general: g,
-	total: counts(p.emitidos + g.emitidos, p.atendidos + g.atendidos, p.noShow + g.noShow, p.sinAtender + g.sinAtender),
-})
+function figure(p, g) {
+	return {
+		preferente: p,
+		general: g,
+		total: counts(p.emitidos + g.emitidos, p.atendidos + g.atendidos, p.noShow + g.noShow, p.sinAtender + g.sinAtender),
+	}
+}
 const row = (id, name, p, g, extra = {}) => ({ id, name, prefix: name.slice(0, 3).toUpperCase(), color: '#2b6cb0', active: true, ...figure(p, g), ...extra })
-const block = (rows) => ({
-	rows,
-	total: figure(
-		rows.reduce((a, r) => counts(a.emitidos + r.preferente.emitidos, a.atendidos + r.preferente.atendidos, a.noShow + r.preferente.noShow, a.sinAtender + r.preferente.sinAtender), counts(0)),
-		rows.reduce((a, r) => counts(a.emitidos + r.general.emitidos, a.atendidos + r.general.atendidos, a.noShow + r.general.noShow, a.sinAtender + r.general.sinAtender), counts(0)),
-	),
-})
+function block(rows) {
+	return {
+		rows,
+		total: figure(
+			rows.reduce((a, r) => counts(a.emitidos + r.preferente.emitidos, a.atendidos + r.preferente.atendidos, a.noShow + r.preferente.noShow, a.sinAtender + r.preferente.sinAtender), counts(0)),
+			rows.reduce((a, r) => counts(a.emitidos + r.general.emitidos, a.atendidos + r.general.atendidos, a.noShow + r.general.noShow, a.sinAtender + r.general.sinAtender), counts(0)),
+		),
+	}
+}
 
 /** What GET /stats answers for the week of Wednesday 2026-10-21 (Mon 19 to Sun 25). */
 const WEEK = {
@@ -73,7 +77,7 @@ async function open() {
 }
 
 const button = (name) => wrapper.findAll('button, a').find((b) => b.text() === name)
-const click = async (name) => {
+async function click(name) {
 	await button(name).trigger('click')
 	await settle()
 }
@@ -84,7 +88,9 @@ const bodyRows = (table) => table.findAll('tbody tr').map(cells)
 describe('opening the board', () => {
 	it('asks for the period that holds today, a week, and says it is loading meanwhile', async () => {
 		let resolve
-		stats.board.mockReturnValue(new Promise((r) => { resolve = r }))
+		stats.board.mockReturnValue(new Promise((r) => {
+			resolve = r
+		}))
 		wrapper = mount(StatsView, { attachTo: document.body })
 
 		expect(wrapper.text()).toContain('Cargando')
@@ -356,7 +362,9 @@ describe('choosing the period', () => {
 	it('shows the answer of the last choice when an earlier one arrives late', async () => {
 		await open()
 		let late
-		stats.board.mockReturnValueOnce(new Promise((r) => { late = r })).mockResolvedValueOnce(DAY)
+		stats.board.mockReturnValueOnce(new Promise((r) => {
+			late = r
+		})).mockResolvedValueOnce(DAY)
 		await button('Mes').trigger('click')
 		await click('Día')
 

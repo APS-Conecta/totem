@@ -49,7 +49,9 @@ final class PrinterNameLookupTest extends IntegrationTestCase {
 		$warnings = &$this->warnings;
 		$logger = new class($warnings) extends AbstractLogger {
 			/** @param list<array{0: string, 1: array<string, mixed>}> $warnings */
-			public function __construct(private array &$warnings) {
+			public function __construct(
+				private array &$warnings,
+			) {
 			}
 
 			public function log($level, string|\Stringable $message, array $context = []): void {

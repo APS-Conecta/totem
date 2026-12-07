@@ -5,10 +5,15 @@ import { speak } from './voice.js'
 
 function setup({ chimeMs = 2200 } = {}) {
 	const log = []
-	const chime = vi.fn((volume) => { log.push(['chime', volume]); return volume === 0 ? 0 : chimeMs / 1000 })
+	const chime = vi.fn((volume) => {
+		log.push(['chime', volume])
+		return volume === 0 ? 0 : chimeMs / 1000
+	})
 	// As the real speak(): an empty engine list speaks nothing.
 	const speak = vi.fn(async (text, { engines, volume }) => {
-		if (engines.length === 0) return null
+		if (engines.length === 0) {
+			return null
+		}
 		log.push(['speak', text, volume])
 		return 'piper'
 	})
@@ -54,8 +59,13 @@ describe('createAnnouncer', () => {
 	it('rings calls that arrive together one after another when the pantalla has no voice, each after its chime ends', async () => {
 		const { announcer, log, wait } = setup()
 		let release
-		const gate = new Promise((r) => { release = r })
-		wait.mockImplementation((ms) => { log.push(['wait', ms]); return gate })
+		const gate = new Promise((r) => {
+			release = r
+		})
+		wait.mockImplementation((ms) => {
+			log.push(['wait', ms])
+			return gate
+		})
 
 		const both = Promise.all([
 			announcer.announce({ text: 'x', volume: 100, voice: 'off' }),
@@ -84,9 +94,15 @@ describe('createAnnouncer', () => {
 describe('synthesis overlaps the chime', () => {
 	it('starts preparing the voice the moment the call arrives, before the chime has finished', async () => {
 		const log = []
-		const engine = { name: 'piper', prepare: vi.fn((text) => { log.push('prepare:' + text); return Promise.resolve() }) }
+		const engine = { name: 'piper', prepare: vi.fn((text) => {
+			log.push('prepare:' + text)
+			return Promise.resolve()
+		}) }
 		const announcer = createAnnouncer({
-			chime: () => { log.push('chime'); return 2.2 },
+			chime: () => {
+				log.push('chime')
+				return 2.2
+			},
 			speak: async () => { log.push('speak') },
 			wait: async () => { log.push('wait') },
 			engines: () => [engine],
@@ -121,7 +137,11 @@ describe('a bundled voice that stops answering', () => {
 	it('hands the llamado to the browser voice, and the next llamado still rings', async () => {
 		vi.useFakeTimers()
 		// Loads, then never answers a phrase, as when the phonemizer's data fails to download (#35).
-		const worker = { terminate: vi.fn(), postMessage: (m) => { if (m.type === 'init') queueMicrotask(() => worker.onmessage({ data: { type: 'ready' } })) } }
+		const worker = { terminate: vi.fn(), postMessage: (m) => {
+			if (m.type === 'init') {
+				queueMicrotask(() => worker.onmessage({ data: { type: 'ready' } }))
+			}
+		} }
 		const piper = piperEngine('mujer', { createWorker: () => worker, sayTimeoutMs: 20000 })
 		const browser = { name: 'browser', available: async () => true, say: vi.fn(async () => {}) }
 		const chime = vi.fn(() => 1)
@@ -143,8 +163,18 @@ describe('a bundled voice that stops answering', () => {
 async function withWorkers(run) {
 	const workers = []
 	vi.stubGlobal('Worker', class {
-		constructor() { this.terminated = false; workers.push(this) }
-		postMessage(message) { if (message.type === 'init') { this.voice = message.voice; queueMicrotask(() => this.onmessage({ data: { type: 'ready' } })) } }
+		constructor() {
+			this.terminated = false
+			workers.push(this)
+		}
+
+		postMessage(message) {
+			if (message.type === 'init') {
+				this.voice = message.voice
+				queueMicrotask(() => this.onmessage({ data: { type: 'ready' } }))
+			}
+		}
+
 		terminate() { this.terminated = true }
 	})
 	try {
@@ -189,4 +219,3 @@ describe('warmUp', () => {
 		expect(workers).toEqual([])
 	}))
 })
-

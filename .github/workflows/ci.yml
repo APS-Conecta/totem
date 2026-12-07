@@ -25,6 +25,12 @@ jobs:
       # copies aps-common into vendor/aps/common root-owned, and aps-sync's rm -rf then
       # dies with "Permission denied" (farmacia 773d0bf).
       - run: make aps-drift
+      # make test runs make style first, whose ESLint runs on the host.
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: package.json
+          cache: npm
+      - run: npm ci
       - run: make test
 
   js:
@@ -51,10 +57,11 @@ jobs:
             done
           done
 
-  # The org's shared style check over the whole app, kiosk and display included: no literal colour,
-  # no font size in px, no plain <button>. Pinned by commit SHA, as its header asks.
+  # The org's shared style check over the whole app, kiosk and display included, the only theme check
+  # (spec APS-Conecta/ia#110): style-check.yml's opening comment says what it flags. Pinned by commit
+  # SHA, as that comment asks.
   style:
-    uses: APS-Conecta/.github/.github/workflows/style-check.yml@5d3e0c9c180e5204c978e48b92dd3e4908955a0b # 2026-11-26
+    uses: APS-Conecta/.github/.github/workflows/style-check.yml@56370c5112d29bff0127b8edd7c718c6b4aa4daf # 2026-12-07
     permissions:
       contents: read
 

@@ -13,22 +13,35 @@ let kioskTotem
 
 test.beforeEach(async ({ page }) => {
 	await login(page)
-	w = await world(page, { servicioName: (id) => { run = id; return `Servicio 1 ${id}` } })
+	w = await world(page, { servicioName: (id) => {
+		run = id
+		return `Servicio 1 ${id}`
+	} })
 	extra = []
 	for (let n = 2; n <= 9; n++) {
 		extra.push(await call(page, 'POST', '/apps/totem/servicios', {
-			name: `Servicio ${n} ${run}`, prefix: `${run.slice(-3)}${n}`, color: '#0b6e69', opens: '00:00', closes: '23:59', dailyQuota: null,
+			name: `Servicio ${n} ${run}`,
+			prefix: `${run.slice(-3)}${n}`,
+			color: '#0b6e69',
+			opens: '00:00',
+			closes: '23:59',
+			dailyQuota: null,
 		}))
 	}
 	// A totem that offers exactly these nine, so another run's unidades never land on its pages.
 	kioskTotem = await call(page, 'POST', '/apps/totem/totems', {
-		name: `Tótem ${run}`, servicioIds: [w.servicio.id, ...extra.map((s) => s.id)], printerHost: '', printerPort: 9100,
+		name: `Tótem ${run}`,
+		servicioIds: [w.servicio.id, ...extra.map((s) => s.id)],
+		printerHost: '',
+		printerPort: 9100,
 	})
 })
 
 test.afterEach(async ({ page }) => {
 	await call(page, 'DELETE', `/apps/totem/totems/${kioskTotem.id}`).catch(() => {})
-	for (const s of extra) await call(page, 'PUT', `/apps/totem/servicios/${s.id}`, { ...s, active: false }).catch(() => {})
+	for (const s of extra) {
+		await call(page, 'PUT', `/apps/totem/servicios/${s.id}`, { ...s, active: false }).catch(() => {})
+	}
 	await w.cleanup()
 })
 

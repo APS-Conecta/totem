@@ -3,8 +3,8 @@
 
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { issueTurno, publicServicios } from '../api.js'
 import TotemView from './TotemView.vue'
+import { issueTurno, publicServicios } from '../api.js'
 import source from './TotemView.vue?raw'
 
 // Only the network boundary is replaced; the error-shape helpers stay real.
@@ -29,8 +29,12 @@ function provideState(key, value) {
 function provideEstablishment(name, { slug } = {}) {
 	document.body.innerHTML = ''
 	window._nc_initial_state = undefined
-	if (name !== undefined) provideState('establishment', name)
-	if (slug !== undefined) provideState('slug', slug)
+	if (name !== undefined) {
+		provideState('establishment', name)
+	}
+	if (slug !== undefined) {
+		provideState('slug', slug)
+	}
 }
 
 async function mountTotem() {

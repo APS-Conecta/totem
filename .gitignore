@@ -25,3 +25,5 @@
 .phpunit.result.cache
 /test-results/
 /playwright-report/
+# php-cs-fixer's cache (make style, make format)
+/.php-cs-fixer.cache

@@ -11,11 +11,20 @@ export { messageFrom, safeError, warnError }
 const url = (path) => generateUrl('/apps/totem' + path)
 const data = (response) => response.data
 
-/** The totem's calls: anonymous. */
+/**
+ * The totem's calls: anonymous.
+ *
+ * @param totem
+ */
 export const publicServicios = (totem) => axios.get(url('/public/servicios'), { params: { totem } }).then(data)
 export const issueTurno = (servicioId, preferente, totem) => axios.post(url('/turnos'), { servicioId, preferente, totem }).then(data)
 
-/** The display's poll: the llamados after `since`. */
+/**
+ * The display's poll: the llamados after `since`.
+ *
+ * @param slug
+ * @param since
+ */
 export const readFeed = (slug, since) => axios.get(url(`/display/${slug}/feed`), { params: { since } }).then(data)
 
 const ACTIONS = ['call', 'recall', 'start', 'finish', 'absent']
@@ -25,7 +34,9 @@ export const box = {
 	boxes: () => axios.get(url('/console/boxes')).then(data),
 	state: (boxId) => axios.get(url(`/console/${boxId}/state`)).then(data),
 	act(boxId, action) {
-		if (!ACTIONS.includes(action)) throw new Error('Acción desconocida: ' + action)
+		if (!ACTIONS.includes(action)) {
+			throw new Error('Acción desconocida: ' + action)
+		}
 		return axios.post(url(`/console/${boxId}/${action}`)).then(data)
 	},
 }
@@ -36,11 +47,17 @@ export const stats = {
 	csvUrl: (kind, date) => url('/stats/csv') + '?' + new URLSearchParams({ kind, date }),
 }
 
-/** One shape for the three admin lists: save(null, body) creates, save(id, body) updates. */
+/**
+ * One shape for the three admin lists: save(null, body) creates, save(id, body) updates.
+ *
+ * @param name
+ * @param root0
+ * @param root0.deletable
+ */
 function resource(name, { deletable }) {
 	return {
 		list: () => axios.get(url('/' + name)).then(data),
-		save: (id, body) => (id == null ? axios.post(url('/' + name), body) : axios.put(url(`/${name}/${id}`), body)).then(data),
+		save: (id, body) => ((id ?? null) === null ? axios.post(url('/' + name), body) : axios.put(url(`/${name}/${id}`), body)).then(data),
 		...(deletable ? { remove: (id) => axios.delete(url(`/${name}/${id}`)).then(data) } : {}),
 	}
 }
@@ -52,7 +69,11 @@ export const admin = {
 	pantallas: resource('pantallas', { deletable: true }),
 	totems: {
 		...resource('totems', { deletable: true }),
-		/** Print a sample ticket at the totem's network printer. */
+		/**
+		 * Print a sample ticket at the totem's network printer.
+		 *
+		 * @param id
+		 */
 		testPrint: (id) => axios.post(url(`/totems/${id}/test-print`)).then(data),
 	},
 }

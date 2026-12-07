@@ -54,7 +54,8 @@
 						{{ view.why }}
 					</p>
 
-					<NcButton class="totem-box__primary"
+					<NcButton
+						class="totem-box__primary"
 						:variant="primary.variant"
 						:disabled="primary.disabled || busy"
 						wide
@@ -62,10 +63,18 @@
 						{{ primary.label }}
 					</NcButton>
 					<div class="totem-box__secondary">
-						<NcButton variant="secondary" :disabled="!isCalled || busy" wide @click="act('recall')">
+						<NcButton
+							variant="secondary"
+							:disabled="!isCalled || busy"
+							wide
+							@click="act('recall')">
 							Llamar de nuevo
 						</NcButton>
-						<NcButton variant="secondary" :disabled="!isCalled || busy" wide @click="act('absent')">
+						<NcButton
+							variant="secondary"
+							:disabled="!isCalled || busy"
+							wide
+							@click="act('absent')">
 							No se presentó
 						</NcButton>
 					</div>
@@ -74,11 +83,12 @@
 		</div>
 	</NcAppContent>
 
-	<NcAppSidebar v-if="chosen && view && showWaiting"
+	<NcAppSidebar
+		v-if="chosen && view && showWaiting"
 		name="En espera"
 		:subname="`${view.waiting.length} ${view.waiting.length === 1 ? 'turno' : 'turnos'}`"
 		@close="showWaiting = false">
-		<WaitingList :waiting="view.waiting" :next-id="nextId" />
+		<WaitingList :waiting="view.waiting" :nextId="nextId" />
 	</NcAppSidebar>
 </template>
 
@@ -87,24 +97,32 @@ import NcAppContent from '@nextcloud/vue/components/NcAppContent'
 import NcAppSidebar from '@nextcloud/vue/components/NcAppSidebar'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
-import { box, messageFrom, warnError } from '../api.js'
-import { poll } from '../lib/poll.js'
 import PaneHeader from '../staff/PaneHeader.vue'
 import WaitingList from './WaitingList.vue'
+import { box, messageFrom, warnError } from '../api.js'
+import { poll } from '../lib/poll.js'
 
 const STORAGE_KEY = 'totem.box'
 
 /** The sidebar opens by itself where there is room beside the content; on a phone it waits to be asked. */
 const isWide = () => !window.matchMedia || window.matchMedia('(min-width: 1024px)').matches
 
-/** Per-viewer convenience only: storage can be blocked, so every access is guarded. */
+/**
+ * Per-viewer convenience only: storage can be blocked, so every access is guarded.
+ *
+ * @param id
+ */
 function remember(id) {
 	try {
-		if (id === null) localStorage.removeItem(STORAGE_KEY)
-		else localStorage.setItem(STORAGE_KEY, String(id))
+		if (id === null) {
+			localStorage.removeItem(STORAGE_KEY)
+		} else { localStorage.setItem(STORAGE_KEY, String(id)) }
 	} catch { /* the page works without it */ }
 }
 
+/**
+ *
+ */
 function remembered() {
 	try {
 		return localStorage.getItem(STORAGE_KEY)
@@ -119,26 +137,12 @@ export default {
 	data() {
 		return { boxes: [], chosen: null, view: null, now: Date.now(), busy: false, error: '', offline: false, showWaiting: isWide() }
 	},
-	async mounted() {
-		try {
-			this.boxes = await box.boxes()
-		} catch (exception) {
-			warnError('box list failed', exception)
-			this.error = 'No se pudo cargar la lista de ventanillas. Recargue la página.'
-			return
-		}
-		const stored = this.boxes.find((b) => String(b.id) === remembered())
-		if (stored) this.select(stored)
-		this.ticker = setInterval(() => { this.now = Date.now() }, 1000)
-	},
-	beforeUnmount() {
-		this.stopPolling()
-		clearInterval(this.ticker)
-	},
+
 	computed: {
 		isCalled() {
 			return this.view?.current?.estado === 'called'
 		},
+
 		/** The one big button: its label, look and availability follow the estado. */
 		primary() {
 			const current = this.view.current
@@ -151,47 +155,87 @@ export default {
 				? { action: 'start', label: 'Iniciar atención', variant: 'primary', disabled: false }
 				: { action: 'finish', label: 'Finalizar atención', variant: 'success', disabled: false }
 		},
+
 		/** SIGUIENTE marks the server's pick, and only while nothing is held. */
 		nextId() {
 			return this.view.current ? null : (this.view.next?.id ?? null)
 		},
+
 		clock() {
 			const seconds = Math.max(0, Math.floor(this.now / 1000) - this.view.current.since)
 			return String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0')
 		},
 	},
+
+	async mounted() {
+		try {
+			this.boxes = await box.boxes()
+		} catch (exception) {
+			warnError('box list failed', exception)
+			this.error = 'No se pudo cargar la lista de ventanillas. Recargue la página.'
+			return
+		}
+		const stored = this.boxes.find((b) => String(b.id) === remembered())
+		if (stored) {
+			this.select(stored)
+		}
+		this.ticker = setInterval(() => {
+			this.now = Date.now()
+		}, 1000)
+	},
+
+	beforeUnmount() {
+		this.stopPolling()
+		clearInterval(this.ticker)
+	},
+
 	methods: {
 		pick(value) {
 			const found = this.boxes.find((b) => String(b.id) === value)
-			if (found) this.select(found)
+			if (found) {
+				this.select(found)
+			}
 		},
+
 		select(found) {
 			this.chosen = found
 			remember(found.id)
 			this.startPolling(found.id)
 		},
+
 		async act(action) {
-			if (this.busy) return
+			if (this.busy) {
+				return
+			}
 			const id = this.chosen.id
 			this.busy = true
 			this.error = ''
 			try {
 				const answer = await box.act(id, action)
-				if (this.chosen?.id === id) this.show(answer)
+				if (this.chosen?.id === id) {
+					this.show(answer)
+				}
 			} catch (exception) {
 				warnError('box action failed', exception)
 				const message = await messageFrom(exception, 'No se pudo completar la acción. Intente de nuevo.')
-				if (this.chosen?.id !== id) return
+				if (this.chosen?.id !== id) {
+					return
+				}
 				this.error = message
 				// Another box may have taken the turno: show what is true now.
 				try {
 					const fresh = await box.state(id)
-					if (this.chosen?.id === id) this.show(fresh)
+					if (this.chosen?.id === id) {
+						this.show(fresh)
+					}
 				} catch { /* the poll reports a lost connection */ }
 			} finally {
-				if (this.chosen?.id === id) this.busy = false
+				if (this.chosen?.id === id) {
+					this.busy = false
+				}
 			}
 		},
+
 		change() {
 			this.stopPolling()
 			this.chosen = null
@@ -200,10 +244,12 @@ export default {
 			this.busy = false
 			this.error = ''
 		},
+
 		show(state) {
 			this.now = Date.now()
 			this.view = state
 		},
+
 		startPolling(id) {
 			this.stopPolling()
 			this.poller = poll({
@@ -214,6 +260,7 @@ export default {
 				every: 3000,
 			})
 		},
+
 		stopPolling() {
 			this.poller?.stop()
 			this.poller = null
@@ -221,6 +268,7 @@ export default {
 	},
 }
 </script>
+
 <style scoped>
 .totem-box__picker {
 	display: flex;
