@@ -12,7 +12,7 @@ DOCKER := docker run --rm --memory 1g -v "$(CURDIR)":/app -v "$(APS)":/aps-commo
 COMPOSE := docker compose -f compose.dev.yaml
 OCC := $(COMPOSE) exec --user www-data nextcloud php occ
 
-.PHONY: test build-test-image deps test-integration integration instance-up instance-reload tts-assets instance-occ instance-down instance-clean e2e clean aps-sync aps-drift
+.PHONY: test style format build-test-image deps test-integration integration instance-up instance-reload tts-assets instance-occ instance-down instance-clean e2e clean aps-sync aps-drift
 
 build-test-image:
 	docker build -q -f Dockerfile.test -t $(IMG) . >/dev/null
@@ -21,8 +21,28 @@ build-test-image:
 deps: build-test-image
 	$(DOCKER) composer install --no-interaction --no-progress
 
-test: build-test-image
-	$(DOCKER) sh -c "composer install --no-interaction --no-progress -q && vendor/bin/phpunit --configuration phpunit.xml --testdox"
+test: style
+	$(DOCKER) vendor/bin/phpunit --configuration phpunit.xml --testdox
+
+# One code style per language (rule 13 of «Estándares de código»): JS and Vue with Nextcloud's ESLint config
+# (eslint.config.mjs, on the host: npm ci first), PHP with Nextcloud's coding standard through php-cs-fixer
+# (.php-cs-fixer.dist.php) and shell with shellcheck, the last two in the test image. Every check runs before the
+# target fails, so one run names every line to change.
+STYLE := failed=0; \
+	vendor/bin/php-cs-fixer check --diff || failed=1; \
+	shellcheck .githooks/pre-commit || failed=1; \
+	exit $$failed
+
+style: deps
+	failed=0; \
+	npm run lint-js || failed=1; \
+	$(DOCKER) sh -c '$(STYLE)' || failed=1; \
+	exit $$failed
+
+# shellcheck fixes nothing: what it finds is changed by hand.
+format: deps
+	-npm run lint-js -- --fix
+	$(DOCKER) vendor/bin/php-cs-fixer fix
 
 # Round-trip the mappers and the seed against the throwaway instance's real
 # PostgreSQL. Needs `make deps` and `make instance-up` first.
