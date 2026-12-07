@@ -11,7 +11,9 @@ let config = null
 
 async function load({ voice }) {
 	const model = VOICES[voice]
-	if (!model) throw new Error(`unknown voice: ${voice}`)
+	if (!model) {
+		throw new Error(`unknown voice: ${voice}`)
+	}
 	const base = ttsBase(self.location.href) // from where the worker itself runs, never from a message
 	self.base = base // every later `say` phonemizes from here too
 	self.importScripts(base + 'ort.min.js', base + 'piper_phonemize.js')

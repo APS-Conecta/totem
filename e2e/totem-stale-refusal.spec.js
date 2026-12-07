@@ -13,7 +13,10 @@ let kioskTotem
 
 test.beforeEach(async ({ page }) => {
 	await login(page)
-	w = await world(page, { servicioName: (id) => { run = id; return `Farmacia ${id}` } })
+	w = await world(page, { servicioName: (id) => {
+		run = id
+		return `Farmacia ${id}`
+	} })
 	other = await call(page, 'POST', '/apps/totem/servicios', {
 		name: `Dental ${run}`, prefix: `${run.slice(-3)}D`, color: '#0b6e69', opens: '00:00', closes: '23:59', dailyQuota: null,
 	})
@@ -34,7 +37,9 @@ const back = (screen) => screen.getByRole('button', { name: '‹ Volver' })
 /** Answer «No» for Farmacia while its turno request is held back; resolves with the held route. */
 async function askFarmaciaAndHold(screen) {
 	let held
-	const holding = new Promise((resolve) => { held = resolve })
+	const holding = new Promise((resolve) => {
+		held = resolve
+	})
 	await screen.route('**/apps/totem/turnos', (route) => held(route))
 	await takeTurno(screen, `Farmacia ${run}`, 'No')
 	return holding

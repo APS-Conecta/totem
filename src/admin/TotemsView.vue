@@ -180,7 +180,9 @@ export default {
 				stored = await admin.totems.save(id, { name, servicioIds, printerHost, printerPort: Number(printerPort) })
 			} catch (error) {
 				this.error = await reasonFor(error, { gone: 'Este tótem ya no existe.', fallback: 'No se pudo guardar el tótem.' })
-				if (isGone(error)) await this.load()
+				if (isGone(error)) {
+					await this.load()
+				}
 				return
 			}
 			this.form = this.formOf(stored)
@@ -193,7 +195,9 @@ export default {
 				await admin.totems.remove(this.form.id)
 			} catch (error) {
 				this.error = await reasonFor(error, { gone: 'Este tótem ya no existe.', fallback: 'No se pudo eliminar el tótem.' })
-				if (isGone(error)) await this.load()
+				if (isGone(error)) {
+					await this.load()
+				}
 				return
 			}
 			this.form = blankForm()

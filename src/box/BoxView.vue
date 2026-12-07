@@ -100,8 +100,10 @@ const isWide = () => !window.matchMedia || window.matchMedia('(min-width: 1024px
 /** Per-viewer convenience only: storage can be blocked, so every access is guarded. */
 function remember(id) {
 	try {
-		if (id === null) localStorage.removeItem(STORAGE_KEY)
-		else localStorage.setItem(STORAGE_KEY, String(id))
+		if (id === null) {
+			localStorage.removeItem(STORAGE_KEY)}
+		
+		else {localStorage.setItem(STORAGE_KEY, String(id))}
 	} catch { /* the page works without it */ }
 }
 
@@ -128,8 +130,12 @@ export default {
 			return
 		}
 		const stored = this.boxes.find((b) => String(b.id) === remembered())
-		if (stored) this.select(stored)
-		this.ticker = setInterval(() => { this.now = Date.now() }, 1000)
+		if (stored) {
+			this.select(stored)
+		}
+		this.ticker = setInterval(() => {
+			this.now = Date.now()
+		}, 1000)
 	},
 	beforeUnmount() {
 		this.stopPolling()
@@ -163,7 +169,9 @@ export default {
 	methods: {
 		pick(value) {
 			const found = this.boxes.find((b) => String(b.id) === value)
-			if (found) this.select(found)
+			if (found) {
+				this.select(found)
+			}
 		},
 		select(found) {
 			this.chosen = found
@@ -171,25 +179,35 @@ export default {
 			this.startPolling(found.id)
 		},
 		async act(action) {
-			if (this.busy) return
+			if (this.busy) {
+				return
+			}
 			const id = this.chosen.id
 			this.busy = true
 			this.error = ''
 			try {
 				const answer = await box.act(id, action)
-				if (this.chosen?.id === id) this.show(answer)
+				if (this.chosen?.id === id) {
+					this.show(answer)
+				}
 			} catch (exception) {
 				warnError('box action failed', exception)
 				const message = await messageFrom(exception, 'No se pudo completar la acción. Intente de nuevo.')
-				if (this.chosen?.id !== id) return
+				if (this.chosen?.id !== id) {
+					return
+				}
 				this.error = message
 				// Another box may have taken the turno: show what is true now.
 				try {
 					const fresh = await box.state(id)
-					if (this.chosen?.id === id) this.show(fresh)
+					if (this.chosen?.id === id) {
+						this.show(fresh)
+					}
 				} catch { /* the poll reports a lost connection */ }
 			} finally {
-				if (this.chosen?.id === id) this.busy = false
+				if (this.chosen?.id === id) {
+					this.busy = false
+				}
 			}
 		},
 		change() {

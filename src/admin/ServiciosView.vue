@@ -163,7 +163,9 @@ export default {
 				stored = await admin.servicios.save(id, { ...rest, dailyQuota: dailyQuota === '' ? null : Number(dailyQuota) })
 			} catch (error) {
 				this.error = await reasonFor(error, { gone: 'Esta unidad ya no existe.', fallback: 'No se pudo guardar la unidad.' })
-				if (isGone(error)) await this.load()
+				if (isGone(error)) {
+					await this.load()
+				}
 				return
 			}
 			this.form = this.formOf(stored)

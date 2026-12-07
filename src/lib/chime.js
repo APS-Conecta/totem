@@ -20,10 +20,14 @@ export const sharedContext = defaultContext
  * (silent volume, or audio unavailable: the visual cue and the caption still announce).
  */
 export function playChime(volume, getContext = defaultContext) {
-	if (volume <= 0) return 0
+	if (volume <= 0) {
+		return 0
+	}
 	try {
 		const ctx = getContext()
-		if (ctx.state === 'suspended') ctx.resume()
+		if (ctx.state === 'suspended') {
+			ctx.resume()
+		}
 
 		const compressor = ctx.createDynamicsCompressor()
 		compressor.threshold.value = -24

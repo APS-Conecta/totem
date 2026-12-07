@@ -13,7 +13,10 @@ let kioskTotem
 
 test.beforeEach(async ({ page }) => {
 	await login(page)
-	w = await world(page, { servicioName: (id) => { run = id; return `Servicio 1 ${id}` } })
+	w = await world(page, { servicioName: (id) => {
+		run = id
+		return `Servicio 1 ${id}`
+	} })
 	extra = []
 	for (let n = 2; n <= 9; n++) {
 		extra.push(await call(page, 'POST', '/apps/totem/servicios', {
@@ -28,7 +31,9 @@ test.beforeEach(async ({ page }) => {
 
 test.afterEach(async ({ page }) => {
 	await call(page, 'DELETE', `/apps/totem/totems/${kioskTotem.id}`).catch(() => {})
-	for (const s of extra) await call(page, 'PUT', `/apps/totem/servicios/${s.id}`, { ...s, active: false }).catch(() => {})
+	for (const s of extra) {
+		await call(page, 'PUT', `/apps/totem/servicios/${s.id}`, { ...s, active: false }).catch(() => {})
+	}
 	await w.cleanup()
 })
 

@@ -9,12 +9,18 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
  * the chime, the pulsing frame and the caption still announce, so this never throws.
  */
 export async function speak(text, { engines, volume, pauseMs = 700, times = 2 }) {
-	if (volume <= 0) return null
+	if (volume <= 0) {
+		return null
+	}
 	for (const engine of engines) {
 		try {
-			if (!(await engine.available())) continue
+			if (!(await engine.available())) {
+				continue
+			}
 			for (let i = 0; i < times; i++) {
-				if (i > 0) await sleep(pauseMs)
+				if (i > 0) {
+					await sleep(pauseMs)
+				}
 				await engine.say(text, volume)
 			}
 			return engine.name
@@ -34,14 +40,17 @@ const spanish = (voices) => voices.find((v) => /^es[-_]CL/i.test(v.lang)) ?? voi
  */
 function loadedVoices(synth, ms = 1000) {
 	const voices = synth.getVoices()
-	if (voices.length > 0) return Promise.resolve(voices)
+	if (voices.length > 0) {
+		return Promise.resolve(voices)
+	}
 	return new Promise((resolve) => {
+		let timer = null
 		const done = () => {
 			clearTimeout(timer)
 			synth.removeEventListener('voiceschanged', done)
 			resolve(synth.getVoices())
 		}
-		const timer = setTimeout(done, ms)
+		timer = setTimeout(done, ms)
 		synth.addEventListener('voiceschanged', done)
 	})
 }
@@ -55,7 +64,7 @@ export function browserEngine() {
 	return {
 		name: 'browser',
 		async available() {
-			return synth() != null && spanish(await loadedVoices(synth())) !== null
+			return (synth() ?? null) !== null && spanish(await loadedVoices(synth())) !== null
 		},
 		say(text, volume) {
 			return new Promise((resolve, reject) => {

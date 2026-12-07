@@ -53,14 +53,19 @@ export function piperEngine(voice, { createWorker = defaultWorker, getContext = 
 			}, loadTimeoutMs)
 			let answered = false
 			const answer = (ok) => {
-				if (answered) return // past the load, a worker error or stray `failed` ends nothing: only a phrase's time limit does
+				// past the load, a worker error or stray `failed` ends nothing: only a phrase's time limit does
+				if (answered) {
+					return
+				}
 				answered = true
 				clearTimeout(timer)
-				if (disposed) ok = false
+				if (disposed) {
+					ok = false}
+				
 				else if (ok) {
 					ready = Promise.resolve(true)
 					retryAt = Infinity
-				} else lose()
+				} else {lose()}
 				resolve(ok)
 			}
 			abandon = () => answer(false)
@@ -68,10 +73,18 @@ export function piperEngine(voice, { createWorker = defaultWorker, getContext = 
 				worker = createWorker()
 				worker.onerror = () => answer(false)
 				worker.onmessage = ({ data }) => {
-					if (data.type === 'ready') answer(true)
-					else if (data.type === 'failed') answer(false)
-					else if (data.type === 'audio') pending.get(data.id)?.resolve({ pcm: data.pcm, sampleRate: data.sampleRate })
-					else if (data.type === 'error') pending.get(data.id)?.reject(new Error(data.error))
+					if (data.type === 'ready') {
+						answer(true)}
+					
+					else if (data.type === 'failed') {
+						answer(false)}
+					
+					else if (data.type === 'audio') {
+						pending.get(data.id)?.resolve({ pcm: data.pcm, sampleRate: data.sampleRate })}
+					
+					else if (data.type === 'error') {
+						pending.get(data.id)?.reject(new Error(data.error))
+					}
 				}
 				worker.postMessage({ type: 'init', voice })
 			} catch {
@@ -80,13 +93,28 @@ export function piperEngine(voice, { createWorker = defaultWorker, getContext = 
 		})
 	}
 
+	function available() {
+		if (ready === null) {
+			// the first load, which warmUp starts, is awaited by every caller
+			ready = load()
+		} else if (performance.now() >= retryAt) {
+			// a retry is not awaited: until it succeeds, llamados fall back
+			load()
+		}
+		return ready
+	}
+
 	function prepare(text) {
 		let audio = phrases.get(text)
-		if (audio) phrases.delete(text) // said again: now the most recent
-		else {
+		if (audio) {
+			// said again: now the most recent
+			phrases.delete(text)
+		} else {
 			const id = nextId++
-			audio = engine.available().then((ok) => {
-				if (!ok) throw new Error('the bundled voice is not available')
+			audio = available().then((ok) => {
+				if (!ok) {
+					throw new Error('the bundled voice is not available')
+				}
 				let timer
 				return new Promise((resolve, reject) => {
 					pending.set(id, { resolve, reject })
@@ -101,21 +129,21 @@ export function piperEngine(voice, { createWorker = defaultWorker, getContext = 
 				})
 			})
 			audio.catch(() => { // a failed phrase may be tried again; a newer synthesis of it stays
-				if (phrases.get(text) === audio) phrases.delete(text)
+				if (phrases.get(text) === audio) {
+					phrases.delete(text)
+				}
 			})
 		}
 		phrases.set(text, audio)
-		if (phrases.size > maxPhrases) phrases.delete(phrases.keys().next().value)
+		if (phrases.size > maxPhrases) {
+			phrases.delete(phrases.keys().next().value)
+		}
 		return audio
 	}
 
 	const engine = {
 		name: 'piper',
-		available() {
-			if (ready === null) ready = load() // the first load, which warmUp starts, is awaited by every caller
-			else if (performance.now() >= retryAt) load() // a retry is not awaited: until it succeeds, llamados fall back
-			return ready
-		},
+		available,
 		prepare,
 		dispose() {
 			disposed = true
@@ -123,12 +151,16 @@ export function piperEngine(voice, { createWorker = defaultWorker, getContext = 
 			worker?.terminate()
 			ready = Promise.resolve(false)
 			retryAt = Infinity
-			for (const { reject } of pending.values()) reject(new Error('the bundled voice was released'))
+			for (const { reject } of pending.values()) {
+				reject(new Error('the bundled voice was released'))
+			}
 			phrases.clear()
 		},
 		async say(text, volume) {
 			const { pcm, sampleRate } = await prepare(text)
-			if (!audioReady(getContext)) throw new Error('sound is locked')
+			if (!audioReady(getContext)) {
+				throw new Error('sound is locked')
+			}
 			const ctx = getContext()
 			const buffer = ctx.createBuffer(1, pcm.length, sampleRate)
 			buffer.getChannelData(0).set(pcm)

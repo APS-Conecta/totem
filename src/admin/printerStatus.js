@@ -16,8 +16,12 @@ function clock(seconds) {
  * @return {{ text: string, bad: boolean }}
  */
 export function printerStatus({ printerHost, printerOk, printerCheckedAt }) {
-	if (!printerHost) return { text: '–', bad: false }
-	if (printerOk === null || printerCheckedAt === null) return { text: 'Sin probar', bad: false }
+	if (!printerHost) {
+		return { text: '–', bad: false }
+	}
+	if (printerOk === null || printerCheckedAt === null) {
+		return { text: 'Sin probar', bad: false }
+	}
 	return printerOk
 		? { text: `Imprimió a las ${clock(printerCheckedAt)}`, bad: false }
 		: { text: `No respondió a las ${clock(printerCheckedAt)}`, bad: true }

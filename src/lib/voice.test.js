@@ -4,7 +4,11 @@ import { browserEngine, speak } from './voice.js'
 const engine = (name, { available = true, fails = false } = {}) => ({
 	name,
 	available: vi.fn(async () => available),
-	say: vi.fn(async () => { if (fails) throw new Error(name + ' failed') }),
+	say: vi.fn(async () => {
+		if (fails) {
+			throw new Error(name + ' failed')
+		}
+	}),
 })
 
 describe('speak', () => {
@@ -74,21 +78,39 @@ describe('browserEngine', () => {
 		const synth = {
 			getVoices: () => voices,
 			cancel: vi.fn(),
-			speak: vi.fn((u) => { spoken.push(u); queueMicrotask(() => (fail ? u.onerror?.({ error: 'synthesis-failed' }) : u.onend?.())) }),
-			addEventListener: vi.fn((type, listener) => { if (type === 'voiceschanged') listeners.add(listener) }),
-			removeEventListener: vi.fn((type, listener) => { if (type === 'voiceschanged') listeners.delete(listener) }),
+			speak: vi.fn((u) => {
+				spoken.push(u)
+				queueMicrotask(() => (fail ? u.onerror?.({ error: 'synthesis-failed' }) : u.onend?.()))
+			}),
+			addEventListener: vi.fn((type, listener) => {
+				if (type === 'voiceschanged') {
+					listeners.add(listener)
+				}
+			}),
+			removeEventListener: vi.fn((type, listener) => {
+				if (type === 'voiceschanged') {
+					listeners.delete(listener)
+				}
+			}),
 		}
 		/** The list a Chromium-based browser loads after its first, empty answer, then announces. */
-		const load = (loaded) => { voices = loaded; listeners.forEach((listener) => listener()) }
+		const load = (loaded) => {
+			voices = loaded
+			listeners.forEach((listener) => listener())
+		}
 		return { synth, spoken, load }
 	}
 	function withSynth(synth) {
 		globalThis.window = { speechSynthesis: synth }
-		globalThis.SpeechSynthesisUtterance = class { constructor(text) { this.text = text } }
+		globalThis.SpeechSynthesisUtterance = class {
+			constructor(text) { this.text = text }
+		}
 	}
 
 	it('is unavailable where the browser has no speech synthesis', async () => {
 		globalThis.window = {}
+		expect(await browserEngine().available()).toBe(false)
+		globalThis.window = { speechSynthesis: null }
 		expect(await browserEngine().available()).toBe(false)
 	})
 
@@ -129,7 +151,9 @@ describe('browserEngine', () => {
 		try {
 			withSynth(fakeSynth().synth)
 			let answer
-			browserEngine().available().then((ok) => { answer = ok })
+			browserEngine().available().then((ok) => {
+				answer = ok
+			})
 			await vi.advanceTimersByTimeAsync(999)
 			expect(answer).toBeUndefined()
 			await vi.advanceTimersByTimeAsync(1)
@@ -146,7 +170,9 @@ describe('browserEngine', () => {
 			const { synth } = fakeSynth({ voices: [{ lang: 'es-ES', name: 'es' }] })
 			withSynth(synth)
 			let answer
-			browserEngine().available().then((ok) => { answer = ok })
+			browserEngine().available().then((ok) => {
+				answer = ok
+			})
 			await vi.advanceTimersByTimeAsync(0)
 			expect(answer).toBe(true)
 			expect(synth.addEventListener).not.toHaveBeenCalled()

@@ -39,7 +39,9 @@ test.describe('the Pantalla after a feed outage', () => {
 		await login(page)
 		w = await world(page, { pantalla: { volume: 100, voice: 'off' } })
 	})
-	test.afterEach(async () => { await w?.cleanup() })
+	test.afterEach(async () => {
+		await w?.cleanup()
+	})
 
 	test('the llamados made during an outage play one Aviso, for the newest', async ({ browser, page }) => {
 		const before = await callNew(page, w)

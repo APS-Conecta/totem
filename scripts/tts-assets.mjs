@@ -43,12 +43,18 @@ for (const [from, to] of RUNTIME) {
 
 for (const [path, expected] of MODELS) {
 	const file = join(out, 'models', path.split('/').pop())
-	if (await exists(file) && sha256(await readFile(file)) === expected) continue
+	if (await exists(file) && sha256(await readFile(file)) === expected) {
+		continue
+	}
 	const response = await fetch(`${VOICES}/${path}`)
-	if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`)
+	if (!response.ok) {
+		throw new Error(`${path}: HTTP ${response.status}`)
+	}
 	const bytes = Buffer.from(await response.arrayBuffer())
-	if (sha256(bytes) !== expected) throw new Error(`${path}: checksum mismatch, refusing to install it`)
+	if (sha256(bytes) !== expected) {
+		throw new Error(`${path}: checksum mismatch, refusing to install it`)
+	}
 	await writeFile(file, bytes)
-	console.log('downloaded', path)
+	process.stdout.write(`downloaded ${path}\n`)
 }
-console.log('voice assets ready in js/tts/')
+process.stdout.write('voice assets ready in js/tts/\n')

@@ -8,7 +8,9 @@ vi.mock('@nextcloud/router', () => ({ generateUrl: (path) => '/index.php' + path
 describe('the client for the server', () => {
 	beforeEach(() => {
 		vi.clearAllMocks()
-		for (const verb of ['get', 'post', 'put', 'delete']) axios[verb].mockResolvedValue({ data: { ok: verb } })
+		for (const verb of ['get', 'post', 'put', 'delete']) {
+			axios[verb].mockResolvedValue({ data: { ok: verb } })
+		}
 	})
 
 	it('lists the servicios the default totem may offer', async () => {
@@ -71,6 +73,8 @@ describe('the client for the server', () => {
 			expect(axios.get).toHaveBeenLastCalledWith(`/index.php/apps/totem/${name}`)
 			await resource.save(null, { name: 'x' })
 			expect(axios.post).toHaveBeenLastCalledWith(`/index.php/apps/totem/${name}`, { name: 'x' })
+			await resource.save(undefined, { name: 'z' })
+			expect(axios.post).toHaveBeenLastCalledWith(`/index.php/apps/totem/${name}`, { name: 'z' })
 			await resource.save(7, { name: 'y' })
 			expect(axios.put).toHaveBeenLastCalledWith(`/index.php/apps/totem/${name}/7`, { name: 'y' })
 		}

@@ -27,8 +27,12 @@ async function refuseModels(room) {
 test.describe('the Pantalla warms up the voice it will speak', () => {
 	let w
 
-	test.beforeEach(async ({ page }) => { await login(page) })
-	test.afterEach(async () => { await w?.cleanup() })
+	test.beforeEach(async ({ page }) => {
+		await login(page)
+	})
+	test.afterEach(async () => {
+		await w?.cleanup()
+	})
 
 	const setPantalla = (page, change) => call(page, 'PUT', `/apps/totem/pantallas/${w.screen.id}`, { ...w.screen, ...change })
 

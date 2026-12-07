@@ -95,7 +95,9 @@ function initialSection() {
 	} catch {
 		// No initial state: read the address instead.
 	}
-	if (!SECTIONS.some((s) => s.id === told)) return sectionFrom(window.location)
+	if (!SECTIONS.some((s) => s.id === told)) {
+		return sectionFrom(window.location)
+	}
 	const refined = sectionFrom(window.location, told)
 	const inConfiguration = SECTIONS.find((s) => s.id === refined)?.group === 'Configuración'
 	return told === 'servicios' && inConfiguration ? refined : told
@@ -113,7 +115,9 @@ export default {
 		},
 	},
 	mounted() {
-		this.stopListening = onBack((section) => { this.current = section })
+		this.stopListening = onBack((section) => {
+			this.current = section
+		})
 	},
 	beforeUnmount() {
 		this.stopListening?.()
@@ -125,7 +129,9 @@ export default {
 		urlFor,
 		/** A plain click switches section here; a click with a modifier key is the browser's (a new tab). */
 		go(section, event) {
-			if (event && (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button > 0)) return
+			if (event && (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button > 0)) {
+				return
+			}
 			event?.preventDefault()
 			this.current = section
 			navigate(section)

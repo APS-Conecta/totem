@@ -84,7 +84,9 @@ const bodyRows = (table) => table.findAll('tbody tr').map(cells)
 describe('opening the board', () => {
 	it('asks for the period that holds today, a week, and says it is loading meanwhile', async () => {
 		let resolve
-		stats.board.mockReturnValue(new Promise((r) => { resolve = r }))
+		stats.board.mockReturnValue(new Promise((r) => {
+			resolve = r
+		}))
 		wrapper = mount(StatsView, { attachTo: document.body })
 
 		expect(wrapper.text()).toContain('Cargando')
@@ -356,7 +358,9 @@ describe('choosing the period', () => {
 	it('shows the answer of the last choice when an earlier one arrives late', async () => {
 		await open()
 		let late
-		stats.board.mockReturnValueOnce(new Promise((r) => { late = r })).mockResolvedValueOnce(DAY)
+		stats.board.mockReturnValueOnce(new Promise((r) => {
+			late = r
+		})).mockResolvedValueOnce(DAY)
 		await button('Mes').trigger('click')
 		await click('Día')
 

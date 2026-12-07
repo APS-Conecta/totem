@@ -35,7 +35,9 @@ export function createAnnouncer({ chime = playChime, speak: say = speak, wait = 
 	let tail = Promise.resolve()
 
 	async function run({ text, volume, voice }) {
-		if (volume <= 0) return
+		if (volume <= 0) {
+			return
+		}
 		// A Pantalla with no voice gets no engines, so speak says nothing after its chime.
 		const list = hasVoice(voice) ? engines(voice) : []
 		list[0]?.prepare?.(text)?.catch(() => {}) // a failure here surfaces at speaking time, where the chain falls back
@@ -61,7 +63,9 @@ export const announce = (call) => shared.announce(call)
  * A Pantalla with no voice loads nothing.
  */
 export function warmUp(voice) {
-	if (hasVoice(voice)) enginesFor(voice)[0].available()
+	if (hasVoice(voice)) {
+		enginesFor(voice)[0].available()
+	}
 }
 
 /** Play the chimes and the chosen voice once, as a Pantalla would, so an admin can hear its settings. */

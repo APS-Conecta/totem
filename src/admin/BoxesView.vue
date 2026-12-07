@@ -99,7 +99,9 @@ export default {
 				stored = await admin.boxes.save(id, body)
 			} catch (error) {
 				this.error = await reasonFor(error, { gone: 'Esta ventanilla ya no existe.', fallback: 'No se pudo guardar la ventanilla.' })
-				if (isGone(error)) await this.load()
+				if (isGone(error)) {
+					await this.load()
+				}
 				return
 			}
 			this.form = { ...stored, servicioIds: [...stored.servicioIds] }
@@ -130,7 +132,9 @@ export default {
 				await admin.boxes.remove(this.form.id)
 			} catch (error) {
 				this.error = await reasonFor(error, { gone: 'Esta ventanilla ya no existe.', fallback: 'No se pudo eliminar la ventanilla.' })
-				if (isGone(error)) await this.load()
+				if (isGone(error)) {
+					await this.load()
+				}
 				return
 			}
 			this.form = blankForm()

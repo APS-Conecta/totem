@@ -83,10 +83,14 @@ const recent = computed(() => {
 	const seen = new Set(current.value ? [current.value.label] : [])
 	const rows = []
 	for (const call of [...calls.value].reverse()) {
-		if (seen.has(call.label)) continue
+		if (seen.has(call.label)) {
+			continue
+		}
 		seen.add(call.label)
 		rows.push(call)
-		if (rows.length === ROWS) break
+		if (rows.length === ROWS) {
+			break
+		}
 	}
 	return rows
 })
@@ -122,7 +126,9 @@ function onData(data) {
 		}
 		pulse.value = true
 		clearTimeout(pulseTimer)
-		pulseTimer = setTimeout(() => { pulse.value = false }, PULSE_MS)
+		pulseTimer = setTimeout(() => {
+			pulse.value = false
+		}, PULSE_MS)
 	}
 	opened = true
 	reconnected = false
@@ -138,7 +144,9 @@ const polling = poll({
 	},
 	every: 2000,
 })
-const clockTimer = setInterval(() => { clock.value = timeNow() }, 20000)
+const clockTimer = setInterval(() => {
+	clock.value = timeNow()
+}, 20000)
 
 async function unlock() {
 	soundReady.value = await unlockAudio()

@@ -150,7 +150,9 @@ export default {
 		},
 		/** The row whose detail is open: still shown when the new period has it, gone when it has not (a day). */
 		selected() {
-			if (!this.board) return null
+			if (!this.board) {
+				return null
+			}
 			return [...this.sectorRows, ...this.unidadRows, ...this.dayRows].find((row) => row.key === this.selectedKey && !row.future) ?? null
 		},
 	},
@@ -176,11 +178,15 @@ export default {
 			const ticket = (this.ticket = (this.ticket ?? 0) + 1)
 			try {
 				const board = await stats.board(kind, date)
-				if (ticket !== this.ticket) return
+				if (ticket !== this.ticket) {
+					return
+				}
 				this.board = board
 				this.error = ''
 			} catch (exception) {
-				if (ticket !== this.ticket) return
+				if (ticket !== this.ticket) {
+					return
+				}
 				warnError('statistics failed', exception)
 				this.board = null
 				this.error = await messageFrom(exception, 'No se pudieron cargar las estadísticas. Revise la conexión e intente de nuevo.')

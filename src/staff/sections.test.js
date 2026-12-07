@@ -20,6 +20,8 @@ describe('the sections of the staff app', () => {
 
 	it('are grouped under two headings, each with at least one section', () => {
 		expect(GROUPS).toEqual(['Operación', 'Configuración'])
-		for (const group of GROUPS) expect(SECTIONS.some((s) => s.group === group)).toBe(true)
+		for (const group of GROUPS) {
+			expect(SECTIONS.some((s) => s.group === group)).toBe(true)
+		}
 	})
 })

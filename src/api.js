@@ -25,7 +25,9 @@ export const box = {
 	boxes: () => axios.get(url('/console/boxes')).then(data),
 	state: (boxId) => axios.get(url(`/console/${boxId}/state`)).then(data),
 	act(boxId, action) {
-		if (!ACTIONS.includes(action)) throw new Error('Acción desconocida: ' + action)
+		if (!ACTIONS.includes(action)) {
+			throw new Error('Acción desconocida: ' + action)
+		}
 		return axios.post(url(`/console/${boxId}/${action}`)).then(data)
 	},
 }
@@ -40,7 +42,7 @@ export const stats = {
 function resource(name, { deletable }) {
 	return {
 		list: () => axios.get(url('/' + name)).then(data),
-		save: (id, body) => (id == null ? axios.post(url('/' + name), body) : axios.put(url(`/${name}/${id}`), body)).then(data),
+		save: (id, body) => ((id ?? null) === null ? axios.post(url('/' + name), body) : axios.put(url(`/${name}/${id}`), body)).then(data),
 		...(deletable ? { remove: (id) => axios.delete(url(`/${name}/${id}`)).then(data) } : {}),
 	}
 }

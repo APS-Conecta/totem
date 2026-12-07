@@ -15,7 +15,9 @@ export function poll({ load, onData, onOffline = () => {}, onOnline = () => {}, 
 	async function tick() {
 		try {
 			const result = await load()
-			if (stopped) return
+			if (stopped) {
+				return
+			}
 			if (offline) {
 				offline = false
 				onOnline()
@@ -23,14 +25,18 @@ export function poll({ load, onData, onOffline = () => {}, onOnline = () => {}, 
 			wait = every
 			onData(result)
 		} catch {
-			if (stopped) return
+			if (stopped) {
+				return
+			}
 			if (!offline) {
 				offline = true
 				onOffline()
 			}
 			wait = Math.min(wait * 2, maxBackoff)
 		}
-		if (!stopped) timer = setTimeout(tick, wait)
+		if (!stopped) {
+			timer = setTimeout(tick, wait)
+		}
 	}
 
 	tick()

@@ -20,6 +20,15 @@ async function printerReceived() {
 
 const forgetTickets = () => fetch(PRINTER + '/reset')
 
+const WHITE = 'rgb(255, 255, 255)'
+const BLACK = 'rgb(0, 0, 0)'
+
+/** The colours the browser prints the paper ticket in: the page's background, the paper's, and its text's. */
+const paperColours = (screen) => screen.evaluate(() => {
+	const paper = getComputedStyle(document.querySelector('.paper'))
+	return { page: getComputedStyle(document.body).backgroundColor, paper: paper.backgroundColor, text: paper.color }
+})
+
 let w
 let totems
 
@@ -31,7 +40,9 @@ test.beforeEach(async ({ page }) => {
 })
 
 test.afterEach(async ({ page }) => {
-	for (const totem of totems) await call(page, 'DELETE', `/apps/totem/totems/${totem.id}`).catch(() => {})
+	for (const totem of totems) {
+		await call(page, 'DELETE', `/apps/totem/totems/${totem.id}`).catch(() => {})
+	}
 	await w.cleanup()
 })
 
@@ -222,6 +233,11 @@ test.describe('on the totem screen', () => {
 				await expect(screen.locator('.t-ticket')).toContainText('Retire su ticket impreso')
 				await expect.poll(() => screen.evaluate(() => window.__prints)).toBe(1)
 				expect((await printerReceived()).count).toBe(0)
+				// A thermal roll prints black on white whatever the theme, in the browser's light and dark schemes alike.
+				for (const colorScheme of ['light', 'dark']) {
+					await screen.emulateMedia({ media: 'print', colorScheme })
+					expect(await paperColours(screen)).toEqual({ page: WHITE, paper: WHITE, text: BLACK })
+				}
 			} finally {
 				await patient.close()
 			}

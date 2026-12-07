@@ -116,7 +116,9 @@ describe('the section showing', () => {
 
 	it('opens Box when the server gave nothing to go on', () => {
 		window.history.replaceState(null, '', '/index.php/apps/totem/')
-		loadState.mockImplementation(() => { throw new Error('no initial state') })
+		loadState.mockImplementation(() => {
+			throw new Error('no initial state')
+		})
 		document.body.innerHTML = '<div id="skip-actions"></div>'
 		wrapper = mount(StaffApp, { attachTo: document.body, global: { stubs: STUBS } })
 

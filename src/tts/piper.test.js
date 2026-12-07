@@ -11,12 +11,20 @@ function fakeWorker({ initError = null, initAfterMs = null, never = false } = {}
 		terminate: vi.fn(),
 		postMessage(message) {
 			sent.push(message)
-			if (never) return
+			if (never) {
+				return
+			}
 			const initAnswer = () => worker.onmessage({ data: initError ? { type: 'failed', error: initError } : { type: 'ready' } })
-			if (message.type === 'init' && initAfterMs !== null) return void setTimeout(initAnswer, initAfterMs)
+			if (message.type === 'init' && initAfterMs !== null) {
+				return void setTimeout(initAnswer, initAfterMs)
+			}
 			queueMicrotask(() => {
-				if (message.type === 'init') initAnswer()
-				if (message.type === 'say') worker.onmessage({ data: { type: 'audio', id: message.id, pcm: new Float32Array([0, 0.5, -0.5, 0]), sampleRate: 22050 } })
+				if (message.type === 'init') {
+					initAnswer()
+				}
+				if (message.type === 'say') {
+					worker.onmessage({ data: { type: 'audio', id: message.id, pcm: new Float32Array([0, 0.5, -0.5, 0]), sampleRate: 22050 } })
+				}
 			})
 		},
 	}
@@ -33,7 +41,12 @@ function fakeAudio({ state = 'running' } = {}) {
 		createBuffer: (channels, length, rate) => ({ channels, length, rate, getChannelData: () => new Float32Array(length) }),
 		createGain: () => ({ gain: { value: 1 }, connect: vi.fn() }),
 		createBufferSource: () => {
-			const source = { buffer: null, connect: vi.fn(), start: vi.fn(() => { played.push(source); if (ctx.state === 'running') queueMicrotask(() => source.onended?.()) }) }
+			const source = { buffer: null, connect: vi.fn(), start: vi.fn(() => {
+				played.push(source)
+				if (ctx.state === 'running') {
+					queueMicrotask(() => source.onended?.())
+				}
+			}) }
 			return source
 		},
 	}
@@ -45,7 +58,9 @@ const says = (worker, text) => worker.sent.filter((m) => m.type === 'say' && (te
 
 describe('piperEngine', () => {
 	let audio
-	beforeEach(() => { audio = fakeAudio() })
+	beforeEach(() => {
+		audio = fakeAudio()
+	})
 
 	const engine = (voice, worker, extra = {}) => piperEngine(voice, { createWorker: () => worker, getContext: () => audio.ctx, ...extra })
 	/** An engine for the Mujer voice whose every load takes the next of `workers`. */
@@ -136,7 +151,9 @@ describe('piperEngine', () => {
 		const worker = fakeWorker()
 		const e = engine('mujer', worker)
 		await e.available()
-		for (let i = 0; i <= 50; i++) e.prepare(`p${i}`)
+		for (let i = 0; i <= 50; i++) {
+			e.prepare(`p${i}`)
+		}
 		await e.say('p0', 100)
 
 		expect(says(worker, 'p0')).toHaveLength(2)
@@ -146,7 +163,9 @@ describe('piperEngine', () => {
 		const worker = fakeWorker()
 		const e = engine('mujer', worker, { maxPhrases: 2 })
 		await e.available()
-		for (const text of ['a', 'b', 'a', 'c', 'a']) await e.say(text, 100)
+		for (const text of ['a', 'b', 'a', 'c', 'a']) {
+			await e.say(text, 100)
+		}
 
 		expect(says(worker, 'a')).toHaveLength(1)
 	})
@@ -156,7 +175,10 @@ describe('piperEngine', () => {
 		const e = engine('mujer', worker, { maxPhrases: 1 })
 		await e.available()
 		const held = []
-		worker.postMessage = (m) => { worker.sent.push(m); held.push(m) }
+		worker.postMessage = (m) => {
+			worker.sent.push(m)
+			held.push(m)
+		}
 		const saying = e.say('a', 100)
 		await vi.waitFor(() => expect(says(worker, 'a')).toHaveLength(1))
 		e.prepare('b')
@@ -181,7 +203,10 @@ describe('piperEngine', () => {
 		const worker = fakeWorker()
 		const e = engine('mujer', worker)
 		await e.available()
-		worker.postMessage = (m) => { worker.sent.push(m); queueMicrotask(() => worker.onmessage({ data: { type: 'error', id: m.id, error: 'phonemizer failed' } })) }
+		worker.postMessage = (m) => {
+			worker.sent.push(m)
+			queueMicrotask(() => worker.onmessage({ data: { type: 'error', id: m.id, error: 'phonemizer failed' } }))
+		}
 
 		await expect(e.say('hola', 100)).rejects.toThrow('phonemizer failed')
 	})
@@ -211,7 +236,10 @@ describe('piperEngine', () => {
 		const e = engine('mujer', worker)
 		await e.available()
 		const ok = worker.postMessage.bind(worker)
-		worker.postMessage = (m) => { worker.sent.push(m); queueMicrotask(() => worker.onmessage({ data: { type: 'error', id: m.id, error: 'boom' } })) }
+		worker.postMessage = (m) => {
+			worker.sent.push(m)
+			queueMicrotask(() => worker.onmessage({ data: { type: 'error', id: m.id, error: 'boom' } }))
+		}
 		await expect(e.say('hola', 100)).rejects.toThrow()
 		worker.postMessage = ok
 
@@ -223,7 +251,10 @@ describe('piperEngine', () => {
 		const worker = fakeWorker()
 		const e = engine('mujer', worker, { maxPhrases: 1 })
 		await e.available()
-		worker.postMessage = (m) => { worker.sent.push(m) } // answered by hand below
+		// answered by hand below
+		worker.postMessage = (m) => {
+			worker.sent.push(m)
+		}
 		const answer = (m) => worker.onmessage({ data: { type: 'audio', id: m.id, pcm: new Float32Array([0, 0.5]), sampleRate: 22050 } })
 
 		const older = e.prepare('a')
@@ -237,7 +268,11 @@ describe('piperEngine', () => {
 		await expect(older).rejects.toThrow()
 		answer(says(worker, 'a')[1])
 		await newer
-		worker.postMessage = (m) => { worker.sent.push(m); queueMicrotask(() => answer(m)) } // a further say would be answered
+		// a further say would be answered
+		worker.postMessage = (m) => {
+			worker.sent.push(m)
+			queueMicrotask(() => answer(m))
+		}
 
 		await e.say('a', 100)
 		expect(says(worker, 'a')).toHaveLength(2)
@@ -250,7 +285,12 @@ describe('piperEngine', () => {
 			const e = engine('mujer', worker)
 			await e.say('hola', 100)
 			const answer = worker.postMessage.bind(worker)
-			worker.postMessage = (m) => { if (m.type !== 'say') answer(m) } // never answers a phrase from here on
+			// never answers a phrase from here on
+			worker.postMessage = (m) => {
+				if (m.type !== 'say') {
+					answer(m)
+				}
+			}
 			const synthesizing = e.prepare('adiós')
 			await Promise.resolve() // the phrase reaches the worker
 
@@ -266,7 +306,10 @@ describe('piperEngine', () => {
 		it('while its model loads: a phrase waiting for the load fails at once and nothing loads again', async () => {
 			let created = 0
 			const worker = fakeWorker({ never: true })
-			const e = piperEngine('mujer', { createWorker: () => { created += 1; return worker }, getContext: () => audio.ctx, retryIntervalMs: 0 })
+			const e = piperEngine('mujer', { createWorker: () => {
+				created += 1
+				return worker
+			}, getContext: () => audio.ctx, retryIntervalMs: 0 })
 			const waiting = e.prepare('hola')
 
 			e.dispose()
@@ -294,7 +337,9 @@ describe('piperEngine', () => {
 		}
 		const outcome = (promise) => {
 			const state = { now: 'pending' }
-			promise.then(() => { state.now = 'played' }, () => { state.now = 'failed' })
+			promise.then(() => {
+				state.now = 'played'
+			}, () => { state.now = 'failed' })
 			return state
 		}
 
@@ -479,7 +524,11 @@ describe('piperEngine', () => {
 
 		it('counts a worker that throws when sent the model as a failed load, and loads again later', async () => {
 			const first = fakeWorker()
-			first.postMessage = (message) => { if (message.type === 'init') throw new Error('DataCloneError') }
+			first.postMessage = (message) => {
+				if (message.type === 'init') {
+					throw new Error('DataCloneError')
+				}
+			}
 			const second = fakeWorker()
 			const subject = retrying([first, second], { retryIntervalMs })
 			expect(await subject.e.available()).toBe(false)

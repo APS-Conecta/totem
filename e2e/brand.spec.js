@@ -28,7 +28,9 @@ function backgroundAt(page, x, y) {
 	return page.evaluate(([px, py]) => {
 		for (let node = document.elementFromPoint(px, py); node; node = node.parentElement) {
 			const colour = getComputedStyle(node).backgroundColor
-			if (colour !== 'rgba(0, 0, 0, 0)') return colour
+			if (colour !== 'rgba(0, 0, 0, 0)') {
+				return colour
+			}
 		}
 		return null
 	}, [x, y])

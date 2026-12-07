@@ -16,7 +16,9 @@ async function login(page, user = 'admin', password = 'admin') {
 	await page.waitForURL(/\/apps\//)
 	// A fresh instance shows its admin a modal wizard (`make instance-up` disables it; this covers others).
 	const wizard = page.getByRole('dialog').getByRole('button', { name: 'Cerrar' })
-	if (await wizard.isVisible({ timeout: 1500 }).catch(() => false)) await wizard.click()
+	if (await wizard.isVisible({ timeout: 1500 }).catch(() => false)) {
+		await wizard.click()
+	}
 }
 
 /** Call an app endpoint from inside the logged-in page, so the request token is the session's own. */
@@ -31,7 +33,9 @@ async function call(page, method, url, body) {
 		if (!res.ok) {
 			// The app answers a refusal as { message: <a Spanish sentence> }: show the sentence, not escaped JSON.
 			let detail = text
-			try { detail = JSON.parse(text).message ?? text } catch { /* not JSON */ }
+			try {
+				detail = JSON.parse(text).message ?? text
+			} catch { /* not JSON */ }
 			throw new Error(`${m} ${u} answered ${res.status}: ${detail}`)
 		}
 		return text ? JSON.parse(text) : null
@@ -58,8 +62,12 @@ async function world(page, { pantalla = { volume: 0, voice: 'off' }, servicioNam
 		/** Leave the instance as found: free the box, then remove what can be removed and switch the servicio off. */
 		async cleanup() {
 			const state = await call(page, 'GET', `/apps/totem/console/${box.id}/state`).catch(() => null)
-			if (state?.current?.estado === 'called') await call(page, 'POST', `/apps/totem/console/${box.id}/absent`)
-			if (state?.current?.estado === 'in_service') await call(page, 'POST', `/apps/totem/console/${box.id}/finish`)
+			if (state?.current?.estado === 'called') {
+				await call(page, 'POST', `/apps/totem/console/${box.id}/absent`)
+			}
+			if (state?.current?.estado === 'in_service') {
+				await call(page, 'POST', `/apps/totem/console/${box.id}/finish`)
+			}
 			await call(page, 'DELETE', `/apps/totem/boxes/${box.id}`).catch(() => {})
 			await call(page, 'DELETE', `/apps/totem/pantallas/${screen.id}`).catch(() => {})
 			await call(page, 'PUT', `/apps/totem/servicios/${servicio.id}`, { ...servicio, active: false, prefix: run.slice(-4) }).catch(() => {})
@@ -72,7 +80,9 @@ async function kiosk(browser, path) {
 	const patient = await browser.newContext({ locale: 'es-CL', viewport: { width: 1080, height: 1920 } })
 	await patient.addInitScript(() => {
 		window.__prints = 0
-		window.print = () => { window.__prints += 1 }
+		window.print = () => {
+			window.__prints += 1
+		}
 	})
 	const screen = await patient.newPage()
 	await screen.goto(path)
@@ -118,7 +128,9 @@ async function openDisplay(browser, w, { locked = false } = {}) {
 			constructor(...args) {
 				super(...args)
 				window.__audio = this
-				if (startLocked) this.suspend()
+				if (startLocked) {
+					this.suspend()
+				}
 			}
 
 			createDynamicsCompressor() {
@@ -139,7 +151,9 @@ const chimes = (room) => room.evaluate(() => window.__chimes)
 /** Frees the box of its called turno, takes a new one and calls it; answers its label. */
 async function callNew(page, w) {
 	const { current } = await call(page, 'GET', `/apps/totem/console/${w.box.id}/state`)
-	if (current?.estado === 'called') await call(page, 'POST', `/apps/totem/console/${w.box.id}/absent`)
+	if (current?.estado === 'called') {
+		await call(page, 'POST', `/apps/totem/console/${w.box.id}/absent`)
+	}
 	const turno = await call(page, 'POST', '/apps/totem/turnos', { servicioId: w.servicio.id, preferente: false })
 	await call(page, 'POST', `/apps/totem/console/${w.box.id}/call`)
 	return turno.label

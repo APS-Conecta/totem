@@ -9,7 +9,10 @@ function fakeAudio({ state = 'running' } = {}) {
 		state,
 		currentTime: 10,
 		destination: {},
-		resume: vi.fn(() => { ctx.state = 'running'; return Promise.resolve() }),
+		resume: vi.fn(() => {
+			ctx.state = 'running'
+			return Promise.resolve()
+		}),
 		createDynamicsCompressor: () => ({ threshold: {}, knee: {}, ratio: {}, attack: {}, release: {}, connect: vi.fn() }),
 		createGain: () => {
 			const g = { gain: { value: 1, setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() }, connect: vi.fn() }
@@ -78,7 +81,9 @@ describe('playChime', () => {
 	})
 
 	it('says it could not ring when audio is unavailable, instead of throwing', () => {
-		expect(playChime(100, () => { throw new Error('no audio') })).toBe(0)
+		expect(playChime(100, () => {
+			throw new Error('no audio')
+		})).toBe(0)
 	})
 })
 
@@ -92,7 +97,9 @@ describe('audio unlocking', () => {
 	})
 
 	it('is not ready where audio does not exist', () => {
-		expect(audioReady(() => { throw new Error('no audio') })).toBe(false)
+		expect(audioReady(() => {
+			throw new Error('no audio')
+		})).toBe(false)
 	})
 
 	it('a touch wakes the context, after which it is ready', async () => {

@@ -29,8 +29,12 @@ function provideState(key, value) {
 function provideEstablishment(name, { slug } = {}) {
 	document.body.innerHTML = ''
 	window._nc_initial_state = undefined
-	if (name !== undefined) provideState('establishment', name)
-	if (slug !== undefined) provideState('slug', slug)
+	if (name !== undefined) {
+		provideState('establishment', name)
+	}
+	if (slug !== undefined) {
+		provideState('slug', slug)
+	}
 }
 
 async function mountTotem() {

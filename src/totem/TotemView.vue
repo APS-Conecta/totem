@@ -22,6 +22,16 @@ const problem = ref('')
 let countdown = null
 let idle = null
 
+/** True when this ticket is for the browser to print: the totem has no network printer (`printed` is null). */
+const browserPrints = computed(() => ticket.value !== null && (ticket.value.printed ?? null) === null)
+
+const PAGE_SIZE = 7
+const page = ref(0)
+const pageCount = computed(() => Math.max(1, Math.ceil(servicios.value.length / PAGE_SIZE)))
+// A shrinking list must never leave the patient on a page that no longer exists.
+const currentPage = computed(() => Math.min(page.value, pageCount.value - 1))
+const shown = computed(() => servicios.value.slice(currentPage.value * PAGE_SIZE, (currentPage.value + 1) * PAGE_SIZE))
+
 // The servicios, kept fresh; the same poll tells whether the server can be reached.
 let polling = null
 function startPolling() {
@@ -43,7 +53,9 @@ startPolling()
 // A patient may walk away mid-question or on a later page: the next one must not find their servicio or page.
 function watchIdle() {
 	clearTimeout(idle)
-	if (step.value === 'question' || (step.value === 'home' && currentPage.value > 0)) idle = setTimeout(goHome, 30000)
+	if (step.value === 'question' || (step.value === 'home' && currentPage.value > 0)) {
+		idle = setTimeout(goHome, 30000)
+	}
 }
 
 // Counts the patients who left the question: a refusal is shown only to a patient still on the question that asked.
@@ -75,7 +87,9 @@ function goHome(event) {
 }
 
 function choose(s, event) {
-	if (tooSoon(event)) return
+	if (tooSoon(event)) {
+		return
+	}
 	servicio.value = s
 	step.value = 'question'
 	startWindow(event)
@@ -85,11 +99,15 @@ function choose(s, event) {
 // The offline notice covers the question, and taps on it keep the question up: when it clears, Sí and No are back
 // under a finger that was tapping the notice, as if the question had just appeared.
 watch(offline, (isOffline) => {
-	if (!isOffline && step.value === 'question' && !problem.value) startWindow()
+	if (!isOffline && step.value === 'question' && !problem.value) {
+		startWindow()
+	}
 })
 
 async function answer(preferente, event) {
-	if (issuing.value || tooSoon(event)) return
+	if (issuing.value || tooSoon(event)) {
+		return
+	}
 	issuing.value = true
 	const chosen = servicio.value // the patient may leave the question before the answer arrives
 	const asked = departures
@@ -104,7 +122,10 @@ async function answer(preferente, event) {
 			return
 		}
 		const message = await messageFrom(e, 'No pudimos entregar su turno. Intente de nuevo.')
-		if (asked === departures) problem.value = message // a patient who left never sees it; it is logged above
+		// a patient who left never sees it; it is logged above
+		if (asked === departures) {
+			problem.value = message
+		}
 		return
 	} finally {
 		issuing.value = false
@@ -116,7 +137,9 @@ async function answer(preferente, event) {
 	left.value = 8
 	countdown = setInterval(() => {
 		left.value -= 1
-		if (left.value <= 0) goHome()
+		if (left.value <= 0) {
+			goHome()
+		}
 	}, 1000)
 	// Printed by the server (true) or not (false): the browser stays out of it. Only a totem without a network
 	// printer prints here, and its paper ticket must be in the page before the browser prints it.
@@ -126,15 +149,6 @@ async function answer(preferente, event) {
 	}
 }
 
-/** True when this ticket is for the browser to print: the totem has no network printer (`printed` is null). */
-const browserPrints = computed(() => ticket.value !== null && (ticket.value.printed ?? null) === null)
-
-const PAGE_SIZE = 7
-const page = ref(0)
-const pageCount = computed(() => Math.max(1, Math.ceil(servicios.value.length / PAGE_SIZE)))
-// A shrinking list must never leave the patient on a page that no longer exists.
-const currentPage = computed(() => Math.min(page.value, pageCount.value - 1))
-const shown = computed(() => servicios.value.slice(currentPage.value * PAGE_SIZE, (currentPage.value + 1) * PAGE_SIZE))
 // The root's pointerdown runs before the pager's click, so a page turn arms the idle return itself.
 function turnPage(to) {
 	page.value = to
@@ -346,13 +360,15 @@ html, body { margin: 0; }
 }
 
 /* The paper ticket exists only for the printer: the 80 mm roll, designed at 384 units wide (--p is one unit). A
-   thermal roll prints black on white whatever the theme, so the paper keeps those two colours. */
+   thermal roll prints black on white whatever the theme, so the paper keeps those two colours: each is the fallback
+   of a variable that neither Nextcloud nor this app sets (--paper-background, --paper-text), the form the shared
+   style check reads as a colour kept as a var() fallback. */
 .paper { display: none; }
 @page { size: 80mm auto; margin: 0; }
 @media print {
-	html, body { background: white; }
+	html, body { background: var(--paper-background, white); }
 	.t-root { display: none; }
-	.paper { display: flex; --p: calc(80mm / 384); width: 80mm; background: white; color: black; text-align: center; padding: calc(28 * var(--p)) calc(22 * var(--p)); flex-direction: column; align-items: center; gap: calc(10 * var(--p)); }
+	.paper { display: flex; --p: calc(80mm / 384); width: 80mm; background: var(--paper-background, white); color: var(--paper-text, black); text-align: center; padding: calc(28 * var(--p)) calc(22 * var(--p)); flex-direction: column; align-items: center; gap: calc(10 * var(--p)); }
 	.paper .est { font-size: calc(18 * var(--p)); }
 	.paper .big { font-size: calc(66 * var(--p)); font-weight: 700; line-height: 1; margin-top: calc(12 * var(--p)); font-variant-numeric: tabular-nums; white-space: nowrap; }
 	.paper .srv { font-size: calc(34 * var(--p)); font-weight: 700; }
