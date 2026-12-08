@@ -1,6 +1,6 @@
 # Totem
 
-Turnos de atención para CESFAM, CECOSF y SAPU: la persona retira su número en el tótem, la pantalla de sala lo anuncia con voz en español y la ventanilla avanza la fila.
+Turnos para CESFAM, CECOSF y SAPU: el paciente saca su turno en el tótem, la ventanilla lo llama y la pantalla de sala lo anuncia con voz en español.
 
 [![Estado de CI](https://github.com/APS-Conecta/totem/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/APS-Conecta/totem/actions/workflows/ci.yml)
 [![Última versión](https://img.shields.io/github/v/release/APS-Conecta/totem)](https://github.com/APS-Conecta/totem/releases/latest)
