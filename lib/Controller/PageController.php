@@ -41,7 +41,7 @@ class PageController extends Controller {
 	#[NoCSRFRequired]
 	#[AnonRateLimit(limit: 60, period: 60)]
 	public function totem(): TemplateResponse {
-		// One establishment per instance (gestion#ADR-0013): the instance name is the CESFAM's name.
+		// One establishment per instance: the instance name is the CESFAM's name.
 		$this->initialState->provideInitialState('establishment', $this->defaults->getName());
 
 		return $this->page('totem', TemplateResponse::RENDER_AS_BASE);

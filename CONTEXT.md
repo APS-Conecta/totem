@@ -1,10 +1,10 @@
 # Totem — glossary
 
-Cross-repo ADR citations are `repo#ADR-NNNN` (`gestion#ADR-0013`); in-repo citations stay bare.
+Cross-repo ADR citations are `repo#ADR-NNNN` (`territorio#ADR-0016`); in-repo citations stay bare.
 
 The domain's words, fixed so the code says what the team says. **On screen two of them read differently, because clinics name things differently: a Servicio is a _Unidad_ of the CESFAM (a farmacia is a unidad inside it, a vacunatorio too) and a Box is a _Ventanilla_.** Code, tables, routes and controller actions keep Servicio and Box; a name the admin types ("Box 3", "Ventanilla 2") is data. The terms are Spanish because the screens and the people who read them say them in Spanish; the code around them is English. _Avoid_ marks a term that must not appear.
 
-**Servicio** (on screen: **Unidad**): a unit of the CESFAM with a queue a patient joins (Farmacia, Toma de Muestras, Vacunatorio, a sector…). Configured per instance, never seeded (`gestion#ADR-0013`); it has a name, a three-or-four-letter prefix, a color, opening hours and an optional daily quota. _Avoid_: cola, fila, módulo, and "servicio" on screen.
+**Servicio** (on screen: **Unidad**): a unit of the CESFAM with a queue a patient joins (Farmacia, Toma de Muestras, Vacunatorio, a sector…). Configured per instance, never seeded; it has a name, a three-or-four-letter prefix, a color, opening hours and an optional daily quota. _Avoid_: cola, fila, módulo, and "servicio" on screen.
 
 **Turno**: one place in a servicio's queue for one day, written `FAR-P-014`: prefix, `P` or `G`, a sequence. It carries no patient identity. _Avoid_: ticket (that is the paper), número, atención. One exception, the owner's wording: the statistics board and its CSV say "ticket" ("Tickets emitidos"); code, routes and every other screen keep Turno.
 

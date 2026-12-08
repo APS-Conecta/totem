@@ -1,12 +1,13 @@
 # The runtime exclude list — what the release tarball carries and what stays out.
 #
-# pack-app.sh (the org's shared app-release workflow, instalador #31) reads this file
+# APS-Conecta/.github's `scripts/pack-app.sh`, which the org's shared app-release
+# workflow runs, reads this file
 # with rsync rules anchored at the app root, and it REPLACES the packer's defaults, so
 # it must list every development path itself; '!' re-include lines are refused. The
 # tarball carries appinfo/, lib/, templates/, img/, .htaccess, LICENSE, README.md and
 # js/ — BOTH halves of js/: the bundles the release builds, and the committed voice
 # under js/tts/ (the runtime and the two Piper models, so the display speaks offline
-# with no build step — docs/adr/0005, instalador #41).
+# with no build step — docs/adr/0005).
 #
 # vendor/ needs no rule: the release packs a fresh checkout, which holds only what git
 # tracks under it (aps/common/src — .gitignore keeps composer's installed extras out),
