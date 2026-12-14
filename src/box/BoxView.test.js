@@ -59,7 +59,7 @@ describe('the box picker', () => {
 		const select = wrapper.find('select')
 		expect(wrapper.find('label[for="' + select.attributes('id') + '"]').text()).toBe('Ventanilla')
 		const options = select.findAll('option').map((o) => o.text())
-		expect(options).toEqual(['Elija su ventanilla', 'Box 3', 'Box 4'])
+		expect(options).toEqual(['Elige tu ventanilla', 'Box 3', 'Box 4'])
 	})
 })
 
@@ -322,7 +322,7 @@ describe('a refusal', () => {
 		await choose()
 		await button('Llamar siguiente').trigger('click')
 		await settle()
-		expect(wrapper.find('[role="alert"]').text()).toBe('No se pudo completar la acción. Intente de nuevo.')
+		expect(wrapper.find('[role="alert"]').text()).toBe('No se pudo completar la acción. Inténtalo de nuevo.')
 		expect(isDisabled('Llamar siguiente')).toBe(false)
 	})
 })
@@ -489,7 +489,7 @@ describe('when the list of boxes cannot be read', () => {
 	it('says so instead of showing an empty picker silently', async () => {
 		box.boxes.mockRejectedValue(new Error('Network Error'))
 		await open()
-		expect(wrapper.find('[role="alert"]').text()).toBe('No se pudo cargar la lista de ventanillas. Recargue la página.')
+		expect(wrapper.find('[role="alert"]').text()).toBe('No se pudo cargar la lista de ventanillas. Recarga la página.')
 	})
 })
 

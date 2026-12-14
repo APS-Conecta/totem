@@ -6,7 +6,7 @@
 		newLabel="Nueva pantalla"
 		:editing="editing"
 		:sidebarName="sidebarName"
-		:sidebarSubname="form.id === null ? 'Complete el formulario' : 'Editar pantalla'"
+		:sidebarSubname="form.id === null ? 'Completa el formulario' : 'Editar pantalla'"
 		:sidebarKey="form.id ?? 'new'"
 		@new="startNew"
 		@close="closeForm">
@@ -201,7 +201,7 @@ export default {
 				await window.navigator.clipboard.writeText(this.address)
 				this.notice = 'Dirección copiada.'
 			} catch {
-				this.error = 'No se pudo copiar. Seleccione la dirección y cópiela.'
+				this.error = 'No se pudo copiar. Selecciona la dirección y cópiala.'
 			}
 		},
 

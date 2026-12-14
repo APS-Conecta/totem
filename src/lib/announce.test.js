@@ -24,9 +24,9 @@ function setup({ chimeMs = 2200 } = {}) {
 describe('createAnnouncer', () => {
 	it('rings the chime, waits for it to end, then speaks', async () => {
 		const { announcer, log, wait } = setup()
-		await announcer.announce({ text: 'Turno Farmacia, preferente 12. Diríjase a Ventanilla 2.', volume: 80, voice: 'mujer' })
+		await announcer.announce({ text: 'Turno Farmacia, preferente 12. Dirígete a Ventanilla 2.', volume: 80, voice: 'mujer' })
 
-		expect(log).toEqual([['chime', 80], ['speak', 'Turno Farmacia, preferente 12. Diríjase a Ventanilla 2.', 80]])
+		expect(log).toEqual([['chime', 80], ['speak', 'Turno Farmacia, preferente 12. Dirígete a Ventanilla 2.', 80]])
 		expect(wait).toHaveBeenCalledWith(2200 + 200)
 	})
 
@@ -147,14 +147,14 @@ describe('a bundled voice that stops answering', () => {
 		const chime = vi.fn(() => 1)
 		const announcer = createAnnouncer({ chime, speak, wait: async () => {}, engines: () => [piper, browser] })
 
-		const first = announcer.announce({ text: 'Farmacia, 1. Diríjase a ventanilla 2.', volume: 100, voice: 'mujer' })
-		const second = announcer.announce({ text: 'Farmacia, 2. Diríjase a ventanilla 2.', volume: 100, voice: 'mujer' })
+		const first = announcer.announce({ text: 'Farmacia, 1. Dirígete a ventanilla 2.', volume: 100, voice: 'mujer' })
+		const second = announcer.announce({ text: 'Farmacia, 2. Dirígete a ventanilla 2.', volume: 100, voice: 'mujer' })
 		await vi.advanceTimersByTimeAsync(30000)
 		vi.useRealTimers()
 
 		await first
 		await second
-		expect(browser.say.mock.calls.map(([text]) => text)).toEqual(['Farmacia, 1. Diríjase a ventanilla 2.', 'Farmacia, 1. Diríjase a ventanilla 2.', 'Farmacia, 2. Diríjase a ventanilla 2.', 'Farmacia, 2. Diríjase a ventanilla 2.'])
+		expect(browser.say.mock.calls.map(([text]) => text)).toEqual(['Farmacia, 1. Dirígete a ventanilla 2.', 'Farmacia, 1. Dirígete a ventanilla 2.', 'Farmacia, 2. Dirígete a ventanilla 2.', 'Farmacia, 2. Dirígete a ventanilla 2.'])
 		expect(chime).toHaveBeenCalledTimes(2)
 	})
 })

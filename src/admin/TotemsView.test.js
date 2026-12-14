@@ -95,7 +95,7 @@ describe('TotemsView loading', () => {
 
 		const wrapper = await mountView()
 
-		expect(wrapper.text()).toContain('Todavía no hay tótems. Complete el formulario para crear el primero.')
+		expect(wrapper.text()).toContain('Todavía no hay tótems. Completa el formulario para crear el primero.')
 	})
 })
 
@@ -316,12 +316,12 @@ describe('TotemsView printer status and test print', () => {
 		await button(wrapper, 'Probar impresión').trigger('click')
 		await flushPromises()
 
-		expect(wrapper.find('[role="alert"]').text()).toBe('No se pudo imprimir: la impresora no respondió. Revise que esté encendida y conectada a la red.')
+		expect(wrapper.find('[role="alert"]').text()).toBe('No se pudo imprimir: la impresora no respondió. Revisa que esté encendida y conectada a la red.')
 		expect(wrapper.text()).not.toContain('Ticket de prueba enviado')
 	})
 
 	it('shows the server sentence when the test print is refused', async () => {
-		admin.totems.testPrint.mockRejectedValue({ response: { status: 422, data: { message: 'Este tótem no tiene impresora de red. Escriba su dirección y guarde.' } } })
+		admin.totems.testPrint.mockRejectedValue({ response: { status: 422, data: { message: 'Este tótem no tiene impresora de red. Escribe su dirección y guarda.' } } })
 		const wrapper = await mountView()
 		await pick(wrapper, 'Entrada')
 
@@ -374,7 +374,7 @@ describe('TotemsView address', () => {
 		await button(wrapper, 'Copiar dirección').trigger('click')
 		await flushPromises()
 
-		expect(wrapper.find('[role="alert"]').text()).toBe('No se pudo copiar. Seleccione la dirección y cópiela.')
+		expect(wrapper.find('[role="alert"]').text()).toBe('No se pudo copiar. Selecciona la dirección y cópiala.')
 	})
 })
 

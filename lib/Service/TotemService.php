@@ -98,7 +98,7 @@ class TotemService {
 	public function testPrint(int $id): array {
 		$totem = $this->totems->find($id);
 		if (!$totem->hasPrinter()) {
-			throw new Refused('Este tótem no tiene impresora de red. Escriba su dirección y guarde.');
+			throw new Refused('Este tótem no tiene impresora de red. Escribe su dirección y guarda.');
 		}
 		$printed = $this->printing->printTest($totem);
 

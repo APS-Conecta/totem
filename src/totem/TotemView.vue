@@ -145,7 +145,7 @@ async function answer(preferente, event) {
 			startPolling() // look again now rather than in a minute
 			return
 		}
-		const message = await messageFrom(e, 'No pudimos entregar su turno. Intente de nuevo.')
+		const message = await messageFrom(e, 'No pudimos entregar tu turno. Inténtalo de nuevo.')
 		// a patient who left never sees it; it is logged above
 		if (asked === departures) {
 			problem.value = message
@@ -208,7 +208,7 @@ onBeforeUnmount(() => {
 			<div class="screen totem">
 				<template v-if="step === 'home'">
 					<h1 class="t-head">
-						Seleccione la unidad a la que acude.
+						Selecciona la unidad a la que acudes.
 					</h1>
 					<div class="t-bars">
 						<NcButton
@@ -260,7 +260,7 @@ onBeforeUnmount(() => {
 						</NcButton>
 					</div>
 					<div v-if="!problem" class="t-q">
-						¿Tiene 60 años o más, una discapacidad o cuida a una persona con discapacidad?
+						¿Tienes 60 años o más, una discapacidad o cuidas a una persona con discapacidad?
 					</div>
 					<div v-if="!problem" class="t-choices">
 						<NcButton
@@ -284,7 +284,7 @@ onBeforeUnmount(() => {
 				</template>
 				<main v-else-if="step === 'ticket'" class="t-ticket" :style="{ background: servicio.color, color: readableOn(servicio.color) }">
 					<div v-if="ticket.printed !== false" class="lbl">
-						Su turno
+						Tu turno
 					</div>
 					<div class="num">
 						{{ ticket.label }}
@@ -299,7 +299,7 @@ onBeforeUnmount(() => {
 						No se pudo imprimir
 					</div>
 					<div class="inst">
-						{{ ticket.printed === false ? 'Acérquese a SOME.' : 'Retire su ticket impreso y espere su llamado en la sala de espera.' }}
+						{{ ticket.printed === false ? 'Acércate a SOME.' : 'Retira tu ticket impreso y espera tu llamado en la sala de espera.' }}
 					</div>
 					<div class="cnt">
 						Volviendo al inicio en {{ left }} s
@@ -307,7 +307,7 @@ onBeforeUnmount(() => {
 				</main>
 				<div v-if="offline" class="t-offline" role="alert">
 					<h3>Sin conexión</h3>
-					<p>Acérquese a SOME.</p>
+					<p>Acércate a SOME.</p>
 					<p class="dot">
 						Reintentando…
 					</p>
@@ -332,7 +332,7 @@ onBeforeUnmount(() => {
 				{{ issuedOn }}
 			</div>
 			<div class="fine">
-				Espere su llamado en la sala de espera. Mire la pantalla y escuche el aviso.
+				Espera tu llamado en la sala de espera. Mira la pantalla y escucha el aviso.
 			</div>
 		</div>
 	</div>

@@ -103,7 +103,7 @@ class TurnoService {
 			];
 		}
 
-		throw new Refused('No pudimos entregar su turno. Intente de nuevo.');
+		throw new Refused('No pudimos entregar tu turno. Inténtalo de nuevo.');
 	}
 
 	/** @throws Refused the totem is unknown, or lists unidades and not this one */

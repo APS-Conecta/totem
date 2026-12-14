@@ -193,7 +193,7 @@ section h3.sec small { font-weight: 400; font-size: var(--small); color: var(--n
 
 <div class="wrap">
   <h1>Maqueta: menú y barra lateral del staff</h1>
-  <p class="lede">Una sola aplicación de Nextcloud para Ventanilla, Estadísticas y Configuración: menú a la izquierda, la sección en el centro y la barra lateral a la derecha con el detalle de lo seleccionado. Todo es interactivo: elija una opción del menú, toque una fila o el turno en espera, y cambie el ancho o el tema para revisar teléfono, tableta y portátil. La configuración queda abierta a cualquier usuario con sesión.</p>
+  <p class="lede">Una sola aplicación de Nextcloud para Ventanilla, Estadísticas y Configuración: menú a la izquierda, la sección en el centro y la barra lateral a la derecha con el detalle de lo seleccionado. Todo es interactivo: elige una opción del menú, toca una fila o el turno en espera, y cambia el ancho o el tema para revisar teléfono, tableta y portátil. La configuración queda abierta a cualquier usuario con sesión.</p>
   <div class="bar" role="group" aria-label="Revisión">
     <label>Ancho
       <select id="width">
@@ -431,7 +431,7 @@ function totemSide(id) {
   const t = id === 'new' ? { name: '', slug: '', servicios: [], host: '', port: 9100, ok: null, at: '' } : TOT.find((x) => 't' + x.id === id);
   const test = S.test ? (S.test.ok
     ? `<p class="note" role="status" style="color:var(--nc-ok)">Ticket de prueba enviado a ${t.host}:${t.port}.</p>`
-    : `<p class="note" role="alert" style="color:var(--nc-err);font-weight:600">No se pudo imprimir: la impresora no respondió. Revise que esté encendida y conectada a la red.</p>`) : '';
+    : `<p class="note" role="alert" style="color:var(--nc-err);font-weight:600">No se pudo imprimir: la impresora no respondió. Revisa que esté encendida y conectada a la red.</p>`) : '';
   return { key: id === 'new' ? 'new' : id, title: id === 'new' ? 'Nuevo tótem' : t.name, sub: id === 'new' ? 'Complete el formulario' : 'Editar tótem', body: `<form class="body" style="padding:0" onsubmit="return false">
     <div class="field"><label for="f-tname">Nombre</label><input id="f-tname" type="text" maxlength="32" value="${esc(t.name)}"></div>
     <div class="field"><span class="lbl">Unidades que ofrece</span><div class="checks">${SRV.filter((s) => s.active).map((s) => `<label class="switch"><input type="checkbox" ${t.servicios.includes(s.id) ? 'checked' : ''}> ${esc(s.name)}</label>`).join('')}</div><p class="note">Sin ninguna marcada, ofrece todas las unidades.</p></div>

@@ -58,7 +58,7 @@ class TotemControllerTest extends ControllerTestCase {
 
 	public function testATestPrintAtATotemWithoutAPrinterIsA422(): void {
 		$service = $this->createMock(TotemService::class);
-		$service->method('testPrint')->willThrowException(new Refused('Este tótem no tiene impresora de red. Escriba su dirección y guarde.'));
+		$service->method('testPrint')->willThrowException(new Refused('Este tótem no tiene impresora de red. Escribe su dirección y guarda.'));
 		$controller = new TotemController($this->request(), $service);
 
 		$response = $controller->testPrint(4);

@@ -97,5 +97,5 @@ export function warmUp(voice) {
  * @param root0.voice
  */
 export function testAnnouncement({ volume, voice }) {
-	return announce({ text: 'Farmacia, preferente 12. Diríjase a ventanilla 2.', volume, voice })
+	return announce({ text: 'Farmacia, preferente 12. Dirígete a ventanilla 2.', volume, voice })
 }

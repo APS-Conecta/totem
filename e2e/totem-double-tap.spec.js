@@ -9,8 +9,8 @@
 const { test, expect } = require('@playwright/test')
 const { answerQuestion, call, kiosk, login, world } = require('./helpers')
 
-const HOME = 'Seleccione la unidad a la que acude.'
-const QUESTION = '¿Tiene 60 años o más, una discapacidad o cuida a una persona con discapacidad?'
+const HOME = 'Selecciona la unidad a la que acudes.'
+const QUESTION = '¿Tienes 60 años o más, una discapacidad o cuidas a una persona con discapacidad?'
 
 /**
  * Clicks each [locator, timeStamp] in turn within one task of the page, as the browser does for taps it dispatches

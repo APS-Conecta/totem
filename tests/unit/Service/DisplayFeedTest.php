@@ -117,7 +117,7 @@ class DisplayFeedTest extends TestCase {
 		$this->assertSame([[
 			'id' => 21,
 			'label' => 'FAR-P-012',
-			'spoken' => 'Farmacia, preferente 12. Diríjase a ventanilla 2.',
+			'spoken' => 'Farmacia, preferente 12. Dirígete a ventanilla 2.',
 			'servicio' => 'Farmacia',
 			'color' => '#0b6e69',
 			'preferente' => true,
@@ -167,7 +167,7 @@ class DisplayFeedTest extends TestCase {
 		$out = $this->feed->since('sala', 0)['llamados'][0];
 
 		$this->assertSame('Ventanilla', $out['box']);
-		$this->assertSame('Farmacia, preferente 12. Diríjase a Ventanilla.', $out['spoken']);
+		$this->assertSame('Farmacia, preferente 12. Dirígete a Ventanilla.', $out['spoken']);
 	}
 
 	public function testWhenTheClinicHasOneVentanillaTheCallJustSaysVentanilla(): void {
@@ -177,7 +177,7 @@ class DisplayFeedTest extends TestCase {
 
 		$out = $this->feed->since('sala', 0)['llamados'][0];
 
-		$this->assertSame('Farmacia, preferente 12. Diríjase a ventanilla.', $out['spoken']);
+		$this->assertSame('Farmacia, preferente 12. Dirígete a ventanilla.', $out['spoken']);
 		$this->assertSame('Box 2', $out['box']);
 	}
 
@@ -185,7 +185,7 @@ class DisplayFeedTest extends TestCase {
 		$this->links->method('ids')->willReturn([]);
 		$this->llamados->method('findSince')->willReturn([$this->llamado(21)]);
 
-		$this->assertStringEndsWith('Diríjase a ventanilla 2.', $this->feed->since('sala', 0)['llamados'][0]['spoken']);
+		$this->assertStringEndsWith('Dirígete a ventanilla 2.', $this->feed->since('sala', 0)['llamados'][0]['spoken']);
 	}
 
 	public function testABoxWhoseNameHoldsAnotherBoxsNumberIsSaidInFull(): void {
@@ -196,8 +196,8 @@ class DisplayFeedTest extends TestCase {
 		$spoken = array_column($this->feed->since('sala', 0)['llamados'], 'spoken');
 
 		$this->assertSame([
-			'Farmacia, preferente 12. Diríjase a Sector 2 Box 1.',
-			'Farmacia, preferente 12. Diríjase a Box 2.',
+			'Farmacia, preferente 12. Dirígete a Sector 2 Box 1.',
+			'Farmacia, preferente 12. Dirígete a Box 2.',
 		], $spoken);
 	}
 
@@ -208,8 +208,8 @@ class DisplayFeedTest extends TestCase {
 
 		[$north, $south] = $this->feed->since('sala', 0)['llamados'];
 
-		$this->assertStringEndsWith('Diríjase a Ventanilla 2 Norte.', $north['spoken']);
-		$this->assertStringEndsWith('Diríjase a Ventanilla 2 Sur.', $south['spoken']);
+		$this->assertStringEndsWith('Dirígete a Ventanilla 2 Norte.', $north['spoken']);
+		$this->assertStringEndsWith('Dirígete a Ventanilla 2 Sur.', $south['spoken']);
 	}
 
 	public function testAnUnknownPantallaIsNotFound(): void {

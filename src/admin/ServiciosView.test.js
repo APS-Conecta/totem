@@ -65,7 +65,7 @@ describe('ServiciosView loading', () => {
 
 		const wrapper = await mountView()
 
-		expect(wrapper.text()).toContain('Todavía no hay unidades. Complete el formulario para crear la primera.')
+		expect(wrapper.text()).toContain('Todavía no hay unidades. Completa el formulario para crear la primera.')
 	})
 })
 
@@ -83,7 +83,7 @@ describe('ServiciosView section', () => {
 		await openNew(wrapper)
 
 		expect(wrapper.find('aside h2').text()).toBe('Nueva unidad')
-		expect(wrapper.find('aside').text()).toContain('Complete el formulario')
+		expect(wrapper.find('aside').text()).toContain('Completa el formulario')
 		expect(field(wrapper, 'Nombre').value).toBe('')
 	})
 
@@ -150,7 +150,7 @@ describe('ServiciosView live color preview', () => {
 
 		await wrapper.find('input[type="color"]').setValue('#6f7f8f')
 
-		expect(wrapper.find('[role="alert"]').text()).toBe('Contraste 4,1:1. Elija un color más oscuro o más claro.')
+		expect(wrapper.find('[role="alert"]').text()).toBe('Contraste 4,1:1. Elige un color más oscuro o más claro.')
 	})
 })
 

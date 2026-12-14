@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// The Pantalla's sound state, in a real browser (#49): the button «Toque aquí para activar el sonido»
+// The Pantalla's sound state, in a real browser (#49): the button «Toca aquí para activar el sonido»
 // and the Aviso of a new llamado follow the page's AudioContext as it is now, not as it was when the
 // page opened. The suite's Chrome may play sound without a tap (e2e/browser.js), so the test moves the
 // context itself: suspend() is what an audio-session interruption or a screen lock does to it, and
@@ -11,7 +11,7 @@
 const { test, expect } = require('@playwright/test')
 const { callNew, chimes, login, openDisplay, world } = require('./helpers')
 
-const UNLOCK = 'Toque aquí para activar el sonido'
+const UNLOCK = 'Toca aquí para activar el sonido'
 
 test.describe('the Pantalla follows its sound state', () => {
 	let w

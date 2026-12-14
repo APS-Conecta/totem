@@ -58,7 +58,7 @@ class BoxServiceTest extends TestCase {
 		$this->boxes->expects($this->never())->method('insert');
 
 		$this->expectException(Refused::class);
-		$this->expectExceptionMessage('Elija al menos una unidad para la ventanilla.');
+		$this->expectExceptionMessage('Elige al menos una unidad para la ventanilla.');
 		$this->service->create(['name' => 'Box 3', 'servicioIds' => []]);
 	}
 

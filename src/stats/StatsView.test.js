@@ -406,7 +406,7 @@ describe('when the board cannot be loaded', () => {
 	it('says to check the connection when there was no answer, and recovers with Actualizar', async () => {
 		stats.board.mockRejectedValueOnce(new Error('Network Error'))
 		await open()
-		expect(wrapper.text()).toContain('No se pudieron cargar las estadísticas')
+		expect(wrapper.text()).toContain('No se pudieron cargar las estadísticas. Revisa la conexión e inténtalo de nuevo.')
 
 		await click('Actualizar')
 

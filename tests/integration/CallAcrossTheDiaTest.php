@@ -70,7 +70,7 @@ final class CallAcrossTheDiaTest extends IntegrationTestCase {
 		$this->assertNotNull($current, 'the box lost the turno it holds');
 		$this->assertSame($held->getId(), $current['id']);
 		$this->assertSame('called', $current['estado']);
-		$this->assertSame('Finalice la atención del turno actual o marque “No se presentó” antes de llamar otro.', $this->refusal(fn () => $this->calls()->callNext($this->boxId)));
+		$this->assertSame('Finaliza la atención del turno actual o marca “No se presentó” antes de llamar otro.', $this->refusal(fn () => $this->calls()->callNext($this->boxId)));
 		$this->assertSame('waiting', $this->turnos->find($waiting->getId())->getEstado());
 	}
 
@@ -114,7 +114,7 @@ final class CallAcrossTheDiaTest extends IntegrationTestCase {
 		$this->assertSame([
 			'id' => $first + 1,
 			'label' => 'FAR-G-040',
-			'spoken' => 'Farmacia, general 40. Diríjase a ventanilla.',
+			'spoken' => 'Farmacia, general 40. Dirígete a ventanilla.',
 			'servicio' => 'Farmacia',
 			'color' => '#0b6e69',
 			'preferente' => false,

@@ -89,9 +89,9 @@ describe('home screen', () => {
 	it('offers one bar per servicio, with its name and prefix, under the question', async () => {
 		const wrapper = await mountTotem()
 
-		expect(wrapper.text()).toContain('Seleccione la unidad a la que acude.')
+		expect(wrapper.text()).toContain('Selecciona la unidad a la que acudes.')
 		expect(wrapper.find('.t-sub').exists()).toBe(false)
-		expect(wrapper.text()).not.toContain('Toque')
+		expect(wrapper.text()).not.toContain('Toca')
 		expect(buttons(wrapper)).toEqual(['FarmaciaFAR', 'VacunatorioVAC'])
 	})
 
@@ -253,9 +253,9 @@ describe('question screen', () => {
 		const wrapper = await openQuestion()
 
 		expect(wrapper.text()).toContain('Farmacia')
-		expect(wrapper.text()).toContain('¿Tiene 60 años o más, una discapacidad o cuida a una persona con discapacidad?')
+		expect(wrapper.text()).toContain('¿Tienes 60 años o más, una discapacidad o cuidas a una persona con discapacidad?')
 		expect(buttons(wrapper)).toEqual(['‹ Volver', 'Sí', 'No'])
-		expect(wrapper.text()).not.toContain('Seleccione la unidad a la que acude.')
+		expect(wrapper.text()).not.toContain('Selecciona la unidad a la que acudes.')
 		expect(issueTurno).not.toHaveBeenCalled()
 	})
 
@@ -271,7 +271,7 @@ describe('question screen', () => {
 		const wrapper = await openQuestion()
 		await button(wrapper, '‹ Volver').trigger('click')
 
-		expect(wrapper.text()).toContain('Seleccione la unidad a la que acude.')
+		expect(wrapper.text()).toContain('Selecciona la unidad a la que acudes.')
 		expect(issueTurno).not.toHaveBeenCalled()
 	})
 })
@@ -285,7 +285,7 @@ describe('a double tap on a servicio bar', () => {
 		await flushPromises()
 
 		expect(issueTurno).not.toHaveBeenCalled()
-		expect(wrapper.text()).toContain('¿Tiene 60 años o más')
+		expect(wrapper.text()).toContain('¿Tienes 60 años o más')
 		expect(buttons(wrapper)).toEqual(['‹ Volver', 'Sí', 'No'])
 		expect(button(wrapper, 'Sí').attributes('disabled')).toBeUndefined()
 		expect(button(wrapper, 'No').attributes('disabled')).toBeUndefined()
@@ -330,7 +330,7 @@ describe('a double tap on a servicio bar', () => {
 })
 
 describe('a double tap on a way home', () => {
-	const home = 'Seleccione la unidad a la que acude.'
+	const home = 'Selecciona la unidad a la que acudes.'
 
 	const refusedFarmacia = () => refused(refusal(422, 'Esta unidad no está disponible.'))
 
@@ -351,7 +351,7 @@ describe('a double tap on a way home', () => {
 		await button(wrapper, 'VacunatorioVAC').trigger('click')
 
 		expect(wrapper.text()).toContain(home)
-		expect(wrapper.text()).not.toContain('¿Tiene 60 años o más')
+		expect(wrapper.text()).not.toContain('¿Tienes 60 años o más')
 		expect(wrapper.find('header').exists()).toBe(false)
 	})
 
@@ -366,7 +366,7 @@ describe('a double tap on a way home', () => {
 		await pastDoubleTap()
 		await button(wrapper, 'VacunatorioVAC').trigger('click')
 
-		expect(wrapper.text()).toContain('¿Tiene 60 años o más')
+		expect(wrapper.text()).toContain('¿Tienes 60 años o más')
 		expect(wrapper.find('header').text()).toContain('Vacunatorio')
 	})
 })
@@ -388,11 +388,11 @@ describe('issuing a turno', () => {
 
 		expect(issueTurno).toHaveBeenCalledTimes(1)
 		expect(issueTurno).toHaveBeenCalledWith(1, true, null)
-		expect(screen.text()).toContain('Su turno')
+		expect(screen.text()).toContain('Tu turno')
 		expect(screen.text()).toContain('FAR-P-014')
 		expect(screen.text()).toContain('Farmacia')
 		expect(screen.text()).toContain('Atención preferente')
-		expect(screen.text()).toContain('Retire su ticket impreso y espere su llamado en la sala de espera.')
+		expect(screen.text()).toContain('Retira tu ticket impreso y espera tu llamado en la sala de espera.')
 		expect(screen.text()).toContain('Volviendo al inicio en 8 s')
 	})
 
@@ -437,7 +437,7 @@ describe('issuing a turno', () => {
 		expect(wrapper.text()).toContain('Volviendo al inicio en 1 s')
 		await vi.advanceTimersByTimeAsync(1000)
 
-		expect(wrapper.text()).toContain('Seleccione la unidad a la que acude.')
+		expect(wrapper.text()).toContain('Selecciona la unidad a la que acudes.')
 		expect(wrapper.text()).not.toContain('FAR-G-007')
 	})
 
@@ -505,8 +505,8 @@ describe('printing the ticket', () => {
 
 		expect(window.print).not.toHaveBeenCalled()
 		expect(wrapper.find('.paper').exists()).toBe(false)
-		expect(wrapper.find('.t-ticket').text()).toContain('Retire su ticket impreso y espere su llamado en la sala de espera.')
-		expect(wrapper.find('.t-ticket .lbl').text()).toBe('Su turno')
+		expect(wrapper.find('.t-ticket').text()).toContain('Retira tu ticket impreso y espera tu llamado en la sala de espera.')
+		expect(wrapper.find('.t-ticket .lbl').text()).toBe('Tu turno')
 	})
 
 	it('when the printer did not answer, shows the number and sends the patient to SOME, without printing', async () => {
@@ -517,9 +517,9 @@ describe('printing the ticket', () => {
 		expect(wrapper.find('.paper').exists()).toBe(false)
 		expect(screen.find('.num').text()).toBe('FAR-P-014')
 		expect(screen.text()).toContain('No se pudo imprimir')
-		expect(screen.find('.inst').text()).toBe('Acérquese a SOME.')
+		expect(screen.find('.inst').text()).toBe('Acércate a SOME.')
 		expect(screen.find('.lbl').exists()).toBe(false)
-		expect(screen.text()).not.toContain('Retire su ticket')
+		expect(screen.text()).not.toContain('Retira tu ticket')
 	})
 
 	it('still goes back to the start after the countdown when the printer did not answer', async () => {
@@ -527,7 +527,7 @@ describe('printing the ticket', () => {
 
 		await vi.advanceTimersByTimeAsync(8000)
 
-		expect(wrapper.text()).toContain('Seleccione la unidad a la que acude.')
+		expect(wrapper.text()).toContain('Selecciona la unidad a la que acudes.')
 	})
 
 	it('prepares the paper ticket with the establishment, the label, the servicio, the date and the instruction', async () => {
@@ -539,7 +539,7 @@ describe('printing the ticket', () => {
 		expect(paper.text()).toContain('Farmacia')
 		expect(paper.text()).toContain('ATENCIÓN PREFERENTE')
 		expect(paper.text()).toContain('18-10-2026 · 14:30')
-		expect(paper.text()).toContain('Espere su llamado en la sala de espera. Mire la pantalla y escuche el aviso.')
+		expect(paper.text()).toContain('Espera tu llamado en la sala de espera. Mira la pantalla y escucha el aviso.')
 	})
 
 	it('leaves the preferente box off a general ticket', async () => {
@@ -561,7 +561,7 @@ describe('when the server refuses the turno', () => {
 		expect(wrapper.text()).not.toContain('Sin conexión')
 
 		await button(wrapper, 'Volver al inicio').trigger('click')
-		expect(wrapper.text()).toContain('Seleccione la unidad a la que acude.')
+		expect(wrapper.text()).toContain('Selecciona la unidad a la que acudes.')
 		expect(wrapper.find('[role="alert"]').exists()).toBe(false)
 	})
 
@@ -574,7 +574,7 @@ describe('when the server refuses the turno', () => {
 	it('still says something when the server gave no sentence', async () => {
 		const wrapper = await refused(refusal(500))
 
-		expect(wrapper.find('[role="alert"]').text()).toContain('No pudimos entregar su turno. Intente de nuevo.')
+		expect(wrapper.find('[role="alert"]').text()).toContain('No pudimos entregar tu turno. Inténtalo de nuevo.')
 	})
 
 	it('does not show a late refusal to the next patient', async () => {
@@ -587,7 +587,7 @@ describe('when the server refuses the turno', () => {
 		await flushPromises()
 		await answerQuestion(wrapper, 'VacunatorioVAC')
 
-		expect(wrapper.text()).toContain('¿Tiene 60 años o más')
+		expect(wrapper.text()).toContain('¿Tienes 60 años o más')
 		expect(wrapper.find('[role="alert"]').exists()).toBe(false)
 	})
 
@@ -639,7 +639,7 @@ describe('when the network is down', () => {
 		const wrapper = await mountTotem()
 
 		expect(overlay(wrapper).text()).toContain('Sin conexión')
-		expect(overlay(wrapper).text()).toContain('Acérquese a SOME.')
+		expect(overlay(wrapper).text()).toContain('Acércate a SOME.')
 		expect(overlay(wrapper).text()).toContain('Reintentando…')
 	})
 
@@ -663,7 +663,7 @@ describe('when the network is down', () => {
 		await flushPromises()
 
 		expect(overlay(wrapper).text()).toContain('Sin conexión')
-		expect(wrapper.text()).not.toContain('No pudimos entregar su turno')
+		expect(wrapper.text()).not.toContain('No pudimos entregar tu turno')
 		expect(window.print).not.toHaveBeenCalled()
 	})
 
@@ -683,10 +683,10 @@ describe('a patient who walks away', () => {
 		const wrapper = await openQuestion()
 
 		await vi.advanceTimersByTimeAsync(29999)
-		expect(wrapper.text()).toContain('¿Tiene 60 años o más')
+		expect(wrapper.text()).toContain('¿Tienes 60 años o más')
 		await vi.advanceTimersByTimeAsync(1)
 
-		expect(wrapper.text()).toContain('Seleccione la unidad a la que acude.')
+		expect(wrapper.text()).toContain('Selecciona la unidad a la que acudes.')
 		expect(issueTurno).not.toHaveBeenCalled()
 	})
 
@@ -696,10 +696,10 @@ describe('a patient who walks away', () => {
 		await vi.advanceTimersByTimeAsync(20000)
 		await wrapper.find('header').trigger('pointerdown')
 		await vi.advanceTimersByTimeAsync(20000)
-		expect(wrapper.text()).toContain('¿Tiene 60 años o más')
+		expect(wrapper.text()).toContain('¿Tienes 60 años o más')
 		await vi.advanceTimersByTimeAsync(10000)
 
-		expect(wrapper.text()).toContain('Seleccione la unidad a la que acude.')
+		expect(wrapper.text()).toContain('Selecciona la unidad a la que acudes.')
 	})
 
 	it('does not cut the ticket screen short when the answer was slow to arrive', async () => {
@@ -725,7 +725,7 @@ describe('a patient who walks away', () => {
 		await answerQuestion(wrapper, 'VacunatorioVAC')
 
 		await vi.advanceTimersByTimeAsync(10000) // 35.5 s after the first patient arrived, 10 s after this one
-		expect(wrapper.text()).toContain('¿Tiene 60 años o más')
+		expect(wrapper.text()).toContain('¿Tienes 60 años o más')
 	})
 })
 

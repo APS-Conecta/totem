@@ -212,7 +212,7 @@ export default {
 				}
 				warnError('statistics failed', exception)
 				this.board = null
-				this.error = await messageFrom(exception, 'No se pudieron cargar las estadísticas. Revise la conexión e intente de nuevo.')
+				this.error = await messageFrom(exception, 'No se pudieron cargar las estadísticas. Revisa la conexión e inténtalo de nuevo.')
 			}
 		},
 	},

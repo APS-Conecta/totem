@@ -94,7 +94,7 @@ for (const voice of ['hombre', 'mujer']) {
 			const turno = await call(page, 'POST', '/apps/totem/turnos', { servicioId: w.servicio.id, preferente: true })
 			await call(page, 'POST', `/apps/totem/console/${w.box.id}/call`)
 			expect(turno.label).toBe(`${w.prefix}-P-001`)
-			await expect(room.getByText(`${servicioName}, preferente 1. Diríjase a ventanilla.`)).toBeVisible()
+			await expect(room.getByText(`${servicioName}, preferente 1. Dirígete a ventanilla.`)).toBeVisible()
 
 			// Two sayings of a ~3-5 s phrase, after the model has loaded and synthesized.
 			await expect.poll(() => room.evaluate(() => window.__voiceBuffers.length), { timeout: 90_000, intervals: [1000] }).toBeGreaterThanOrEqual(2)

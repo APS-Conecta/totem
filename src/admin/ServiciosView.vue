@@ -6,7 +6,7 @@
 		newLabel="Nueva unidad"
 		:editing="editing"
 		:sidebarName="sidebarName"
-		:sidebarSubname="form.id === null ? 'Complete el formulario' : 'Editar unidad'"
+		:sidebarSubname="form.id === null ? 'Completa el formulario' : 'Editar unidad'"
 		:sidebarKey="form.id ?? 'new'"
 		@new="startNew"
 		@close="closeForm">
@@ -90,7 +90,7 @@
 							class="totem-input totem-input--color">
 						<span class="totem-chip" :style="{ background: form.color, color: readableOn(form.color) }">{{ form.prefix.toUpperCase() || '—' }}</span>
 						<span v-if="legible" role="status" class="totem-ratio totem-ratio--good">{{ contrastText }}</span>
-						<span v-else role="alert" class="totem-ratio totem-ratio--bad">{{ contrastText }}. Elija un color más oscuro o más claro.</span>
+						<span v-else role="alert" class="totem-ratio totem-ratio--bad">{{ contrastText }}. Elige un color más oscuro o más claro.</span>
 					</span>
 				</div>
 				<NcCheckboxRadioSwitch v-model="form.active" type="switch">

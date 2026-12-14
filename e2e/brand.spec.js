@@ -51,7 +51,7 @@ test('a patient takes a turno at the kiosk in the theme\'s colours and fonts, on
 	const { patient, screen } = await kiosk(browser, '/apps/totem/totem')
 	await screen.addStyleTag({ content: THEME })
 	try {
-		const heading = screen.getByRole('heading', { name: 'Seleccione la unidad a la que acude.' })
+		const heading = screen.getByRole('heading', { name: 'Selecciona la unidad a la que acudes.' })
 		const bar = screen.getByRole('button', { name: new RegExp(w.servicio.name) })
 		await expect(bar).toBeVisible()
 

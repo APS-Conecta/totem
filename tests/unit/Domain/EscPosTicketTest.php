@@ -60,8 +60,8 @@ class EscPosTicketTest extends TestCase {
 	public function testItTellsThePatientWhatToDoNext(): void {
 		$bytes = EscPosTicket::render($this->ticket());
 
-		$this->assertStringContainsString('Espere su llamado en la sala de espera.', $bytes);
-		$this->assertStringContainsString('Mire la pantalla y escuche el aviso.', $bytes);
+		$this->assertStringContainsString('Espera tu llamado en la sala de espera.', $bytes);
+		$this->assertStringContainsString('Mira la pantalla y escucha el aviso.', $bytes);
 	}
 
 	public function testItFeedsAndCutsThePaperAtTheEnd(): void {

@@ -61,7 +61,7 @@ describe('BoxesView loading', () => {
 
 		const wrapper = await mountView()
 
-		expect(wrapper.text()).toContain('Todavía no hay ventanillas. Complete el formulario para crear la primera.')
+		expect(wrapper.text()).toContain('Todavía no hay ventanillas. Completa el formulario para crear la primera.')
 	})
 })
 

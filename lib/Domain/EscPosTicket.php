@@ -28,7 +28,7 @@ final class EscPosTicket {
 	private const SIZE_NORMAL = "\x1D\x21\x00";
 	private const FEED_AND_CUT = "\x1D\x56\x42\x03";
 
-	private const WAIT = ['Espere su llamado en la sala de espera.', 'Mire la pantalla y escuche el aviso.'];
+	private const WAIT = ['Espera tu llamado en la sala de espera.', 'Mira la pantalla y escucha el aviso.'];
 
 	public static function render(PrintableTicket $ticket): string {
 		$out = self::INITIALIZE . self::CODE_PAGE_850 . self::CENTER;

@@ -96,7 +96,7 @@ final class DisplayFeedTest extends IntegrationTestCase {
 		$llamado = $this->feed()->since('sala', 0)['llamados'][0];
 
 		$this->assertSame('Ventanilla', $llamado['box']);
-		$this->assertStringEndsWith('Diríjase a Ventanilla.', $llamado['spoken']);
+		$this->assertStringEndsWith('Dirígete a Ventanilla.', $llamado['spoken']);
 	}
 
 	public function testTheThreatModelNamesEveryFieldTheFeedSends(): void {

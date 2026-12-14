@@ -206,7 +206,7 @@ class TotemServiceTest extends TestCase {
 		$this->printing->expects($this->never())->method('printTest');
 
 		$this->expectException(Refused::class);
-		$this->expectExceptionMessage('Este tótem no tiene impresora de red. Escriba su dirección y guarde.');
+		$this->expectExceptionMessage('Este tótem no tiene impresora de red. Escribe su dirección y guarda.');
 		$this->service->testPrint(4);
 	}
 

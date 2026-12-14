@@ -23,7 +23,7 @@ describe('the totem entry', () => {
 		await import('./main.js')
 		await flushPromises()
 
-		expect(mount.textContent).toContain('Seleccione la unidad a la que acude.')
+		expect(mount.textContent).toContain('Selecciona la unidad a la que acudes.')
 		expect(mount.textContent).toContain('Farmacia')
 	})
 })

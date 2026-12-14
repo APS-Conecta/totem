@@ -13,7 +13,7 @@ const { test, expect } = require('@playwright/test')
 const { FEED, callNew, chimes, login, openDisplay, world } = require('./helpers')
 
 const OFFLINE = 'Sin conexión con el servidor. Reintentando…'
-const UNLOCK = 'Toque aquí para activar el sonido'
+const UNLOCK = 'Toca aquí para activar el sonido'
 const AVISO_GAP_MS = 3_000
 // poll's backoff doubles from 2 s while the feed fails, so the answer after an outage can take a while.
 const BACK_ONLINE = { timeout: 20_000 }

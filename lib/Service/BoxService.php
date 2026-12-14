@@ -88,7 +88,7 @@ class BoxService {
 		$name = Fields::text($data['name'] ?? '', 'El nombre', 14);
 		$servicioIds = Fields::ids($data['servicioIds'] ?? []);
 		if ($servicioIds === []) {
-			throw new Refused('Elija al menos una unidad para la ventanilla.');
+			throw new Refused('Elige al menos una unidad para la ventanilla.');
 		}
 		$this->assertServiciosExist($servicioIds);
 

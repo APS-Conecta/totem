@@ -12,6 +12,11 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 - AGENTS.md opens with the org's shared agent rules, and CI runs the org's agent rules check pinned by commit SHA
   (#179).
 
+### Fixed
+
+- The texts the app shows and says speak in «tú» (es-CL): the refusals, the Tótem, the Ventanilla, the Pantalla and its
+  spoken llamado, the Configuración forms and Estadísticas; CI runs the org's voice check pinned by commit SHA (#180).
+
 ## [0.5.0] - 2026-12-08
 
 ### Added

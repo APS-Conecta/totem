@@ -131,7 +131,7 @@ test.describe('screens adapt to any size', () => {
 				expect(await patient.evaluate(audit), 'question').toEqual([])
 
 				await answerQuestion(patient, answer)
-				await expect(patient.getByText('Su turno')).toBeVisible()
+				await expect(patient.getByText('Tu turno')).toBeVisible()
 				expect(await patient.evaluate(audit), `ticket after ${answer}`).toEqual([])
 			}
 		})
