@@ -96,7 +96,7 @@ final class RacingRequestsTest extends IntegrationTestCase {
 		$this->assertNull($given->getCalledAt());
 		$this->assertSame(0, $this->llamadosOf($takenHere));
 		$this->assertSame($calledElsewhere->getId(), $this->turnos->findActiveForBox($boxId)?->getId());
-		$this->assertSame('Finalice la atención del turno actual o marque “No se presentó” antes de llamar otro.', $refusal);
+		$this->assertSame('Finaliza la atención del turno actual o marca “No se presentó” antes de llamar otro.', $refusal);
 	}
 
 	public function testTwoCallsOnTheSameBoxThatBothGiveTheirTurnoBackChooseAgain(): void {

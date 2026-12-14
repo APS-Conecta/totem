@@ -19,7 +19,7 @@ function llamado(id, label, box = 'Box 2', extra = {}) {
 	return {
 		id,
 		label,
-		spoken: `Turno ${label}. Diríjase a ${box}.`,
+		spoken: `Turno ${label}. Dirígete a ${box}.`,
 		servicio: 'Farmacia',
 		color: '#0b6e69',
 		preferente: label.includes('-P-'),
@@ -101,8 +101,8 @@ describe('DisplayView', () => {
 		await next(feed([llamado(2, 'FAR-P-013'), llamado(3, 'MUE-G-006', 'Box 5')]))
 
 		expect(announce).toHaveBeenCalledTimes(2)
-		expect(announce).toHaveBeenNthCalledWith(1, { text: 'Turno FAR-P-013. Diríjase a Box 2.', volume: 80, voice: 'mujer' })
-		expect(announce).toHaveBeenNthCalledWith(2, { text: 'Turno MUE-G-006. Diríjase a Box 5.', volume: 80, voice: 'mujer' })
+		expect(announce).toHaveBeenNthCalledWith(1, { text: 'Turno FAR-P-013. Dirígete a Box 2.', volume: 80, voice: 'mujer' })
+		expect(announce).toHaveBeenNthCalledWith(2, { text: 'Turno MUE-G-006. Dirígete a Box 5.', volume: 80, voice: 'mujer' })
 	})
 
 	it.each(['mujer', 'off'])('shows the calls that arrive while the sound is locked without announcing them, then announces the next one at once (voice %s)', async (voice) => {
@@ -114,16 +114,16 @@ describe('DisplayView', () => {
 		expect(card.text()).toContain('FAR-G-004')
 		expect(wrapper.findAll('.d-row').map((r) => r.text())).toEqual(['FAR-G-003Box 2', 'FAR-G-002Box 2', 'FAR-G-001Box 2'])
 		expect(card.classes()).toContain('pulse')
-		expect(wrapper.get('.d-foot').text()).toContain('Turno FAR-G-004. Diríjase a Box 2.')
+		expect(wrapper.get('.d-foot').text()).toContain('Turno FAR-G-004. Dirígete a Box 2.')
 		expect(announce).not.toHaveBeenCalled()
-		expect(wrapper.get('button.d-unlock').text()).toBe('Toque aquí para activar el sonido')
+		expect(wrapper.get('button.d-unlock').text()).toBe('Toca aquí para activar el sonido')
 
 		audioReady.mockReturnValue(true)
 		await next({ ...feed([llamado(5, 'FAR-G-005')]), pantalla: { ...pantalla, voice } })
 
 		expect(wrapper.find('button.d-unlock').exists()).toBe(false)
 		expect(announce).toHaveBeenCalledTimes(1)
-		expect(announce).toHaveBeenCalledWith({ text: 'Turno FAR-G-005. Diríjase a Box 2.', volume: 80, voice })
+		expect(announce).toHaveBeenCalledWith({ text: 'Turno FAR-G-005. Dirígete a Box 2.', volume: 80, voice })
 	})
 
 	it('warms the voice up as soon as it knows the pantalla, so the first call is not slowed by loading the model', async () => {
@@ -182,7 +182,7 @@ describe('DisplayView', () => {
 	it('writes what is said in the footer, with the sound state', async () => {
 		const wrapper = await open(feed([llamado(1, 'FAR-P-012', 'Box 2')]))
 
-		expect(wrapper.get('.d-foot').text()).toContain('Sonido y voz activados · Turno FAR-P-012. Diríjase a Box 2.')
+		expect(wrapper.get('.d-foot').text()).toContain('Sonido y voz activados · Turno FAR-P-012. Dirígete a Box 2.')
 	})
 
 	it('says plainly when the pantalla has no voice or no sound', async () => {
@@ -231,7 +231,7 @@ describe('DisplayView', () => {
 		expect(wrapper.get('[role="status"]').text()).toContain('SOM-G-001')
 		expect(wrapper.findAll('.d-row')).toHaveLength(0)
 		expect(announce).toHaveBeenCalledTimes(1)
-		expect(announce).toHaveBeenCalledWith({ text: 'Turno SOM-G-001. Diríjase a Box 2.', volume: 80, voice: 'mujer' })
+		expect(announce).toHaveBeenCalledWith({ text: 'Turno SOM-G-001. Dirígete a Box 2.', volume: 80, voice: 'mujer' })
 	})
 
 	it('when an answer names a new Día and already carries calls, shows only those and announces them', async () => {
@@ -241,7 +241,7 @@ describe('DisplayView', () => {
 		expect(wrapper.get('[role="status"]').text()).toContain('SOM-G-001')
 		expect(wrapper.findAll('.d-row')).toHaveLength(0)
 		expect(announce).toHaveBeenCalledTimes(1)
-		expect(announce).toHaveBeenCalledWith({ text: 'Turno SOM-G-001. Diríjase a Box 2.', volume: 80, voice: 'mujer' })
+		expect(announce).toHaveBeenCalledWith({ text: 'Turno SOM-G-001. Dirígete a Box 2.', volume: 80, voice: 'mujer' })
 	})
 
 	it('asks for one touch when the browser is holding the sound back, and unlocks it', async () => {
@@ -249,7 +249,7 @@ describe('DisplayView', () => {
 		const wrapper = await open(feed([llamado(1, 'FAR-P-012')]))
 
 		const button = wrapper.get('button.d-unlock')
-		expect(button.text()).toBe('Toque aquí para activar el sonido')
+		expect(button.text()).toBe('Toca aquí para activar el sonido')
 		await button.trigger('click')
 		await flushPromises()
 
@@ -266,7 +266,7 @@ describe('DisplayView', () => {
 		await next(feed([llamado(3, 'FAR-G-003')]))
 
 		expect(wrapper.get('[role="status"]').text()).toContain('FAR-G-003')
-		expect(wrapper.get('button.d-unlock').text()).toBe('Toque aquí para activar el sonido')
+		expect(wrapper.get('button.d-unlock').text()).toBe('Toca aquí para activar el sonido')
 		expect(announce).toHaveBeenCalledTimes(1)
 	})
 

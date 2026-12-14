@@ -122,7 +122,7 @@ class StatsServiceTest extends TestCase {
 		$this->turnos->expects($this->never())->method('countsBetween');
 
 		$this->expectException(Refused::class);
-		$this->expectExceptionMessage('Elija día, semana o mes y una fecha válida.');
+		$this->expectExceptionMessage('Elige día, semana o mes y una fecha válida.');
 		$this->service->board($kind, $date);
 	}
 
@@ -144,7 +144,7 @@ class StatsServiceTest extends TestCase {
 		$this->turnos->expects($this->never())->method('countsBetween');
 
 		$this->expectException(Refused::class);
-		$this->expectExceptionMessage('Elija día, semana o mes y una fecha válida.');
+		$this->expectExceptionMessage('Elige día, semana o mes y una fecha válida.');
 		$this->service->csv('month', '0000-01-15');
 	}
 

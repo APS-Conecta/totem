@@ -26,14 +26,14 @@ class TurnoLabelTest extends TestCase {
 	public function testThePreferenteCallIsSpokenWithWordsNotLetters(): void {
 		// "P" and "G" sound alike over a speaker; the words do not.
 		$this->assertSame(
-			'Farmacia, preferente 12. Diríjase a ventanilla 2.',
+			'Farmacia, preferente 12. Dirígete a ventanilla 2.',
 			TurnoLabel::spoken('Farmacia', true, 12, 'ventanilla 2'),
 		);
 	}
 
 	public function testTheGeneralCallIsSpokenWithTheWordGeneral(): void {
 		$this->assertSame(
-			'Toma de Muestras, general 7. Diríjase a ventanilla 5.',
+			'Toma de Muestras, general 7. Dirígete a ventanilla 5.',
 			TurnoLabel::spoken('Toma de Muestras', false, 7, 'ventanilla 5'),
 		);
 	}

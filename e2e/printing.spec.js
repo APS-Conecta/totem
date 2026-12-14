@@ -203,12 +203,12 @@ test.describe('on the totem screen', () => {
 		const slugged = await totem(page)
 		const { patient, screen } = await kiosk(browser, `/apps/totem/totem/${slugged.slug}`)
 		try {
-			await expect(screen.getByRole('heading', { name: 'Seleccione la unidad a la que acude.' })).toBeVisible()
+			await expect(screen.getByRole('heading', { name: 'Selecciona la unidad a la que acudes.' })).toBeVisible()
 
 			await takeTurno(screen, w.servicio.name, 'Sí')
 
 			await expect(screen.locator('.t-ticket')).toContainText(`${w.prefix}-P-001`)
-			await expect(screen.locator('.t-ticket')).toContainText('Retire su ticket impreso')
+			await expect(screen.locator('.t-ticket')).toContainText('Retira tu ticket impreso')
 			await expect.poll(async () => (await printerReceived()).count).toBe(1)
 			expect((await printerReceived()).text).toContain(`${w.prefix}-P-001`)
 			expect(await screen.evaluate(() => window.__prints)).toBe(0)
@@ -226,8 +226,8 @@ test.describe('on the totem screen', () => {
 			const ticket = screen.locator('.t-ticket')
 			await expect(ticket).toContainText(`${w.prefix}-G-001`)
 			await expect(ticket).toContainText('No se pudo imprimir')
-			await expect(ticket).toContainText('Acérquese a SOME.')
-			await expect(ticket).not.toContainText('Su turno')
+			await expect(ticket).toContainText('Acércate a SOME.')
+			await expect(ticket).not.toContainText('Tu turno')
 			expect(await screen.evaluate(() => window.__prints)).toBe(0)
 		} finally {
 			await patient.close()
@@ -241,7 +241,7 @@ test.describe('on the totem screen', () => {
 			try {
 				await takeTurno(screen, w.servicio.name, 'No')
 
-				await expect(screen.locator('.t-ticket')).toContainText('Retire su ticket impreso')
+				await expect(screen.locator('.t-ticket')).toContainText('Retira tu ticket impreso')
 				await expect.poll(() => screen.evaluate(() => window.__prints)).toBe(1)
 				expect((await printerReceived()).count).toBe(0)
 				// A thermal roll prints black on white whatever the theme, in the browser's light and dark schemes alike.

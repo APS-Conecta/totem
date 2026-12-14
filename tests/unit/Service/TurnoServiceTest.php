@@ -213,7 +213,7 @@ class TurnoServiceTest extends TestCase {
 		$this->turnos->method('insert')->willThrowException($this->uniqueViolation());
 
 		$this->expectException(Refused::class);
-		$this->expectExceptionMessage('No pudimos entregar su turno. Intente de nuevo.');
+		$this->expectExceptionMessage('No pudimos entregar tu turno. Inténtalo de nuevo.');
 		$this->service->issue(3, true);
 	}
 

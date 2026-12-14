@@ -48,11 +48,11 @@ class StatsControllerTest extends ControllerTestCase {
 
 	public function testARefusedCsvIsA422NotAFile(): void {
 		$stats = $this->createMock(StatsService::class);
-		$stats->method('csv')->willThrowException(new Refused('Elija día, semana o mes y una fecha válida.'));
+		$stats->method('csv')->willThrowException(new Refused('Elige día, semana o mes y una fecha válida.'));
 
 		$response = $this->controller($stats)->csv('year', 'x');
 
 		$this->assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $response->getStatus());
-		$this->assertSame(['message' => 'Elija día, semana o mes y una fecha válida.'], $response->getData());
+		$this->assertSame(['message' => 'Elige día, semana o mes y una fecha válida.'], $response->getData());
 	}
 }

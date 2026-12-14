@@ -289,7 +289,7 @@ describe('PantallasView display address', () => {
 		await button(wrapper, 'Copiar dirección').trigger('click')
 		await flushPromises()
 
-		expect(wrapper.find('[role="alert"]').text()).toBe('No se pudo copiar. Seleccione la dirección y cópiela.')
+		expect(wrapper.find('[role="alert"]').text()).toBe('No se pudo copiar. Selecciona la dirección y cópiala.')
 	})
 })
 
@@ -335,7 +335,7 @@ describe('PantallasView loading', () => {
 
 		const wrapper = await mountView()
 
-		expect(wrapper.text()).toContain('Todavía no hay pantallas. Complete el formulario para crear la primera.')
+		expect(wrapper.text()).toContain('Todavía no hay pantallas. Completa el formulario para crear la primera.')
 	})
 })
 

@@ -15,6 +15,6 @@ describe('the sample an admin hears from "Probar aviso"', () => {
 		await testAnnouncement({ volume: 60, voice: 'mujer' })
 
 		expect(speak).toHaveBeenCalledTimes(1)
-		expect(speak.mock.calls[0][0]).toBe('Farmacia, preferente 12. Diríjase a ventanilla 2.')
+		expect(speak.mock.calls[0][0]).toBe('Farmacia, preferente 12. Dirígete a ventanilla 2.')
 	})
 })

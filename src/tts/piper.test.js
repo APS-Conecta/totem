@@ -117,9 +117,9 @@ describe('piperEngine', () => {
 		const worker = fakeWorker()
 		const e = engine('mujer', worker)
 		await e.available()
-		await e.say('Turno Farmacia, preferente 12. Diríjase al Box 2.', 60)
+		await e.say('Turno Farmacia, preferente 12. Dirígete al Box 2.', 60)
 
-		expect(says(worker)[0].text).toBe('Turno Farmacia, preferente 12. Diríjase al Box 2.')
+		expect(says(worker)[0].text).toBe('Turno Farmacia, preferente 12. Dirígete al Box 2.')
 		expect(audio.played).toHaveLength(1)
 		expect(audio.played[0].buffer.rate).toBe(22050)
 	})
