@@ -91,7 +91,7 @@ describe('home screen', () => {
 
 		expect(wrapper.text()).toContain('Selecciona la unidad a la que acudes.')
 		expect(wrapper.find('.t-sub').exists()).toBe(false)
-		expect(wrapper.text()).not.toContain('Toque')
+		expect(wrapper.text()).not.toContain('Toca')
 		expect(buttons(wrapper)).toEqual(['FarmaciaFAR', 'VacunatorioVAC'])
 	})
 
