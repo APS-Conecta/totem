@@ -83,7 +83,7 @@ sudo -u www-data php /var/www/nextcloud/occ app:enable totem
 9. Eliminar la instancia y su base de datos: `make instance-clean`.
 10. Recrear la voz incluida en `js/tts/`, unos 160 MB, solo para actualizarla: `make tts-assets`.
 
-El CI (`.github/workflows/ci.yml`) corre estas suites en cada pull request, una por job, además de la comprobación de las copias de `aps-common` y de la revisión de estilo compartida de la organización, el job `style`. El flujo `.github/workflows/aps-agent-rules.yml` corre la comprobación compartida de las reglas de agentes de la organización.
+El CI (`.github/workflows/ci.yml`) corre estas suites en cada pull request, una por job, además de la comprobación de las copias de `aps-common` y de la revisión de estilo compartida de la organización, el job `style`. El flujo `.github/workflows/aps-agent-rules.yml` corre la comprobación compartida de las reglas de agentes de la organización. El flujo `.github/workflows/aps-voice-check.yml` corre la comprobación compartida del «tú» de la organización sobre las rutas que nombra.
 
 ## Publicación de versiones
 
