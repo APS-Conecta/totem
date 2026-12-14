@@ -15,7 +15,7 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 
 - The texts the app shows and says speak in «tú» (es-CL): the refusals, the Tótem, the Ventanilla, the Pantalla and its
-  spoken llamado, and the Configuración forms; CI runs the org's voice check pinned by commit SHA (#180).
+  spoken llamado, the Configuración forms and Estadísticas; CI runs the org's voice check pinned by commit SHA (#180).
 
 ## [0.5.0] - 2026-12-08
 
