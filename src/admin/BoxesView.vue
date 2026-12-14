@@ -6,7 +6,7 @@
 		newLabel="Nueva ventanilla"
 		:editing="editing"
 		:sidebarName="sidebarName"
-		:sidebarSubname="form.id === null ? 'Complete el formulario' : 'Editar ventanilla'"
+		:sidebarSubname="form.id === null ? 'Completa el formulario' : 'Editar ventanilla'"
 		:sidebarKey="form.id ?? 'new'"
 		@new="startNew"
 		@close="closeForm">

@@ -205,7 +205,7 @@ h1 { font-size: 1.75rem; line-height: 1.15; margin: 0; text-wrap: balance; }
 <div class="wrap">
   <header>
     <h1>Maquetas del totem de turnos</h1>
-    <p class="lede">Pantallas navegables con los textos, colores y tipografía reales. No sabemos qué pantalla tendrá cada establecimiento: cada marco se adapta a su tamaño y a su orientación. Elija otro tamaño sobre el marco, o escriba uno propio, para probarlo.</p>
+    <p class="lede">Pantallas navegables con los textos, colores y tipografía reales. No sabemos qué pantalla tendrá cada establecimiento: cada marco se adapta a su tamaño y a su orientación. Elige otro tamaño sobre el marco, o escribe uno propio, para probarlo.</p>
   </header>
 
   <div class="tabs" role="tablist" aria-label="Pantallas">
@@ -284,7 +284,7 @@ h1 { font-size: 1.75rem; line-height: 1.15; margin: 0; text-wrap: balance; }
     <div class="notes">
       <h2>Qué revisar</h2>
       <ul>
-        <li>Cambie el color del servicio: el texto del totem se elige solo y el formulario avisa si el contraste es menor a 4,5:1.</li>
+        <li>Cambia el color de la unidad: el texto del tótem se elige solo y el formulario avisa si el contraste es menor a 4,5:1.</li>
         <li>Boxes y Pantallas usan la misma lista con formulario.</li>
         <li>Una pantalla sin servicios marcados muestra todos.</li>
         <li>Pantallas: volumen del aviso, voz (Mujer, Hombre o sin voz) y un botón "Probar aviso" que toca los tonos y la grabación real de esa voz.</li>
@@ -506,7 +506,7 @@ h1 { font-size: 1.75rem; line-height: 1.15; margin: 0; text-wrap: balance; }
   function totemRender() {
     var s = T.srv, h = "";
     if (T.step === "home") {
-      h = '<div class="t-head">Seleccione la unidad a la que acude.</div><div class="t-bars">' +
+      h = '<div class="t-head">Selecciona la unidad a la que acudes.</div><div class="t-bars">' +
         SERV.map(function (x) {
           return '<button class="t-bar" data-act="srv" data-id="' + esc(x.id) + '" style="background:' + x.color + ";color:" + readableOn(x.color) + '"><span>' + esc(x.name) + '</span><span class="pre">' + esc(x.pre) + "</span></button>";
         }).join("") + '</div><div class="t-foot"><span>CESFAM Ejemplo</span><span id="clock"></span></div>';
@@ -519,7 +519,7 @@ h1 { font-size: 1.75rem; line-height: 1.15; margin: 0; text-wrap: balance; }
       h = '<div class="t-ticket" style="background:' + s.color + ";color:" + fg + '">' + (T.printFailed ? "" : '<div class="lbl">Su turno</div>') + '<div class="num">' + esc(T.label) + '</div><div class="srv">' + esc(s.name) + "</div>" +
         (T.pref ? '<div class="t-chip">Atención preferente</div>' : "") +
         (T.printFailed ? '<div class="t-chip">No se pudo imprimir</div>' : "") +
-        '<div class="inst">' + (T.printFailed ? "Acérquese a SOME." : "Retire su ticket impreso y espere su llamado en la sala de espera.") + '</div><div class="cnt">Volviendo al inicio en <span id="cnt">' + T.left + "</span> s</div></div>";
+        '<div class="inst">' + (T.printFailed ? "Acércate a SOME." : "Retira tu ticket impreso y espera tu llamado en la sala de espera.") + '</div><div class="cnt">Volviendo al inicio en <span id="cnt">' + T.left + "</span> s</div></div>";
     }
     if (T.offline) {
       h += '<div class="t-offline" role="alert"><h3>Sin conexión</h3><p>Acérquese a SOME.</p><p class="dot">Reintentando…</p></div>';
@@ -656,7 +656,7 @@ h1 { font-size: 1.75rem; line-height: 1.15; margin: 0; text-wrap: balance; }
     var fg = readableOn(c.value), r = ratio(c.value, fg), p = document.getElementById("a-prev"), t = document.getElementById("a-ratio");
     p.style.background = c.value; p.style.color = fg; p.textContent = (document.getElementById("f-pre").value || "—").toUpperCase();
     var ok = r >= 4.5; t.className = "a-ratio " + (ok ? "good" : "bad");
-    t.textContent = ok ? "Contraste " + r.toFixed(1).replace(".", ",") + ":1" : "Contraste " + r.toFixed(1).replace(".", ",") + ":1. Elija un color más oscuro o más claro.";
+    t.textContent = ok ? "Contraste " + r.toFixed(1).replace(".", ",") + ":1" : "Contraste " + r.toFixed(1).replace(".", ",") + ":1. Elige un color más oscuro o más claro.";
   }
   adminEl.addEventListener("click", function (e) {
     var b = e.target.closest("[data-act]"); if (!b) return;
@@ -671,7 +671,7 @@ h1 { font-size: 1.75rem; line-height: 1.15; margin: 0; text-wrap: balance; }
   });
 
   /* ---------- TICKET ---------- */
-  document.getElementById("ticket").innerHTML = '<div class="paper"><div class="est">CESFAM Ejemplo</div><div class="big">FAR-P-014</div><div class="srv">Farmacia</div><div class="pref">ATENCIÓN PREFERENTE</div><hr><div class="fine">18-10-2026 · 14:30</div><div class="fine">Espere su llamado en la sala de espera. Mire la pantalla y escuche el aviso.</div></div>';
+  document.getElementById("ticket").innerHTML = '<div class="paper"><div class="est">CESFAM Ejemplo</div><div class="big">FAR-P-014</div><div class="srv">Farmacia</div><div class="pref">ATENCIÓN PREFERENTE</div><hr><div class="fine">18-10-2026 · 14:30</div><div class="fine">Espera tu llamado en la sala de espera. Mira la pantalla y escucha el aviso.</div></div>';
 
   window.__mock = { SERV: SERV, BOX: BOX, refresh: refresh, fit: fit };
   sizeBars(); totemRender(); refresh(); adminRender(); fit();

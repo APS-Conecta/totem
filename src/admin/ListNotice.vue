@@ -4,7 +4,7 @@
 		No se pudo cargar la lista de {{ plural }}.
 	</NcNoteCard>
 	<p v-else-if="empty" class="totem-empty">
-		Todavía no hay {{ plural }}. Complete el formulario para crear {{ first }}.
+		Todavía no hay {{ plural }}. Completa el formulario para crear {{ first }}.
 	</p>
 </template>
 

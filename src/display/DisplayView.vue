@@ -50,7 +50,7 @@
 					variant="primary"
 					class="d-unlock"
 					@click="unlock">
-					Toque aquí para activar el sonido
+					Toca aquí para activar el sonido
 				</NcButton>
 				<span class="cap">{{ caption }}</span>
 			</div>

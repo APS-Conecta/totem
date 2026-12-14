@@ -30,7 +30,7 @@ class CallService {
 	/** Another box may win the turno this one chose, or a racing call on this box may give it back; choose again this many times. */
 	private const ATTEMPTS = 3;
 
-	private const STILL_HOLDS = 'Finalice la atención del turno actual o marque “No se presentó” antes de llamar otro.';
+	private const STILL_HOLDS = 'Finaliza la atención del turno actual o marca “No se presentó” antes de llamar otro.';
 
 	public function __construct(
 		private BoxMapper $boxes,
@@ -85,7 +85,7 @@ class CallService {
 			}
 		}
 
-		throw new Refused('Otra ventanilla tomó ese turno. Intente de nuevo.');
+		throw new Refused('Otra ventanilla tomó ese turno. Inténtalo de nuevo.');
 	}
 
 	/** Announce the held turno again: another llamado, the turno itself unchanged. */
@@ -216,7 +216,7 @@ class CallService {
 	private function move(int $boxId, Estado $from, Estado $to, string $refusal): array {
 		$turno = $this->held($boxId, $from, $refusal);
 		if (!$this->turnos->transition((int)$turno->getId(), $from, $to, $this->today->now())) {
-			throw new Refused('El turno ya cambió. Actualice la pantalla.');
+			throw new Refused('El turno ya cambió. Actualiza la pantalla.');
 		}
 
 		return $this->state($boxId);

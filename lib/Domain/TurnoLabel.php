@@ -20,11 +20,11 @@ final class TurnoLabel {
 	}
 
 	/**
-	 * The announcement: "Farmacia, preferente 12. Diríjase a ventanilla 2." `$place` is already how the place is
+	 * The announcement: "Farmacia, preferente 12. Dirígete a ventanilla 2." `$place` is already how the place is
 	 * said (SpokenPlace). "preferente" and "general" are spoken as words: the letters P and G sound alike
 	 * across a room.
 	 */
 	public static function spoken(string $servicio, bool $preferente, int $seq, string $place): string {
-		return sprintf('%s, %s %d. Diríjase a %s.', $servicio, $preferente ? 'preferente' : 'general', $seq, $place);
+		return sprintf('%s, %s %d. Dirígete a %s.', $servicio, $preferente ? 'preferente' : 'general', $seq, $place);
 	}
 }

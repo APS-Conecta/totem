@@ -73,7 +73,7 @@ class StatsService {
 			$period = Period::of($kind, $date ?? $this->today->day());
 			$period->shift(-1); // a period whose previous one cannot be represented is unreadable too: the board links to it
 		} catch (\InvalidArgumentException) {
-			throw new Refused('Elija día, semana o mes y una fecha válida.');
+			throw new Refused('Elige día, semana o mes y una fecha válida.');
 		}
 		if ($period->startsAfter($this->today->day())) {
 			throw new Refused('Todavía no hay datos de ese período.');

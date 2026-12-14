@@ -10,7 +10,7 @@
 				<label for="totem-box-select">Ventanilla</label>
 				<select id="totem-box-select" class="totem-box__select" @change="pick($event.target.value)">
 					<option value="">
-						Elija su ventanilla
+						Elige tu ventanilla
 					</option>
 					<option v-for="b in boxes" :key="b.id" :value="b.id">
 						{{ b.name }}
@@ -172,7 +172,7 @@ export default {
 			this.boxes = await box.boxes()
 		} catch (exception) {
 			warnError('box list failed', exception)
-			this.error = 'No se pudo cargar la lista de ventanillas. Recargue la página.'
+			this.error = 'No se pudo cargar la lista de ventanillas. Recarga la página.'
 			return
 		}
 		const stored = this.boxes.find((b) => String(b.id) === remembered())
@@ -217,7 +217,7 @@ export default {
 				}
 			} catch (exception) {
 				warnError('box action failed', exception)
-				const message = await messageFrom(exception, 'No se pudo completar la acción. Intente de nuevo.')
+				const message = await messageFrom(exception, 'No se pudo completar la acción. Inténtalo de nuevo.')
 				if (this.chosen?.id !== id) {
 					return
 				}

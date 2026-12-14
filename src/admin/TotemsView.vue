@@ -2,11 +2,11 @@
 <template>
 	<ConfigSection
 		title="Tótems"
-		subtitle="Las pantallas táctiles donde el paciente saca su turno. Cada tótem tiene su dirección, las unidades que ofrece y, si quiere, su impresora de red."
+		subtitle="Las pantallas táctiles donde el paciente saca su turno. Cada tótem tiene su dirección, las unidades que ofrece y, si quieres, su impresora de red."
 		newLabel="Nuevo tótem"
 		:editing="editing"
 		:sidebarName="sidebarName"
-		:sidebarSubname="form.id === null ? 'Complete el formulario' : 'Editar tótem'"
+		:sidebarSubname="form.id === null ? 'Completa el formulario' : 'Editar tótem'"
 		:sidebarKey="form.id ?? 'new'"
 		@new="startNew"
 		@close="closeForm">
@@ -248,7 +248,7 @@ export default {
 				if (printed) {
 					this.notice = `Ticket de prueba enviado a ${totem.printerHost}:${totem.printerPort}.`
 				} else {
-					this.error = 'No se pudo imprimir: la impresora no respondió. Revise que esté encendida y conectada a la red.'
+					this.error = 'No se pudo imprimir: la impresora no respondió. Revisa que esté encendida y conectada a la red.'
 				}
 			} catch (error) {
 				this.error = await reasonFor(error, { gone: 'Este tótem ya no existe.', fallback: 'No se pudo probar la impresión.' })
@@ -262,7 +262,7 @@ export default {
 				await window.navigator.clipboard.writeText(this.address)
 				this.notice = 'Dirección copiada.'
 			} catch {
-				this.error = 'No se pudo copiar. Seleccione la dirección y cópiela.'
+				this.error = 'No se pudo copiar. Selecciona la dirección y cópiala.'
 			}
 		},
 
