@@ -7,6 +7,11 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- AGENTS.md opens with the org's shared agent rules, and CI runs the org's agent rules check pinned by commit SHA
+  (#179).
+
 ## [0.5.0] - 2026-12-08
 
 ### Added
