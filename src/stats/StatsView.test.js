@@ -182,7 +182,7 @@ describe('the tables', () => {
 	it('says so when no servicio is marked as a sector', async () => {
 		stats.board.mockResolvedValue({ ...WEEK, sectores: block([]) })
 		await open()
-		expect(wrapper.text()).toContain('Ninguna unidad está marcada como sector. Márquela en Configuración')
+		expect(wrapper.text()).toContain('Ninguna unidad está marcada como sector. Márcala en Configuración')
 		expect(tableOf('Tickets por sector')).toBeUndefined()
 	})
 

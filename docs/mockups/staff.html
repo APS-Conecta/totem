@@ -368,7 +368,7 @@ function serviciosHtml() {
 function servicioSide(id) {
   const s = id === 'new' ? { name: '', prefix: '', color: '#0b6e4f', opens: '08:00', closes: '17:00', quota: '', active: true, sector: false } : SRV.find((x) => 's' + x.id === id);
   const r = ratio(s.color);
-  return { key: id === 'new' ? 'new' : id, title: id === 'new' ? 'Nueva unidad' : s.name, sub: id === 'new' ? 'Complete el formulario' : 'Editar unidad', body: `<form class="body" style="padding:0" onsubmit="return false">
+  return { key: id === 'new' ? 'new' : id, title: id === 'new' ? 'Nueva unidad' : s.name, sub: id === 'new' ? 'Completa el formulario' : 'Editar unidad', body: `<form class="body" style="padding:0" onsubmit="return false">
     <div class="field"><label for="f-name">Nombre</label><input id="f-name" type="text" maxlength="28" value="${esc(s.name)}"></div>
     <div class="row2"><div class="field"><label for="f-prefix">Prefijo</label><input id="f-prefix" type="text" maxlength="4" value="${s.prefix}"></div><div class="field"><label for="f-quota">Cupo diario</label><input id="f-quota" type="number" placeholder="Sin límite" value="${s.quota}"></div></div>
     <div class="row2"><div class="field"><label for="f-opens">Abre</label><input id="f-opens" type="time" value="${s.opens}"></div><div class="field"><label for="f-closes">Cierra</label><input id="f-closes" type="time" value="${s.closes}"></div></div>
@@ -384,7 +384,7 @@ function boxesHtml() {
 }
 function boxSide(id) {
   const b = id === 'new' ? { name: '', servicios: [] } : BOX.find((x) => 'b' + x.id === id);
-  return { key: id === 'new' ? 'new' : id, title: id === 'new' ? 'Nueva ventanilla' : b.name, sub: id === 'new' ? 'Complete el formulario' : 'Editar box', body: `<form class="body" style="padding:0" onsubmit="return false">
+  return { key: id === 'new' ? 'new' : id, title: id === 'new' ? 'Nueva ventanilla' : b.name, sub: id === 'new' ? 'Completa el formulario' : 'Editar ventanilla', body: `<form class="body" style="padding:0" onsubmit="return false">
     <div class="field"><label for="f-bname">Nombre</label><input id="f-bname" type="text" maxlength="14" value="${esc(b.name)}"></div>
     <div class="field"><span class="lbl">Unidades que atiende</span><div class="checks">${SRV.filter((s) => s.active).map((s) => `<label class="switch"><input type="checkbox" ${b.servicios.includes(s.id) ? 'checked' : ''}> ${esc(s.name)}</label>`).join('')}</div></div>
     <button class="btn primary" type="submit">Guardar ventanilla</button>
@@ -397,7 +397,7 @@ function pantallasHtml() {
 }
 function pantallaSide(id) {
   const p = id === 'new' ? { name: '', slug: '', servicios: [], volume: 100, voice: 'mujer' } : PAN.find((x) => 'p' + x.id === id);
-  return { key: id === 'new' ? 'new' : id, title: id === 'new' ? 'Nueva pantalla' : p.name, sub: id === 'new' ? 'Complete el formulario' : 'Editar pantalla', body: `<form class="body" style="padding:0" onsubmit="return false">
+  return { key: id === 'new' ? 'new' : id, title: id === 'new' ? 'Nueva pantalla' : p.name, sub: id === 'new' ? 'Completa el formulario' : 'Editar pantalla', body: `<form class="body" style="padding:0" onsubmit="return false">
     <div class="field"><label for="f-pname">Nombre</label><input id="f-pname" type="text" maxlength="28" value="${esc(p.name)}"></div>
     <div class="field"><span class="lbl">Unidades que muestra</span><div class="checks">${SRV.filter((s) => s.active).map((s) => `<label class="switch"><input type="checkbox" ${p.servicios.includes(s.id) ? 'checked' : ''}> ${esc(s.name)}</label>`).join('')}</div><p class="note">Sin ninguna marcada, muestra todas las unidades.</p></div>
     <div class="field"><label for="f-vol">Volumen del aviso: ${p.volume}</label><input id="f-vol" type="range" min="0" max="100" value="${p.volume}" style="min-height:var(--clickable);accent-color:var(--nc-primary)"></div>
@@ -432,7 +432,7 @@ function totemSide(id) {
   const test = S.test ? (S.test.ok
     ? `<p class="note" role="status" style="color:var(--nc-ok)">Ticket de prueba enviado a ${t.host}:${t.port}.</p>`
     : `<p class="note" role="alert" style="color:var(--nc-err);font-weight:600">No se pudo imprimir: la impresora no respondió. Revisa que esté encendida y conectada a la red.</p>`) : '';
-  return { key: id === 'new' ? 'new' : id, title: id === 'new' ? 'Nuevo tótem' : t.name, sub: id === 'new' ? 'Complete el formulario' : 'Editar tótem', body: `<form class="body" style="padding:0" onsubmit="return false">
+  return { key: id === 'new' ? 'new' : id, title: id === 'new' ? 'Nuevo tótem' : t.name, sub: id === 'new' ? 'Completa el formulario' : 'Editar tótem', body: `<form class="body" style="padding:0" onsubmit="return false">
     <div class="field"><label for="f-tname">Nombre</label><input id="f-tname" type="text" maxlength="32" value="${esc(t.name)}"></div>
     <div class="field"><span class="lbl">Unidades que ofrece</span><div class="checks">${SRV.filter((s) => s.active).map((s) => `<label class="switch"><input type="checkbox" ${t.servicios.includes(s.id) ? 'checked' : ''}> ${esc(s.name)}</label>`).join('')}</div><p class="note">Sin ninguna marcada, ofrece todas las unidades.</p></div>
     <div class="field"><span class="lbl">Impresora de red</span>

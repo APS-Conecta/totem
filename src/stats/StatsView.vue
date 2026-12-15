@@ -61,7 +61,7 @@
 						:selectedKey="selectedKey"
 						@select="selectedKey = $event" />
 					<p v-else class="totem-pane__state">
-						Ninguna unidad está marcada como sector. Márquela en Configuración, en Unidades.
+						Ninguna unidad está marcada como sector. Márcala en Configuración, en Unidades.
 					</p>
 				</section>
 

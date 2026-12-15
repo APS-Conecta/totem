@@ -251,7 +251,7 @@ h1 { font-size: 1.75rem; line-height: 1.15; margin: 0; text-wrap: balance; }
       <ul>
         <li>El número y el box se leen desde el fondo de la sala. Solo aparecen número y box. En vertical, el llamado va arriba y la lista abajo.</li>
         <li>Los llamados siguen la regla real. En cada servicio, después de dos turnos preferentes toca uno general; si no hay del otro tipo, sigue el que haya. Cada botón dice qué turno llamaría.</li>
-        <li>Aviso para el oído: dos pares de tonos (cuatro toques) y después la voz, dos veces: "Farmacia, preferente 12. Diríjase a ventanilla 2." (con una sola ventanilla: "Diríjase a ventanilla.") En la app la voz la genera un modelo de código abierto incluido en la app, sin internet. Aquí, en los llamados simulados, la voz es la del navegador; la voz real se escucha con "Probar aviso" en Administración > Pantallas.</li>
+        <li>Aviso para el oído: dos pares de tonos (cuatro toques) y después la voz, dos veces: "Farmacia, preferente 12. Dirígete a ventanilla 2." (con una sola ventanilla: "Dirígete a ventanilla.") En la app la voz la genera un modelo de código abierto incluido en la app, sin internet. Aquí, en los llamados simulados, la voz es la del navegador; la voz real se escucha con "Probar aviso" en Administración > Pantallas.</li>
         <li>Aviso para la vista: un marco dorado que respira una vez por segundo durante 6 s. Con "reducir movimiento" queda fijo, sin animación. Lo que se dice aparece escrito abajo.</li>
         <li>El volumen y la voz (Mujer o Hombre) se ajustan por pantalla en Administración > Pantallas. El tope real lo fija el volumen del equipo.</li>
         <li>Un turno que saca en el totem entra a la cola y se llama cuando le toca. Llamar de nuevo (pestaña Box) repite el aviso sin sumar otra fila.</li>
@@ -375,7 +375,7 @@ h1 { font-size: 1.75rem; line-height: 1.15; margin: 0; text-wrap: balance; }
     return out;
   }
   /* what the room hears, and the same words shown as a caption */
-  function phrase(t, b) { var n = (BOX[b].name.match(/\d+/) || [])[0]; return byId(t.s).name + ", " + (t.p ? "preferente" : "general") + " " + t.seq + ". Diríjase a ventanilla" + (n ? " " + n : "") + "."; }
+  function phrase(t, b) { var n = (BOX[b].name.match(/\d+/) || [])[0]; return byId(t.s).name + ", " + (t.p ? "preferente" : "general") + " " + t.seq + ". Dirígete a ventanilla" + (n ? " " + n : "") + "."; }
   function announce(t, b) {
     pulseUntil = Date.now() + 6000; setTimeout(displayRender, 6100);
     if (!document.getElementById("p-display").hidden) playAnnouncement(phrase(t, b));
@@ -522,7 +522,7 @@ h1 { font-size: 1.75rem; line-height: 1.15; margin: 0; text-wrap: balance; }
         '<div class="inst">' + (T.printFailed ? "Acércate a SOME." : "Retira tu ticket impreso y espera tu llamado en la sala de espera.") + '</div><div class="cnt">Volviendo al inicio en <span id="cnt">' + T.left + "</span> s</div></div>";
     }
     if (T.offline) {
-      h += '<div class="t-offline" role="alert"><h3>Sin conexión</h3><p>Acérquese a SOME.</p><p class="dot">Reintentando…</p></div>';
+      h += '<div class="t-offline" role="alert"><h3>Sin conexión</h3><p>Acércate a SOME.</p><p class="dot">Reintentando…</p></div>';
     }
     totemEl.innerHTML = h;
     tick();

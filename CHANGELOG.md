@@ -16,6 +16,8 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 - The texts the app shows and says speak in «tú» (es-CL): the refusals, the Tótem, the Ventanilla, the Pantalla and its
   spoken llamado, the Configuración forms and Estadísticas; CI runs the org's voice check pinned by commit SHA (#180).
+- Estadísticas' note for a board with no sector, the mockups and ADR-0005's spike phrase speak in «tú», and CI's
+  voice check reads their «usted» forms (#185).
 
 ## [0.5.0] - 2026-12-08
 
