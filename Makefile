@@ -12,7 +12,7 @@ DOCKER := docker run --rm --memory 1g -v "$(CURDIR)":/app -v "$(APS)":/aps-commo
 COMPOSE := docker compose -f compose.dev.yaml
 OCC := $(COMPOSE) exec --user www-data nextcloud php occ
 
-.PHONY: test style format build-test-image deps test-integration integration instance-up instance-reload tts-assets instance-occ instance-down instance-clean e2e clean aps-sync aps-drift
+.PHONY: test style format build-test-image deps test-integration integration instance-up instance-reload tts-assets instance-occ instance-log instance-down instance-clean e2e clean aps-sync aps-drift
 
 build-test-image:
 	docker build -q -f Dockerfile.test -t $(IMG) . >/dev/null
@@ -88,6 +88,10 @@ instance-reload:
 # Run any occ command:  make instance-occ CMD="app:list"
 instance-occ:
 	$(OCC) $(CMD)
+
+# The instance's nextcloud.log: CI's e2e job prints it when the suite fails, so a red names its exception.
+instance-log:
+	$(COMPOSE) exec -T nextcloud cat data/nextcloud.log
 
 instance-down:
 	$(COMPOSE) down

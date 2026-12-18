@@ -55,9 +55,14 @@ async function call(page, method, url, body) {
 	}, [method, url, body])
 }
 
+// Counts each worker process's world() calls: the default prefix must differ per world, because cleanup
+// leaves the world's servicio stored (switched off) and the create refuses a prefix any stored servicio holds.
+let worlds = 0
+
 /**
- * `servicioName(run)` and `boxName` override the names (the servicio's must stay unique: it gets the run id);
- * `prefix` overrides the servicio's prefix, which cleanup hands back so the next run can take it again.
+ * `servicioName(run)` and `boxName` override the names (the servicio's must stay unique: it gets the run id;
+ * the box's default is `Ventanilla` + the prefix, which differs per worker and per world);
+ * `prefix` overrides the servicio's prefix; cleanup switches the servicio off carrying that same prefix.
  * A servicio open all day, a box that covers it and a pantalla that shows it. `pantalla` sets the
  * pantalla's sound; the default is silent so a test run makes no noise.
  *
@@ -69,8 +74,11 @@ async function call(page, method, url, body) {
  * @param root0.prefix
  */
 async function world(page, { pantalla = { volume: 0, voice: 'off' }, servicioName, boxName, prefix } = {}) {
-	const run = Date.now().toString(36).toUpperCase()
-	prefix ??= run.slice(-4)
+	// The worker's pid then the clock, concatenated: a sum lets a clock difference cancel the pid, and one
+	// run id must not name two worlds — the later create broke the unique slug index as a 500 (#184).
+	const run = (process.pid.toString(36) + Date.now().toString(36)).toUpperCase()
+	// Not the run's tail: a pid tail repeats one worker's prefix across its worlds, a clock tail ties the two first worlds.
+	prefix ??= process.pid.toString(36).toUpperCase().slice(-1) + (++worlds).toString(36).toUpperCase().padStart(3, '0')
 	const servicio = await call(page, 'POST', '/apps/totem/servicios', {
 		name: servicioName ? servicioName(run) : `Farmacia ${run}`,
 		prefix,
@@ -79,7 +87,8 @@ async function world(page, { pantalla = { volume: 0, voice: 'off' }, servicioNam
 		closes: '23:59',
 		dailyQuota: null,
 	})
-	const box = await call(page, 'POST', '/apps/totem/boxes', { name: boxName ?? `Ventanilla ${run.slice(-3)}`, servicioIds: [servicio.id] })
+	// No space: `Ventanilla` + the 4-character prefix is exactly the 14 a box name may hold (Fields::text).
+	const box = await call(page, 'POST', '/apps/totem/boxes', { name: boxName ?? `Ventanilla${prefix}`, servicioIds: [servicio.id] })
 	const screen = await call(page, 'POST', '/apps/totem/pantallas', { name: `Sala ${run}`, servicioIds: [servicio.id], ...pantalla })
 
 	return {
@@ -98,7 +107,7 @@ async function world(page, { pantalla = { volume: 0, voice: 'off' }, servicioNam
 			}
 			await call(page, 'DELETE', `/apps/totem/boxes/${box.id}`).catch(() => {})
 			await call(page, 'DELETE', `/apps/totem/pantallas/${screen.id}`).catch(() => {})
-			await call(page, 'PUT', `/apps/totem/servicios/${servicio.id}`, { ...servicio, active: false, prefix: run.slice(-4) }).catch(() => {})
+			await call(page, 'PUT', `/apps/totem/servicios/${servicio.id}`, { ...servicio, active: false, prefix }).catch(() => {})
 		},
 	}
 }
