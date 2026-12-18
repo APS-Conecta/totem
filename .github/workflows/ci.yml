@@ -101,6 +101,11 @@ jobs:
         run: make instance-up
       - name: Playwright against the instance
         run: make e2e
+      # A red e2e run lost its exception once (#184): with the instance log in the job log, the next
+      # flake names its exception here instead of only core's 500 page.
+      - name: The instance log, on failure
+        if: failure()
+        run: make instance-log || true
       - name: Tear down
         if: always()
         run: make instance-clean

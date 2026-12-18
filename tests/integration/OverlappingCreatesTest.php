@@ -8,11 +8,13 @@ namespace OCA\Totem\Tests\Integration;
 
 use OCA\Totem\Db\Pantalla;
 use OCA\Totem\Db\PantallaMapper;
+use OCA\Totem\Db\Servicio;
 use OCA\Totem\Db\ServicioLinks;
 use OCA\Totem\Db\ServicioMapper;
 use OCA\Totem\Db\Totem;
 use OCA\Totem\Db\TotemMapper;
 use OCA\Totem\Service\PantallaService;
+use OCA\Totem\Service\ServicioService;
 use OCA\Totem\Service\TicketPrinting;
 use OCA\Totem\Service\TotemService;
 use OCP\AppFramework\Db\Entity;
@@ -48,6 +50,20 @@ final class OverlappingCreatesTest extends IntegrationTestCase {
 		$this->assertSame(0, $this->rowCount(ServicioLinks::PANTALLA));
 	}
 
+	/**
+	 * The other save stores a Servicio of the same name and prefix: what two parallel first world() calls of the
+	 * e2e suite do when they read the clock in the same millisecond (#184).
+	 */
+	public function testAServicioCreateThatLosesTheNameIsRefusedWithTheNameSentence(): void {
+		// The TestCase's servicio derives its slug from its prefix, so FARMACIA's row takes the name's address.
+		$service = new ServicioService($this->serviciosRacedBy(fn () => $this->servicio('Farmacia', 'FARMACIA')));
+
+		$this->assertSame('Ya existe una unidad con ese nombre.', $this->refusal(fn () => $service->create(['name' => 'Farmacia', 'prefix' => 'FAR', 'color' => '#0b6e69', 'opens' => '00:00', 'closes' => '23:59'])));
+
+		$stored = array_map(static fn (Servicio $s): array => [$s->getSlug(), $s->getName()], Server::get(ServicioMapper::class)->findAll());
+		$this->assertSame([['farmacia', 'Farmacia']], $stored);
+	}
+
 	public function testAnyOtherDatabaseErrorFromTheInsertLeavesCreateUnchanged(): void {
 		// An address longer than its 64-character column: PostgreSQL refuses the insert, and not for a unique index.
 		$totems = new class(Server::get(IDBConnection::class)) extends TotemMapper {
@@ -70,6 +86,31 @@ final class OverlappingCreatesTest extends IntegrationTestCase {
 		} catch (DbException $e) {
 			$this->assertNotSame(DbException::REASON_UNIQUE_CONSTRAINT_VIOLATION, $e->getReason());
 			$this->assertSame($totems->thrown, $e);
+		}
+	}
+
+	public function testAnyOtherDatabaseErrorFromTheInsertLeavesServicioCreateUnchanged(): void {
+		// A slug longer than its 64-character column: PostgreSQL refuses the insert, and not for a unique index.
+		$servicios = new class(Server::get(IDBConnection::class)) extends ServicioMapper {
+			public ?DbException $thrown = null;
+
+			public function insert(Entity $entity): Entity {
+				$entity->setSlug(str_repeat('s', 65));
+				try {
+					return parent::insert($entity);
+				} catch (DbException $e) {
+					throw $this->thrown = $e;
+				}
+			}
+		};
+		$service = new ServicioService($servicios);
+
+		try {
+			$service->create(['name' => 'Farmacia', 'prefix' => 'FAR', 'color' => '#0b6e69', 'opens' => '00:00', 'closes' => '23:59']);
+			$this->fail('The insert was expected to fail.');
+		} catch (DbException $e) {
+			$this->assertNotSame(DbException::REASON_UNIQUE_CONSTRAINT_VIOLATION, $e->getReason());
+			$this->assertSame($servicios->thrown, $e);
 		}
 	}
 
@@ -107,6 +148,24 @@ final class OverlappingCreatesTest extends IntegrationTestCase {
 		$pantallas->competitor = $competitor;
 
 		return $pantallas;
+	}
+
+	/** A ServicioMapper whose first findAll() runs the competitor right after it reads. */
+	private function serviciosRacedBy(\Closure $competitor): ServicioMapper {
+		$servicios = new class(Server::get(IDBConnection::class)) extends ServicioMapper {
+			public ?\Closure $competitor = null;
+
+			public function findAll(): array {
+				$all = parent::findAll();
+				[$competitor, $this->competitor] = [$this->competitor, null];
+				$competitor?->__invoke();
+
+				return $all;
+			}
+		};
+		$servicios->competitor = $competitor;
+
+		return $servicios;
 	}
 
 	/** @param array{string, string} $link one of ServicioLinks' constants */

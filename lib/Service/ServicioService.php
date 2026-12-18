@@ -11,9 +11,12 @@ use OCA\Totem\Db\Servicio;
 use OCA\Totem\Db\ServicioMapper;
 use OCA\Totem\Exception\Refused;
 use OCP\AppFramework\Db\DoesNotExistException;
+use OCP\DB\Exception as DbException;
 
 /** The admin's servicios: validated, unique by name and by prefix. */
 class ServicioService {
+	private const NAME_TAKEN = 'Ya existe una unidad con ese nombre.';
+
 	public function __construct(
 		private ServicioMapper $servicios,
 	) {
@@ -47,7 +50,7 @@ class ServicioService {
 		$servicio = new Servicio();
 		$this->fill($servicio, $data);
 
-		return $this->present($this->servicios->insert($servicio));
+		return $this->present($this->insertNamed($servicio));
 	}
 
 	/**
@@ -84,12 +87,29 @@ class ServicioService {
 		$servicio->setIsSector(($data['isSector'] ?? false) === true);
 	}
 
+	/**
+	 * The create's insert: a name another create took since the read is the name's refusal, not a 500. No retry:
+	 * saving again re-runs the name check. Any other database error propagates unchanged.
+	 *
+	 * @throws Refused when the unique slug index refuses the insert
+	 */
+	private function insertNamed(Servicio $servicio): Servicio {
+		try {
+			return $this->servicios->insert($servicio);
+		} catch (DbException $e) {
+			if ($e->getReason() !== DbException::REASON_UNIQUE_CONSTRAINT_VIOLATION) {
+				throw $e;
+			}
+			throw new Refused(self::NAME_TAKEN);
+		}
+	}
+
 	/** Another servicio (not this one) must not already have the name or the prefix. */
 	private function assertUnique(Servicio $servicio, string $slug, string $prefix): void {
 		try {
 			$same = $this->servicios->findBySlug($slug);
 			if ($same->getId() !== $servicio->getId()) {
-				throw new Refused('Ya existe una unidad con ese nombre.');
+				throw new Refused(self::NAME_TAKEN);
 			}
 		} catch (DoesNotExistException) {
 			// free
