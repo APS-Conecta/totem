@@ -60,7 +60,8 @@ async function call(page, method, url, body) {
 let worlds = 0
 
 /**
- * `servicioName(run)` and `boxName` override the names (the servicio's must stay unique: it gets the run id);
+ * `servicioName(run)` and `boxName` override the names (the servicio's must stay unique: it gets the run id;
+ * the box's default is `Ventanilla` + the prefix, which differs per worker and per world);
  * `prefix` overrides the servicio's prefix; cleanup switches the servicio off carrying that same prefix.
  * A servicio open all day, a box that covers it and a pantalla that shows it. `pantalla` sets the
  * pantalla's sound; the default is silent so a test run makes no noise.
@@ -86,7 +87,8 @@ async function world(page, { pantalla = { volume: 0, voice: 'off' }, servicioNam
 		closes: '23:59',
 		dailyQuota: null,
 	})
-	const box = await call(page, 'POST', '/apps/totem/boxes', { name: boxName ?? `Ventanilla ${run.slice(-3)}`, servicioIds: [servicio.id] })
+	// No space: `Ventanilla` + the 4-character prefix is exactly the 14 a box name may hold (Fields::text).
+	const box = await call(page, 'POST', '/apps/totem/boxes', { name: boxName ?? `Ventanilla${prefix}`, servicioIds: [servicio.id] })
 	const screen = await call(page, 'POST', '/apps/totem/pantallas', { name: `Sala ${run}`, servicioIds: [servicio.id], ...pantalla })
 
 	return {
