@@ -7,17 +7,29 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-19
+
 ### Added
 
 - AGENTS.md opens with the org's shared agent rules, and CI runs the org's agent rules check pinned by commit SHA
-  (#179).
+  (#179, #181).
+
+### Changed
+
+- Documentation, CI and aps-common copies: the shared agent rules are rendered again at APS-Conecta/.github@1aad5d0 and
+  then @f55540f (#182, #188), the voice check is pinned to APS-Conecta/.github@5e646ea (#187), the e2e job prints the
+  instance's log when it fails and the e2e `world()` keeps its ids apart per worker (#193), and the aps-common copies
+  follow aps-common (#190, #192, #195).
 
 ### Fixed
 
 - The texts the app shows and says speak in «tú» (es-CL): the refusals, the Tótem, the Ventanilla, the Pantalla and its
-  spoken llamado, the Configuración forms and Estadísticas; CI runs the org's voice check pinned by commit SHA (#180).
+  spoken llamado, the Configuración forms and Estadísticas; CI runs the org's voice check pinned by commit SHA (#180,
+  #183).
 - Estadísticas' note for a board with no sector, the mockups and ADR-0005's spike phrase speak in «tú», and CI's
-  voice check reads their «usted» forms (#185).
+  voice check reads their «usted» forms (#185, #186).
+- Two overlapping creates of one servicio name: the later one is refused with «Ya existe una unidad con ese nombre.»
+  instead of a server error (#193).
 
 ## [0.5.0] - 2026-12-08
 
