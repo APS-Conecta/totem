@@ -10,10 +10,9 @@
 // after AVISO_GAP_MS has no Aviso waiting behind it.
 
 const { test, expect } = require('@playwright/test')
-const { FEED, callNew, chimes, login, openDisplay, world } = require('./helpers')
+const { FEED, callNew, chimes, launchSoundBlocked, login, openDisplay, world } = require('./helpers')
 
 const OFFLINE = 'Sin conexión con el servidor. Reintentando…'
-const UNLOCK = 'Toca aquí para activar el sonido'
 const AVISO_GAP_MS = 3_000
 // poll's backoff doubles from 2 s while the feed fails, so the answer after an outage can take a while.
 const BACK_ONLINE = { timeout: 20_000 }
@@ -48,7 +47,6 @@ test.describe('the Pantalla after a feed outage', () => {
 		const room = await openDisplay(browser, w)
 		const card = room.getByRole('status')
 		await expect(card).toContainText(before)
-		await expect(room.getByRole('button', { name: UNLOCK })).toBeHidden()
 
 		await cutFeed(room)
 		const missed = [await callNew(page, w), await callNew(page, w), await callNew(page, w)]
@@ -90,15 +88,19 @@ test.describe('the Pantalla after a feed outage', () => {
 		expect(await settledChimes(room)).toBe(0)
 	})
 
-	test('the llamados made during an outage play nothing while the sound is locked', async ({ browser, page }) => {
-		const room = await openDisplay(browser, w, { locked: true })
-		await expect(room.getByRole('button', { name: UNLOCK })).toBeVisible()
+	test('the llamados made during an outage play nothing while the browser blocks the sound', async ({ page }) => {
+		const blocked = await launchSoundBlocked()
+		try {
+			const room = await openDisplay(blocked, w)
 
-		await cutFeed(room)
-		const missed = [await callNew(page, w), await callNew(page, w)]
-		await restoreFeed(room)
+			await cutFeed(room)
+			const missed = [await callNew(page, w), await callNew(page, w)]
+			await restoreFeed(room)
 
-		await expect(room.getByRole('status')).toContainText(missed[1], BACK_ONLINE)
-		expect(await settledChimes(room)).toBe(0)
+			await expect(room.getByRole('status')).toContainText(missed[1], BACK_ONLINE)
+			expect(await settledChimes(room)).toBe(0)
+		} finally {
+			await blocked.close()
+		}
 	})
 })
