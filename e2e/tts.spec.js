@@ -9,7 +9,7 @@
 // (#108): the phrase is fixed per Playwright worker, servicio «Farmacia N» after the worker and box «Ventanilla».
 
 const { test, expect } = require('@playwright/test')
-const { call, callNew, chimes, login, openDisplay, world } = require('./helpers')
+const { FEED, call, callNew, chimes, login, openDisplay, world } = require('./helpers')
 
 // No number in it: said as itself, or as «ventanilla» while it is the instance's only box: one word either way.
 const BOX = 'Ventanilla'
@@ -40,7 +40,7 @@ async function recordVoiceBuffers(room) {
 	})
 }
 
-/** Record every bundled-voice worker the room starts in window.__voiceWorkers: its voice, whether it loaded, what it was asked to say, whether it answered with audio, whether it was ended. */
+/** Record every bundled-voice worker the room starts in window.__voiceWorkers: its voice, whether it loaded, the phrases it was asked to say, whether it answered with audio, whether it was ended. */
 async function recordVoiceWorkers(room) {
 	await room.addInitScript(() => {
 		window.__voiceWorkers = []
@@ -48,7 +48,7 @@ async function recordVoiceWorkers(room) {
 		window.Worker = class extends Native {
 			constructor(...args) {
 				super(...args)
-				this.record = { voice: null, ready: false, said: 0, spoke: false, terminated: false }
+				this.record = { voice: null, ready: false, said: [], spoke: false, terminated: false }
 				window.__voiceWorkers.push(this.record)
 				this.addEventListener('message', ({ data }) => {
 					if (data?.type === 'ready') {
@@ -65,7 +65,7 @@ async function recordVoiceWorkers(room) {
 					this.record.voice = message.voice
 				}
 				if (message?.type === 'say') {
-					this.record.said += 1
+					this.record.said.push(message.text)
 				}
 				return super.postMessage(message, ...rest)
 			}
@@ -89,12 +89,14 @@ for (const voice of ['hombre', 'mujer']) {
 		try {
 			const room = await (await browser.newContext({ locale: 'es-CL' })).newPage()
 			await recordVoiceBuffers(room)
+			await recordVoiceWorkers(room)
 			await room.goto('/apps/totem/display/' + w.screen.slug)
 
 			const turno = await call(page, 'POST', '/apps/totem/turnos', { servicioId: w.servicio.id, preferente: true })
 			await call(page, 'POST', `/apps/totem/console/${w.box.id}/call`)
 			expect(turno.label).toBe(`${w.prefix}-P-001`)
-			await expect(room.getByText(`${servicioName}, preferente 1. Dirígete a ventanilla.`)).toBeVisible()
+			await expect.poll(() => room.evaluate(() => window.__voiceWorkers.flatMap(({ said }) => said)), { timeout: 90_000, intervals: [1000] })
+				.toContain(`${servicioName}, preferente 1. Dirígete a ventanilla.`)
 
 			// Two sayings of a ~3-5 s phrase, after the model has loaded and synthesized.
 			await expect.poll(() => room.evaluate(() => window.__voiceBuffers.length), { timeout: 90_000, intervals: [1000] }).toBeGreaterThanOrEqual(2)
@@ -143,7 +145,7 @@ test('a Pantalla whose voice changes keeps only the new voice loaded, and speaks
 		const room = await openDisplay(browser, w)
 		await recordVoiceWorkers(room)
 		await room.reload()
-		const workers = () => room.evaluate(() => window.__voiceWorkers.map(({ voice, ready, said, spoke, terminated }) => ({ voice, ready, said: said > 0, spoke, terminated })))
+		const workers = () => room.evaluate(() => window.__voiceWorkers.map(({ voice, ready, said, spoke, terminated }) => ({ voice, ready, said: said.length > 0, spoke, terminated })))
 		await expect.poll(workers, { timeout: 90_000, intervals: [1000] }).toEqual([{ voice: 'mujer', ready: true, said: false, spoke: false, terminated: false }])
 
 		await call(page, 'PUT', `/apps/totem/pantallas/${w.screen.id}`, { ...w.screen, voice: 'hombre' })
@@ -182,7 +184,8 @@ test('a model that downloads for longer than the load time limit still loads, an
 		await recordVoiceWorkers(room)
 		await recordVoiceBuffers(room)
 		await room.reload()
-		await expect(room.locator('.d-foot .cap')).toHaveText(/^Sonido y voz activados/)
+		// Any feed answer after the load means the first one was given: from here a llamado is new.
+		await room.waitForResponse(FEED)
 		await expect.poll(() => requested, { timeout: 30_000, intervals: [500] }).toBe(1)
 		const card = room.getByRole('status')
 		const buffers = () => room.evaluate(() => window.__voiceBuffers)

@@ -61,7 +61,7 @@ test.describe('the Pantalla warms up the voice it will speak', () => {
 	test('a change to the other voice', async ({ browser, page }) => {
 		w = await world(page, { pantalla: { volume: 100, voice: 'mujer' } })
 		const room = await openDisplay(browser, w)
-		// The caption reads the same before and after the first answer here: wait for a later one.
+		// openDisplay may return before the page has read the first answer: wait for a later one.
 		await room.waitForResponse(FEED)
 		const asked = await refuseModels(room)
 

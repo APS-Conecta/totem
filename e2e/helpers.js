@@ -6,7 +6,8 @@
 // kiosk page as a patient or a Pantalla that counts its chimes, make a llamado, and take a turno at the
 // Tótem past its double-tap windows.
 
-const { expect } = require('@playwright/test')
+const { chromium } = require('@playwright/test')
+const { channel, contextOptions, soundBlockedOptions } = require('./browser')
 
 /**
  *
@@ -187,26 +188,26 @@ async function takeTurno(page, servicioName, answer) {
 const FEED = /\/apps\/totem\/display\/[^/]+\/feed/
 
 /**
- * The display of `w`'s Pantalla, its AudioContext kept on window.__audio; `locked` suspends it as it is made.
+ * A browser that blocks the sound of a page until someone touches it: the test that launches it closes it.
+ */
+const launchSoundBlocked = () => chromium.launch({ channel, ...soundBlockedOptions })
+
+/**
+ * The display of `w`'s Pantalla on a touch screen, its AudioContext kept on window.__audio.
  * Every chime the page rings builds one compressor, so window.__chimes counts the chimes without playing them.
  *
  * @param browser
  * @param w
- * @param root0
- * @param root0.locked
  */
-async function openDisplay(browser, w, { locked = false } = {}) {
-	const room = await (await browser.newContext({ locale: 'es-CL' })).newPage()
-	await room.addInitScript((startLocked) => {
+async function openDisplay(browser, w) {
+	const room = await (await browser.newContext({ ...contextOptions, hasTouch: true })).newPage()
+	await room.addInitScript(() => {
 		window.__chimes = 0
 		const Native = window.AudioContext
 		window.AudioContext = class extends Native {
 			constructor(...args) {
 				super(...args)
 				window.__audio = this
-				if (startLocked) {
-					this.suspend()
-				}
 			}
 
 			createDynamicsCompressor() {
@@ -214,10 +215,9 @@ async function openDisplay(browser, w, { locked = false } = {}) {
 				return super.createDynamicsCompressor()
 			}
 		}
-	}, locked)
-	await room.goto('/apps/totem/display/' + w.screen.slug)
-	// The caption names the Pantalla's own sound once the first feed answer is in: from here a llamado is new.
-	await expect(room.locator('.d-foot .cap')).toHaveText(/^Sonido (apagado|activado|y voz activados)/)
+	})
+	// Once the server has given the first feed answer, a llamado is new.
+	await Promise.all([room.waitForResponse(FEED), room.goto('/apps/totem/display/' + w.screen.slug)])
 	return room
 }
 
@@ -244,4 +244,4 @@ async function callNew(page, w) {
 	return turno.label
 }
 
-module.exports = { FEED, answerQuestion, call, callNew, chimes, kiosk, login, nextPrefix, openDisplay, openQuestion, takeTurno, world }
+module.exports = { FEED, answerQuestion, call, callNew, chimes, kiosk, launchSoundBlocked, login, nextPrefix, openDisplay, openQuestion, takeTurno, world }
