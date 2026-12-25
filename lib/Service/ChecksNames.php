@@ -30,9 +30,12 @@ trait ChecksNames {
 		self::refuse(NameRule::refusal($record->getName(), $record->getId(), self::namesById($all), $sentence));
 	}
 
-	/** @param list<Totem|Pantalla|Box> $all */
-	private function assertRenameFree(string $storedName, Totem|Pantalla|Box $record, array $all, string $sentence): void {
-		self::refuse(NameRule::renameRefusal($storedName, $record->getName(), (int)$record->getId(), self::namesById($all), $sentence));
+	/**
+	 * @param list<Totem|Pantalla|Box> $all
+	 * @param bool $moved whether the record joins these others, so a kept name is checked too (a Box given another own servicio)
+	 */
+	private function assertRenameFree(string $storedName, Totem|Pantalla|Box $record, array $all, string $sentence, bool $moved = false): void {
+		self::refuse(NameRule::renameRefusal($storedName, $record->getName(), (int)$record->getId(), self::namesById($all), $sentence, $moved));
 	}
 
 	/**

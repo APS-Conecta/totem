@@ -8,12 +8,23 @@ namespace OCA\Totem\Domain;
 
 /**
  * Where a patient is told to go, as it is said aloud: "ventanilla 2" when the box's name holds one number
- * ("Box 2", "Ventanilla 2") that no other box's name holds; just "ventanilla" when the clinic has only one box;
- * otherwise the name as the screen shows it ("Caja principal", "Sector 2 Box 1"). Pure.
+ * ("Box 2", "Ventanilla 2") that no differently named box holds (boxes of two servicios may share a name); just
+ * "ventanilla" when the clinic has only one box; otherwise the name as the screen shows it ("Caja principal",
+ * "Sector 2 Box 1"). A box that calls for a servicio it helps adds its own: "ventanilla 1 de Sector Luna". Pure.
  */
 final class SpokenPlace {
-	/** @param list<string> $boxNames every box name in the instance; $boxName need not be in it */
-	public static function of(string $boxName, array $boxNames): string {
+	/**
+	 * @param list<string> $boxNames every box name in the instance; $boxName need not be in it
+	 * @param ?string $boxServicio the name of the box's own servicio when it calls for another, else null
+	 */
+	public static function of(string $boxName, array $boxNames, ?string $boxServicio = null): string {
+		$place = self::box($boxName, $boxNames);
+
+		return $boxServicio === null ? $place : "$place de $boxServicio";
+	}
+
+	/** @param list<string> $boxNames */
+	private static function box(string $boxName, array $boxNames): string {
 		if (count($boxNames) === 1) {
 			return 'ventanilla';
 		}

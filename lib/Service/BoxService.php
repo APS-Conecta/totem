@@ -14,7 +14,7 @@ use OCA\Totem\Db\TurnoMapper;
 use OCA\Totem\Exception\Refused;
 use OCP\AppFramework\Db\DoesNotExistException;
 
-/** The admin's boxes: a desk and the servicios it covers. */
+/** The admin's boxes: a desk, the servicio it belongs to (the first of its servicioIds) and the ones it helps. */
 class BoxService {
 	use ChecksNames;
 	use ChecksServicios;
@@ -39,7 +39,7 @@ class BoxService {
 		[$name, $servicioIds] = $this->clean($data);
 		$box = new Box();
 		$box->setName($name);
-		$this->assertNameFree($box, $this->boxes->findAll(), self::NAME_TAKEN);
+		$this->assertNameFree($box, $this->boxesOf($servicioIds[0], $this->links->ownByBox()), self::NAME_TAKEN);
 		$box = $this->boxes->insert($box);
 		$this->links->replace(ServicioLinks::BOX, (int)$box->getId(), $servicioIds);
 
@@ -55,7 +55,9 @@ class BoxService {
 		$storedName = $box->getName();
 		[$name, $servicioIds] = $this->clean($data);
 		$box->setName($name);
-		$this->assertRenameFree($storedName, $box, $this->boxes->findAll(), self::NAME_TAKEN);
+		$own = $this->links->ownByBox();
+		$moved = ($own[$id] ?? null) !== $servicioIds[0];
+		$this->assertRenameFree($storedName, $box, $this->boxesOf($servicioIds[0], $own), self::NAME_TAKEN, $moved);
 		$box = $this->boxes->update($box);
 		$this->links->replace(ServicioLinks::BOX, $id, $servicioIds);
 
@@ -78,6 +80,14 @@ class BoxService {
 		if ($claimed !== null) {
 			$this->turnos->release((int)$claimed->getId(), $id);
 		}
+	}
+
+	/**
+	 * @param array<int, int> $own each box's own servicio id, by box id
+	 * @return list<Box> the boxes that belong to the servicio
+	 */
+	private function boxesOf(int $servicioId, array $own): array {
+		return array_values(array_filter($this->boxes->findAll(), static fn (Box $b): bool => ($own[(int)$b->getId()] ?? null) === $servicioId));
 	}
 
 	/**
