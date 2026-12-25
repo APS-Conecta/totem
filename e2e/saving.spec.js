@@ -31,7 +31,8 @@ const FORMS = [
 const addressOf = (section) => new RegExp(`/apps/totem/${section}(/\\d+)?$`)
 const sidebarOf = (page) => page.getByRole('complementary')
 const nameField = (page) => sidebarOf(page).getByLabel('Nombre')
-const saveButton = (page, what) => sidebarOf(page).getByRole('button', { name: `Guardar ${what}`, exact: true })
+/** Found by its place in the form: a busy button's accessible name may start with its spinner's. */
+const saveButton = (page) => sidebarOf(page).locator('button[type="submit"]')
 const rowOf = (page, name) => page.getByRole('rowheader', { name, exact: true })
 const pick = (page, name) => rowOf(page, name).getByRole('button').click()
 
@@ -72,6 +73,15 @@ function pressTwice(button) {
 	}))
 }
 
+/** How far «Guardado.» starts after the button ends, and how much of its height they share: read at once, as the sidebar may still be sliding in. */
+function noticeBesideButton(page) {
+	return sidebarOf(page).evaluate((sidebar) => {
+		const button = sidebar.querySelector('button[type="submit"]').getBoundingClientRect()
+		const notice = [...sidebar.querySelectorAll('[role="status"]')].find((status) => status.textContent.trim() === 'Guardado.').getBoundingClientRect()
+		return { gap: notice.left - button.right, overlap: Math.min(button.bottom, notice.bottom) - Math.max(button.top, notice.top) }
+	})
+}
+
 for (const { what, section, record } of FORMS) {
 	test(`saving a ${what} shows a spinner, is sent once and updates its row with no second read of the list`, async ({ page }) => {
 		await page.goto(`/apps/totem/admin#${section}`)
@@ -80,25 +90,24 @@ for (const { what, section, record } of FORMS) {
 		await nameField(page).fill(name)
 		const saves = await holdSaves(page, section)
 
-		expect(await pressTwice(saveButton(page, what))).toBeLessThan(100)
+		expect(await pressTwice(saveButton(page))).toBeLessThan(100)
 
-		await expect(saveButton(page, what)).toBeDisabled()
+		await expect(saveButton(page)).toBeDisabled()
+		await expect(saveButton(page)).toHaveText(`Guardar ${what}`)
 		await expect(sidebarOf(page).getByRole('status').filter({ hasText: 'Se está guardando.' })).toHaveCount(1)
 		await nameField(page).press('Enter')
 
 		saves.release()
 		await expect(sidebarOf(page).getByRole('status').filter({ hasText: 'Guardado.' })).toBeVisible()
 		await expect(rowOf(page, name)).toBeVisible()
-		await expect(saveButton(page, what)).toBeEnabled()
-		await expect(saveButton(page, what).locator('.loading-icon')).toHaveCount(0)
+		await expect(saveButton(page)).toBeEnabled()
+		await expect(saveButton(page).locator('.loading-icon')).toHaveCount(0)
 		expect(saves.sent.map((body) => body.name)).toEqual([name])
 		expect(saves.reads).toEqual([])
 
-		const button = await saveButton(page, what).boundingBox()
-		const said = await sidebarOf(page).getByText('Guardado.', { exact: true }).boundingBox()
-		expect(said.x).toBeGreaterThanOrEqual(button.x + button.width)
-		expect(said.y).toBeLessThan(button.y + button.height)
-		expect(said.y + said.height).toBeGreaterThan(button.y)
+		const { gap, overlap } = await noticeBesideButton(page)
+		expect(gap).toBeGreaterThanOrEqual(0)
+		expect(overlap).toBeGreaterThan(0)
 	})
 
 	test(`a ${what} that could not be saved keeps what was typed and can be saved again`, async ({ page }) => {
@@ -113,15 +122,15 @@ for (const { what, section, record } of FORMS) {
 		]
 		for (const [fail, sentence] of failures) {
 			await page.route(addressOf(section), fail, { times: 1 })
-			await pressTwice(saveButton(page, what))
+			await pressTwice(saveButton(page))
 
 			await expect(sidebarOf(page).getByRole('alert')).toHaveText(sentence)
-			await expect(saveButton(page, what)).toBeEnabled()
+			await expect(saveButton(page)).toBeEnabled()
 			await expect(nameField(page)).toHaveValue(name)
 			await expect(sidebarOf(page).getByText('Guardado.')).toHaveCount(0)
 		}
 
-		await saveButton(page, what).click()
+		await saveButton(page).click()
 		await expect(rowOf(page, name)).toBeVisible()
 	})
 }
@@ -137,7 +146,7 @@ test('a new ventanilla joins the list from the answer', async ({ page }) => {
 	saves.release()
 	const answer = page.waitForResponse((response) => addressOf('boxes').test(response.url()) && response.request().method() === 'POST')
 
-	await saveButton(page, 'ventanilla').click()
+	await saveButton(page).click()
 	const created = await (await answer).json()
 
 	try {
@@ -157,12 +166,12 @@ test('an answer that arrives after another ventanilla was opened updates the lis
 		const name = `Nuevo ${w.prefix}`
 		await nameField(page).fill(name)
 		const saves = await holdSaves(page, 'boxes')
-		await pressTwice(saveButton(page, 'ventanilla'))
+		await pressTwice(saveButton(page))
 
 		await pick(page, other.name)
-		await expect(saveButton(page, 'ventanilla')).toBeEnabled()
+		await expect(saveButton(page)).toBeEnabled()
 		await pick(page, w.box.name)
-		await expect(saveButton(page, 'ventanilla')).toBeDisabled()
+		await expect(saveButton(page)).toBeDisabled()
 		await pick(page, other.name)
 		await nameField(page).fill('A medio editar')
 		saves.release()
