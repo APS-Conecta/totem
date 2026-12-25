@@ -1,7 +1,7 @@
 # Keep the toolchain current so the security tabs stay empty (#81).
 #
 # Weekly Monday 06:00 UTC, one grouped PR per ecosystem, npm split dev/prod.
-# Groups carry minor and patch bumps only; every major becomes its own PR —
+# Groups carry minor and patch bumps only; a major not ignored becomes its own PR —
 # the auto-merge gate never merges a major, and @nextcloud/webpack-vue-config
 # pins its peers' major lanes, so grouped majors only ever red-build (#83, #87).
 # Conventional commit prefixes match the repo's history.
@@ -18,22 +18,24 @@ updates:
     # @nextcloud/webpack-vue-config pins this peer to an exact version
     # ("4.0.0"), so any Dependabot bump of it fails `npm ci` with ERESOLVE —
     # seen on #83. It moves when webpack-vue-config moves, by human hands.
+    # So do the majors of its peers sass (^1.64.2) and webpack-cli (^6.0.1),
+    # which fail the same way (#210).
     ignore:
       - dependency-name: "node-polyfill-webpack-plugin"
+      - dependency-name: "sass"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "webpack-cli"
+        update-types: ["version-update:semver-major"]
       # The offline voice asset copier needs ONNX Runtime 1.18's WASM files
       # (docs/adr/0005). Upgrade the runtime and its packaging together.
       - dependency-name: "onnxruntime-web"
     groups:
       npm-development-dependencies:
         dependency-type: "development"
-        update-types:
-          - "version-update:semver-minor"
-          - "version-update:semver-patch"
+        update-types: ["minor", "patch"]
       npm-production-dependencies:
         dependency-type: "production"
-        update-types:
-          - "version-update:semver-minor"
-          - "version-update:semver-patch"
+        update-types: ["minor", "patch"]
     commit-message:
       prefix: "chore"
       prefix-development: "chore"
@@ -51,9 +53,7 @@ updates:
     groups:
       composer-dependencies:
         patterns: ["*"]
-        update-types:
-          - "version-update:semver-minor"
-          - "version-update:semver-patch"
+        update-types: ["minor", "patch"]
     commit-message:
       prefix: "chore"
     labels:
@@ -69,9 +69,7 @@ updates:
     groups:
       github-actions:
         patterns: ["*"]
-        update-types:
-          - "version-update:semver-minor"
-          - "version-update:semver-patch"
+        update-types: ["minor", "patch"]
     commit-message:
       prefix: "chore"
     labels:
