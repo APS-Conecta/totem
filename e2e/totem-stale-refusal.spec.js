@@ -4,7 +4,7 @@
 // stands at the totem then still sees their own unidad and its question, never the earlier patient's refusal.
 
 const { test, expect } = require('@playwright/test')
-const { call, kiosk, login, openQuestion, takeTurno, world } = require('./helpers')
+const { call, kiosk, login, nextPrefix, openQuestion, takeTurno, world } = require('./helpers')
 
 let w
 let run
@@ -19,7 +19,7 @@ test.beforeEach(async ({ page }) => {
 	} })
 	other = await call(page, 'POST', '/apps/totem/servicios', {
 		name: `Dental ${run}`,
-		prefix: `${run.slice(-3)}D`,
+		prefix: nextPrefix(),
 		color: '#0b6e69',
 		opens: '00:00',
 		closes: '23:59',
