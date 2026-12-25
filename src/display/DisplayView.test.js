@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
-import { flushPromises, mount } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import DisplayView from './DisplayView.vue'
 
 vi.mock('@nextcloud/initial-state', () => ({ loadState: (app, key, fallback) => (key === 'slug' ? 'sala_farmacia' : fallback) }))
 vi.mock('../api.js', () => ({ readFeed: vi.fn(), warnError: vi.fn(), messageFrom: vi.fn() }))
 vi.mock('../lib/announce.js', async (importOriginal) => ({ ...(await importOriginal()), announce: vi.fn(() => Promise.resolve()), warmUp: vi.fn() }))
-vi.mock('../lib/chime.js', () => ({ audioReady: vi.fn(() => true), playChime: vi.fn(), unlockAudio: vi.fn(() => Promise.resolve(true)) }))
+vi.mock('../lib/chime.js', () => ({ audioReady: vi.fn(() => true), playChime: vi.fn(), unlockAudio: vi.fn(() => Promise.resolve()) }))
 
 import { readFeed } from '../api.js'
 import { announce, warmUp } from '../lib/announce.js'
@@ -41,6 +41,8 @@ async function next(data) {
 	await vi.advanceTimersByTimeAsync(2000)
 	await flushPromises()
 }
+
+enableAutoUnmount(afterEach)
 
 describe('DisplayView', () => {
 	beforeEach(() => {
@@ -105,7 +107,7 @@ describe('DisplayView', () => {
 		expect(announce).toHaveBeenNthCalledWith(2, { text: 'Turno MUE-G-006. Dirígete a Box 5.', volume: 80, voice: 'mujer' })
 	})
 
-	it.each(['mujer', 'off'])('shows the calls that arrive while the sound is locked without announcing them, then announces the next one at once (voice %s)', async (voice) => {
+	it.each(['mujer', 'off'])('shows the calls that arrive while the sound is blocked without announcing them, then announces the next one at once (voice %s)', async (voice) => {
 		audioReady.mockReturnValue(false)
 		const wrapper = await open({ ...feed([llamado(1, 'FAR-G-001')]), pantalla: { ...pantalla, voice } })
 		await next({ ...feed([llamado(2, 'FAR-G-002'), llamado(3, 'FAR-G-003'), llamado(4, 'FAR-G-004')]), pantalla: { ...pantalla, voice } })
@@ -114,14 +116,11 @@ describe('DisplayView', () => {
 		expect(card.text()).toContain('FAR-G-004')
 		expect(wrapper.findAll('.d-row').map((r) => r.text())).toEqual(['FAR-G-003Box 2', 'FAR-G-002Box 2', 'FAR-G-001Box 2'])
 		expect(card.classes()).toContain('pulse')
-		expect(wrapper.get('.d-foot').text()).toContain('Turno FAR-G-004. Dirígete a Box 2.')
 		expect(announce).not.toHaveBeenCalled()
-		expect(wrapper.get('button.d-unlock').text()).toBe('Toca aquí para activar el sonido')
 
 		audioReady.mockReturnValue(true)
 		await next({ ...feed([llamado(5, 'FAR-G-005')]), pantalla: { ...pantalla, voice } })
 
-		expect(wrapper.find('button.d-unlock').exists()).toBe(false)
 		expect(announce).toHaveBeenCalledTimes(1)
 		expect(announce).toHaveBeenCalledWith({ text: 'Turno FAR-G-005. Dirígete a Box 2.', volume: 80, voice })
 	})
@@ -179,25 +178,6 @@ describe('DisplayView', () => {
 		expect(wrapper.get('[role="status"]').classes()).not.toContain('pulse')
 	})
 
-	it('writes what is said in the footer, with the sound state', async () => {
-		const wrapper = await open(feed([llamado(1, 'FAR-P-012', 'Box 2')]))
-
-		expect(wrapper.get('.d-foot').text()).toContain('Sonido y voz activados · Turno FAR-P-012. Dirígete a Box 2.')
-	})
-
-	it('says plainly when the pantalla has no voice or no sound', async () => {
-		readFeed.mockResolvedValueOnce({ pantalla: { ...pantalla, voice: 'off' }, llamados: [llamado(1, 'FAR-P-012')], cursor: 1 })
-		const quiet = mount(DisplayView)
-		await flushPromises()
-		expect(quiet.get('.d-foot').text()).toContain('Sonido activado ·')
-		quiet.unmount()
-
-		readFeed.mockResolvedValueOnce({ pantalla: { ...pantalla, volume: 0 }, llamados: [llamado(1, 'FAR-P-012')], cursor: 1 })
-		const mute = mount(DisplayView)
-		await flushPromises()
-		expect(mute.get('.d-foot').text()).toContain('Sonido apagado ·')
-	})
-
 	it('says it lost the server and keeps showing the last call, then recovers by itself', async () => {
 		const wrapper = await open(feed([llamado(1, 'FAR-P-012')]))
 		readFeed.mockRejectedValueOnce(new Error('down'))
@@ -219,7 +199,6 @@ describe('DisplayView', () => {
 
 		expect(wrapper.get('[role="status"]').text()).toBe('Esperando el primer llamado.')
 		expect(wrapper.findAll('.d-row')).toHaveLength(0)
-		expect(wrapper.get('.d-foot .cap').text()).toBe('Sonido y voz activados')
 		expect(announce).not.toHaveBeenCalled()
 	})
 
@@ -244,20 +223,7 @@ describe('DisplayView', () => {
 		expect(announce).toHaveBeenCalledWith({ text: 'Turno SOM-G-001. Dirígete a Box 2.', volume: 80, voice: 'mujer' })
 	})
 
-	it('asks for one touch when the browser is holding the sound back, and unlocks it', async () => {
-		audioReady.mockReturnValue(false)
-		const wrapper = await open(feed([llamado(1, 'FAR-P-012')]))
-
-		const button = wrapper.get('button.d-unlock')
-		expect(button.text()).toBe('Toca aquí para activar el sonido')
-		await button.trigger('click')
-		await flushPromises()
-
-		expect(unlockAudio).toHaveBeenCalled()
-		expect(wrapper.find('button.d-unlock').exists()).toBe(false)
-	})
-
-	it('asks for a touch and announces nothing when the sound stops after the page opened', async () => {
+	it('announces nothing when the sound stops after the page opened', async () => {
 		const wrapper = await open(feed([llamado(1, 'FAR-G-001')]))
 		await next(feed([llamado(2, 'FAR-G-002')]))
 		expect(announce).toHaveBeenCalledTimes(1)
@@ -266,25 +232,35 @@ describe('DisplayView', () => {
 		await next(feed([llamado(3, 'FAR-G-003')]))
 
 		expect(wrapper.get('[role="status"]').text()).toContain('FAR-G-003')
-		expect(wrapper.get('button.d-unlock').text()).toBe('Toca aquí para activar el sonido')
 		expect(announce).toHaveBeenCalledTimes(1)
 	})
 
-	it('follows the sound state on a feed answer without llamados', async () => {
-		const wrapper = await open(feed([llamado(1, 'FAR-G-001')]))
+	it.each([
+		['with sound', 80, 'mujer', true],
+		['with no voice', 80, 'off', true],
+		['with no sound', 0, 'mujer', true],
+		['whose sound the browser blocks', 80, 'mujer', false],
+	])('has no button and no word about sound on a pantalla %s', async (_, volume, voice, ready) => {
+		audioReady.mockReturnValue(ready)
+		const wrapper = await open({ ...feed([llamado(1, 'FAR-P-012')]), pantalla: { ...pantalla, volume, voice } })
 
-		audioReady.mockReturnValue(false)
-		await next(feed([], 1))
-		expect(wrapper.find('button.d-unlock').exists()).toBe(true)
-
-		audioReady.mockReturnValue(true)
-		await next(feed([], 1))
-		expect(wrapper.find('button.d-unlock').exists()).toBe(false)
+		expect(wrapper.find('button').exists()).toBe(false)
+		expect(wrapper.text()).toContain('FAR-P-012')
+		expect(wrapper.text()).not.toMatch(/sonido|voz/i)
 	})
 
-	it('does not ask for a touch when sound already works', async () => {
-		const wrapper = await open(feed([llamado(1, 'FAR-P-012')]))
+	it('asks for its sound as it opens and on each touch or key, until it closes', async () => {
+		const wrapper = await open(feed([]))
+		expect(unlockAudio).toHaveBeenCalledTimes(1)
 
-		expect(wrapper.find('button.d-unlock').exists()).toBe(false)
+		window.dispatchEvent(new Event('pointerup'))
+		expect(unlockAudio).toHaveBeenCalledTimes(2)
+		window.dispatchEvent(new Event('keydown'))
+		expect(unlockAudio).toHaveBeenCalledTimes(3)
+
+		wrapper.unmount()
+		window.dispatchEvent(new Event('pointerup'))
+		window.dispatchEvent(new Event('keydown'))
+		expect(unlockAudio).toHaveBeenCalledTimes(3)
 	})
 })
