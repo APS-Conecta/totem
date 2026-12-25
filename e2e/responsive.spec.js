@@ -8,10 +8,33 @@
 // (with its chip).
 
 const { test, expect } = require('@playwright/test')
-const { answerQuestion, call, login, openQuestion, world } = require('./helpers')
+const { answerQuestion, call, login, nextPrefix, openQuestion, world } = require('./helpers')
 
 const TOTEM_SIZES = [[1080, 1920], [720, 1280], [768, 1024], [1920, 1080], [1366, 768], [1024, 1024], [3840, 2160]]
 const DISPLAY_SIZES = [[1920, 1080], [1366, 768], [1024, 768], [2560, 1080], [1080, 1920], [800, 480], [3840, 2160]]
+// Four of the widest letter.
+const PREFIX = 'WWWW'
+// 13 of the 14 characters a box name may hold.
+const BOX = 'Ventanilla 12'
+
+/**
+ * A unidad is never deleted, and a run that died before its cleanup leaves its box too: move the prefix and the box
+ * name this file asks for off whatever holds them.
+ *
+ * @param page
+ */
+async function freePrefixAndBoxName(page) {
+	for (const s of await call(page, 'GET', '/apps/totem/servicios')) {
+		if (s.prefix === PREFIX) {
+			await call(page, 'PUT', `/apps/totem/servicios/${s.id}`, { ...s, prefix: nextPrefix(), active: false })
+		}
+	}
+	for (const b of await call(page, 'GET', '/apps/totem/boxes')) {
+		if (b.name === BOX) {
+			await call(page, 'PUT', `/apps/totem/boxes/${b.id}`, { ...b, name: `Previa ${b.id}` })
+		}
+	}
+}
 
 /** Problems on the current page, as short strings: empty means the layout holds. */
 function audit() {
@@ -79,8 +102,9 @@ test.describe('screens adapt to any size', () => {
 	test.beforeAll(async ({ browser }) => {
 		page = await (await browser.newContext({ locale: 'es-CL' })).newPage()
 		await login(page)
-		// 28 characters, the longest a servicio name may be; the box name is 13 of its 14; W is the widest letter.
-		w = await world(page, { servicioName: (run) => ('Atención Odontológica ' + run).slice(0, 28), boxName: 'Ventanilla 12', prefix: 'WWWW' })
+		await freePrefixAndBoxName(page)
+		// 28 characters, the longest a servicio name may be.
+		w = await world(page, { servicioName: (run) => ('Atención Odontológica ' + run).slice(0, 28), boxName: BOX, prefix: PREFIX })
 		// A few calls so the display has a list; each display test calls its own current turno.
 		for (let i = 0; i < 4; i++) {
 			await call(page, 'POST', '/apps/totem/turnos', { servicioId: w.servicio.id, preferente: i % 2 === 0 })
