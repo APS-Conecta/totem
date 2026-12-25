@@ -85,6 +85,20 @@ class NameRuleTest extends TestCase {
 		$this->assertSame($refusal, NameRule::renameRefusal($stored, $name, 4, [4 => $stored, 5 => '!!!'], self::TAKEN));
 	}
 
+	/** @return array<string, array{string, ?string}> */
+	public static function movedNames(): array {
+		return [
+			'a name taken there' => ['Entrada', self::TAKEN],
+			'a name free there' => ['Sala', null],
+			'a kept name that makes no address' => ['!!!', null],
+		];
+	}
+
+	#[DataProvider('movedNames')]
+	public function testARecordMovedAmongOthersIsCheckedEvenWhenItKeepsItsName(string $name, ?string $refusal): void {
+		$this->assertSame($refusal, NameRule::renameRefusal($name, $name, 4, [5 => 'Entrada'], self::TAKEN, true));
+	}
+
 	/** @return array<string, array{list<string>, string}> */
 	public static function heldAddresses(): array {
 		return [

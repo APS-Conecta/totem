@@ -119,6 +119,7 @@ final class CallAcrossTheDiaTest extends IntegrationTestCase {
 			'color' => '#0b6e69',
 			'preferente' => false,
 			'box' => 'Box 1',
+			'boxServicio' => null,
 			'calledAt' => $this->now,
 		], $answer['llamados'][0]);
 		$this->assertSame($first + 1, $answer['cursor']);
