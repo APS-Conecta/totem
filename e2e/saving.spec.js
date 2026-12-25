@@ -1,0 +1,177 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//
+// Saving a unidad, a ventanilla, a pantalla or a tótem says that it is working, cannot be sent twice, puts the
+// answer in the list without reading it again, and keeps what was typed when it fails.
+
+const { test, expect } = require('@playwright/test')
+const { call, login, world } = require('./helpers')
+
+let w
+let totem
+
+test.beforeEach(async ({ page }) => {
+	await login(page)
+	w = await world(page)
+	totem = await call(page, 'POST', '/apps/totem/totems', { name: `Tótem ${w.prefix}`, servicioIds: [w.servicio.id], printerHost: '', printerPort: 9100 })
+})
+
+test.afterEach(async ({ page }) => {
+	await page.unrouteAll({ behavior: 'ignoreErrors' })
+	await call(page, 'DELETE', `/apps/totem/totems/${totem.id}`).catch(() => {})
+	await w.cleanup()
+})
+
+const FORMS = [
+	{ what: 'ventanilla', section: 'boxes', record: () => w.box },
+	{ what: 'unidad', section: 'servicios', record: () => w.servicio },
+	{ what: 'pantalla', section: 'pantallas', record: () => w.screen },
+	{ what: 'tótem', section: 'totems', record: () => totem },
+]
+
+const addressOf = (section) => new RegExp(`/apps/totem/${section}(/\\d+)?$`)
+const sidebarOf = (page) => page.getByRole('complementary')
+const nameField = (page) => sidebarOf(page).getByLabel('Nombre')
+const saveButton = (page, what) => sidebarOf(page).getByRole('button', { name: `Guardar ${what}`, exact: true })
+const rowOf = (page, name) => page.getByRole('rowheader', { name, exact: true })
+const pick = (page, name) => rowOf(page, name).getByRole('button').click()
+
+/** Every save the section sends from now on waits for `release()`; `sent` and `reads` list its saves and list reads. */
+async function holdSaves(page, section) {
+	const sent = []
+	const reads = []
+	let release
+	const released = new Promise((resolve) => {
+		release = resolve
+	})
+	await page.route(addressOf(section), async (route) => {
+		if (route.request().method() === 'GET') {
+			reads.push(route.request().url())
+		} else {
+			sent.push(route.request().postDataJSON())
+			await released
+		}
+		await route.continue()
+	})
+	return { sent, reads, release }
+}
+
+/** Presses the button twice before the page can redraw; answers the ms until it is disabled with its spinner. */
+function pressTwice(button) {
+	return button.evaluate((element) => new Promise((resolve, reject) => {
+		const pressed = performance.now()
+		const giveUp = setTimeout(() => reject(new Error('The button never showed that it is saving')), 5000)
+		new MutationObserver((_, observer) => {
+			if (element.disabled && element.querySelector('.loading-icon')) {
+				clearTimeout(giveUp)
+				observer.disconnect()
+				resolve(performance.now() - pressed)
+			}
+		}).observe(element, { attributes: true, childList: true, subtree: true })
+		element.click()
+		element.click()
+	}))
+}
+
+for (const { what, section, record } of FORMS) {
+	test(`saving a ${what} shows a spinner, is sent once and updates its row with no second read of the list`, async ({ page }) => {
+		await page.goto(`/apps/totem/admin#${section}`)
+		await pick(page, record().name)
+		const name = `Nuevo ${w.prefix}`
+		await nameField(page).fill(name)
+		const saves = await holdSaves(page, section)
+
+		expect(await pressTwice(saveButton(page, what))).toBeLessThan(100)
+
+		await expect(saveButton(page, what)).toBeDisabled()
+		await expect(sidebarOf(page).getByRole('status').filter({ hasText: 'Se está guardando.' })).toHaveCount(1)
+		await nameField(page).press('Enter')
+
+		saves.release()
+		await expect(sidebarOf(page).getByRole('status').filter({ hasText: 'Guardado.' })).toBeVisible()
+		await expect(rowOf(page, name)).toBeVisible()
+		await expect(saveButton(page, what)).toBeEnabled()
+		await expect(saveButton(page, what).locator('.loading-icon')).toHaveCount(0)
+		expect(saves.sent.map((body) => body.name)).toEqual([name])
+		expect(saves.reads).toEqual([])
+
+		const button = await saveButton(page, what).boundingBox()
+		const said = await sidebarOf(page).getByText('Guardado.', { exact: true }).boundingBox()
+		expect(said.x).toBeGreaterThanOrEqual(button.x + button.width)
+		expect(said.y).toBeLessThan(button.y + button.height)
+		expect(said.y + said.height).toBeGreaterThan(button.y)
+	})
+
+	test(`a ${what} that could not be saved keeps what was typed and can be saved again`, async ({ page }) => {
+		await page.goto(`/apps/totem/admin#${section}`)
+		await pick(page, record().name)
+		const name = `Nuevo ${w.prefix}`
+		await nameField(page).fill(name)
+
+		const failures = [
+			[(route) => route.fulfill({ status: 422, contentType: 'application/json', body: JSON.stringify({ message: 'Ese nombre ya está en uso.' }) }), 'Ese nombre ya está en uso.'],
+			[(route) => route.abort(), /^No se pudo guardar/],
+		]
+		for (const [fail, sentence] of failures) {
+			await page.route(addressOf(section), fail, { times: 1 })
+			await pressTwice(saveButton(page, what))
+
+			await expect(sidebarOf(page).getByRole('alert')).toHaveText(sentence)
+			await expect(saveButton(page, what)).toBeEnabled()
+			await expect(nameField(page)).toHaveValue(name)
+			await expect(sidebarOf(page).getByText('Guardado.')).toHaveCount(0)
+		}
+
+		await saveButton(page, what).click()
+		await expect(rowOf(page, name)).toBeVisible()
+	})
+}
+
+test('a new ventanilla joins the list from the answer', async ({ page }) => {
+	await page.goto('/apps/totem/admin#boxes')
+	await expect(rowOf(page, w.box.name)).toBeVisible()
+	const name = `Otra ${w.prefix}`
+	await page.getByRole('button', { name: 'Nueva ventanilla' }).click()
+	await nameField(page).fill(name)
+	await sidebarOf(page).getByText(w.servicio.name, { exact: true }).click()
+	const saves = await holdSaves(page, 'boxes')
+	saves.release()
+	const answer = page.waitForResponse((response) => addressOf('boxes').test(response.url()) && response.request().method() === 'POST')
+
+	await saveButton(page, 'ventanilla').click()
+	const created = await (await answer).json()
+
+	try {
+		await expect(rowOf(page, name)).toBeVisible()
+		await expect(page.getByRole('row').filter({ has: rowOf(page, name) })).toContainText(w.servicio.name)
+		expect(saves.reads).toEqual([])
+	} finally {
+		await call(page, 'DELETE', `/apps/totem/boxes/${created.id}`)
+	}
+})
+
+test('an answer that arrives after another ventanilla was opened updates the list and leaves the open form alone', async ({ page }) => {
+	const other = await call(page, 'POST', '/apps/totem/boxes', { name: `Otra ${w.prefix}`, servicioIds: [w.servicio.id] })
+	try {
+		await page.goto('/apps/totem/admin#boxes')
+		await pick(page, w.box.name)
+		const name = `Nuevo ${w.prefix}`
+		await nameField(page).fill(name)
+		const saves = await holdSaves(page, 'boxes')
+		await pressTwice(saveButton(page, 'ventanilla'))
+
+		await pick(page, other.name)
+		await expect(saveButton(page, 'ventanilla')).toBeEnabled()
+		await pick(page, w.box.name)
+		await expect(saveButton(page, 'ventanilla')).toBeDisabled()
+		await pick(page, other.name)
+		await nameField(page).fill('A medio editar')
+		saves.release()
+
+		await expect(rowOf(page, name)).toBeVisible()
+		await expect(nameField(page)).toHaveValue('A medio editar')
+		await expect(sidebarOf(page).getByText('Guardado.')).toHaveCount(0)
+		expect(saves.sent).toHaveLength(1)
+	} finally {
+		await call(page, 'DELETE', `/apps/totem/boxes/${other.id}`)
+	}
+})
