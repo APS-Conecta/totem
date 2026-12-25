@@ -538,7 +538,7 @@ function route() {
   const id = TABS.some(([t]) => '#' + t === location.hash) ? location.hash.slice(1) : 'instalacion';
   $('tabs').innerHTML = TABS.map(([t, n]) => `<a href="#${t}" ${t === id ? 'aria-current="page"' : ''}>${n}</a>`).join('');
   for (const [t] of TABS) { $('v-' + t).hidden = t !== id; }
-  const draw = new Map([['instalacion', drawInst], ['totem', drawKiosk], ['pantalla', drawDisplay], ['personal', drawStaff]]).get(id); if (draw) { draw(); } scrollTo(0, 0);
+  if (id === 'instalacion') { drawInst(); } else if (id === 'totem') { drawKiosk(); } else if (id === 'pantalla') { drawDisplay(); } else if (id === 'personal') { drawStaff(); } scrollTo(0, 0);
 }
 // What is typed in the editor, without saving it: the preview shows it.
 function typed() {
