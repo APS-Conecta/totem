@@ -95,9 +95,7 @@
 				<NcButton type="button" variant="secondary" @click="tryAnnouncement">
 					Probar aviso
 				</NcButton>
-				<NcButton type="submit" variant="primary">
-					Guardar pantalla
-				</NcButton>
+				<SaveButton label="Guardar pantalla" :saving="saving" :saved="isSaved" />
 				<ConfirmDelete
 					v-if="form.id !== null"
 					:key="form.id"
@@ -117,10 +115,12 @@ import ConfigSection from './ConfigSection.vue'
 import ConfirmDelete from './ConfirmDelete.vue'
 import FormOutcome from './FormOutcome.vue'
 import ListNotice from './ListNotice.vue'
+import SaveButton from './SaveButton.vue'
 import ServicioChecks from './ServicioChecks.vue'
 import { admin, warnError } from '../api.js'
 import { testAnnouncement } from '../lib/announce.js'
 import { isGone, reasonFor } from './reason.js'
+import withSaving from './withSaving.js'
 import withServicios from './withServicios.js'
 
 const VOICES = [
@@ -133,10 +133,10 @@ const VOICE_SUMMARY = { mujer: 'voz de mujer', hombre: 'voz de hombre', off: 'si
 
 export default {
 	name: 'PantallasView',
-	components: { ConfigSection, ConfirmDelete, FormOutcome, ListNotice, NcButton, NcTextField, ServicioChecks },
-	mixins: [withServicios],
+	components: { ConfigSection, ConfirmDelete, FormOutcome, ListNotice, NcButton, NcTextField, SaveButton, ServicioChecks },
+	mixins: [withSaving, withServicios],
 	data() {
-		return { VOICES, VOICE_SUMMARY, pantallas: [], form: blankForm(), editing: false, error: '', notice: '', loaded: false, loadFailed: false }
+		return { VOICES, VOICE_SUMMARY, pantallas: [], form: blankForm(), editing: false, loaded: false, loadFailed: false }
 	},
 
 	computed: {
@@ -226,28 +226,9 @@ export default {
 			this.forgetOutcome()
 		},
 
-		forgetOutcome() {
-			this.error = ''
-			this.notice = ''
-		},
-
-		async save() {
-			this.forgetOutcome()
+		save() {
 			const { id, name, servicioIds, volume, voice } = this.form
-			const body = { name, servicioIds, volume, voice }
-			let stored
-			try {
-				stored = await admin.pantallas.save(id, body)
-			} catch (error) {
-				this.error = await reasonFor(error, { gone: 'Esta pantalla ya no existe.', fallback: 'No se pudo guardar la pantalla.' })
-				if (isGone(error)) {
-					await this.load()
-				}
-				return
-			}
-			this.form = this.formOf(stored)
-			this.notice = 'Guardado.'
-			await this.load()
+			return this.saveForm('pantallas', { id, name, servicioIds, volume, voice }, { gone: 'Esta pantalla ya no existe.', fallback: 'No se pudo guardar la pantalla.' })
 		},
 
 		async load() {

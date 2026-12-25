@@ -148,18 +148,20 @@ describe('BoxesView saving', () => {
 		await flushPromises()
 	}
 
-	it('creates a box with the checked servicios, refreshes the list and says "Guardado."', async () => {
+	it('creates a box with the checked servicios, puts it in the list with no second read and says "Guardado."', async () => {
 		admin.boxes.save.mockResolvedValue({ id: 40, name: 'Box 4', servicioIds: [2] })
 		const wrapper = await mountView()
 		await openNew(wrapper)
 		await wrapper.find('input[maxlength="14"]').setValue('Box 4')
 		await field(wrapper, 'Toma de Muestras').click()
 		admin.boxes.list.mockClear()
+		const before = wrapper.findAll('tbody tr').length
 
 		await submit(wrapper)
 
 		expect(admin.boxes.save).toHaveBeenCalledWith(null, { name: 'Box 4', servicioIds: [2] })
-		expect(admin.boxes.list).toHaveBeenCalledTimes(1)
+		expect(admin.boxes.list).not.toHaveBeenCalled()
+		expect(wrapper.findAll('tbody tr')).toHaveLength(before + 1)
 		expect(wrapper.text()).toContain('Guardado.')
 	})
 

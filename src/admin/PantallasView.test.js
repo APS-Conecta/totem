@@ -183,7 +183,7 @@ describe('PantallasView saving', () => {
 		await flushPromises()
 	}
 
-	it('creates a pantalla from the form, without any slug, refreshes the list and says "Guardado."', async () => {
+	it('creates a pantalla from the form, without any slug, puts it in the list with no second read and says "Guardado."', async () => {
 		admin.pantallas.save.mockResolvedValue({ id: 8, slug: 'sala-azul', name: 'Sala Azul', volume: 35, voice: 'hombre', servicioIds: [2] })
 		const wrapper = await mountView()
 		await openNew(wrapper)
@@ -192,11 +192,13 @@ describe('PantallasView saving', () => {
 		await wrapper.find('input[type="range"]').setValue('35')
 		await wrapper.find('select').setValue('hombre')
 		admin.pantallas.list.mockClear()
+		const before = wrapper.findAll('tbody tr').length
 
 		await submit(wrapper)
 
 		expect(admin.pantallas.save).toHaveBeenCalledWith(null, { name: 'Sala Azul', servicioIds: [2], volume: 35, voice: 'hombre' })
-		expect(admin.pantallas.list).toHaveBeenCalledTimes(1)
+		expect(admin.pantallas.list).not.toHaveBeenCalled()
+		expect(wrapper.findAll('tbody tr')).toHaveLength(before + 1)
 		expect(wrapper.text()).toContain('Guardado.')
 	})
 

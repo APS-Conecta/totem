@@ -196,7 +196,7 @@ describe('TotemsView saving', () => {
 		await flushPromises()
 	}
 
-	it('creates a tótem with its unidades and printer, refreshes the list and says "Guardado."', async () => {
+	it('creates a tótem with its unidades and printer, puts it in the list with no second read and says "Guardado."', async () => {
 		admin.totems.save.mockResolvedValue({ ...NUEVA, name: 'Nueva' })
 		const wrapper = await mountView()
 		await openNew(wrapper)
@@ -204,11 +204,13 @@ describe('TotemsView saving', () => {
 		await fill(wrapper, 'Dirección de la impresora', '192.168.1.60')
 		await field(wrapper, 'Farmacia').click()
 		admin.totems.list.mockClear()
+		const before = wrapper.findAll('tbody tr').length
 
 		await submit(wrapper)
 
 		expect(admin.totems.save).toHaveBeenCalledWith(null, { name: 'Nueva', servicioIds: [1], printerHost: '192.168.1.60', printerPort: 9100 })
-		expect(admin.totems.list).toHaveBeenCalledTimes(1)
+		expect(admin.totems.list).not.toHaveBeenCalled()
+		expect(wrapper.findAll('tbody tr')).toHaveLength(before + 1)
 		expect(wrapper.text()).toContain('Guardado.')
 	})
 

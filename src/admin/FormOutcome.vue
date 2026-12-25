@@ -15,7 +15,7 @@
 <script>
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 
-/** What the last action did, next to the form: the refusal sentence, or a short confirmation ("Guardado."). */
+/** What the last action did, next to the form: the refusal sentence, or a short confirmation ("Dirección copiada."). */
 export default {
 	name: 'FormOutcome',
 	components: { NcNoteCard },
