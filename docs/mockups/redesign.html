@@ -538,7 +538,7 @@ function route() {
   const id = TABS.some(([t]) => '#' + t === location.hash) ? location.hash.slice(1) : 'instalacion';
   $('tabs').innerHTML = TABS.map(([t, n]) => `<a href="#${t}" ${t === id ? 'aria-current="page"' : ''}>${n}</a>`).join('');
   for (const [t] of TABS) { $('v-' + t).hidden = t !== id; }
-  ({ instalacion: drawInst, totem: drawKiosk, pantalla: drawDisplay, personal: drawStaff }[id] || (() => {}))(); scrollTo(0, 0);
+  const draw = new Map([['instalacion', drawInst], ['totem', drawKiosk], ['pantalla', drawDisplay], ['personal', drawStaff]]).get(id); if (draw) { draw(); } scrollTo(0, 0);
 }
 // What is typed in the editor, without saving it: the preview shows it.
 function typed() {
@@ -564,7 +564,7 @@ const ACT = {
   tint(v) { $('fcol').value = v; ACT.look(); },
   look() { if (S.sec !== 'unidades' || S.sel === null) { return; } const c = $('fcol').value; $('prev').innerHTML = preview({ ...unit(S.sel), ...typed() }); document.querySelectorAll('.sw button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === c)); },
   add() { const id = S.next++, l = list(); if (S.sec === 'unidades') { const used = l.map((u) => u.color); l.push({ id, name: 'Nueva unidad', prefix: prefixFor('Nueva', l.map((u) => u.prefix)), color: LIST.find((c) => !used.includes(c)) || LIST[0], sector: false, ...base }); S.vents.push({ id: S.next++, unit: id, name: 'Ventanilla 1', helps: [] }); } else { l.push({ id, units: [], ...(S.sec === 'pantallas' ? { name: 'Pantalla ' + (l.length + 1), volume: 100, voice: 'mujer' } : { name: 'Tótem ' + (l.length + 1), host: '', port: 9100 }) }); } S.sel = id; S.saved = false; drawStaff(true); },
-  save(v, b) { if (S.saving) { return; } S.saving = true; b.disabled = true; b.innerHTML = '<span class="spin"></span>' + b.textContent; $('said').textContent = ''; setTimeout(() => { S.saving = false; if ($('save') !== b) { return; } ACT.keep(); S.saved = true; drawStaff(true); }, 900); },
+  save(v, b) { if (S.saving) { return; } S.saving = true; b.disabled = true; b.insertAdjacentHTML('afterbegin', '<span class="spin"></span>'); $('said').textContent = ''; setTimeout(() => { S.saving = false; if ($('save') !== b) { return; } ACT.keep(); S.saved = true; drawStaff(true); }, 900); },
 };
 document.addEventListener('click', (e) => { const el = e.target.closest('[data-a]'); if (el && !el.disabled) { ACT[el.dataset.a](el.dataset.v, el); } });
 $('side').addEventListener('input', () => ACT.look());
