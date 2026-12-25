@@ -11,12 +11,13 @@ use APS\Common\Text;
 /**
  * The name rule Tótems, Pantallas and Boxes share; a Box is compared only with the Boxes of its own servicio.
  * A name needs an ASCII letter or digit once accents are dropped: otherwise Text::slugFor makes nothing, which is no
- * address and would compare equal to every other such name (#39). A name is taken when another record's current name gives the same Text::slugFor (accents, case, spacing and
- * punctuation ignored); the record itself never counts. An update checks the name only when it changes: records
- * that shared a name before the rule existed stay editable, and so does a record that keeps its exact name when that
- * name makes no address. A Tótem's or Pantalla's address is made from the name at creation, with -2, -3… when a
- * renamed record still holds it, and never changes afterwards. slugFor never makes "-", so a derived address is never
- * another name's own address.
+ * address and would compare equal to every other such name (#39). A name is taken when another record's current name
+ * gives the same Text::slugFor (accents, case, spacing and punctuation ignored); the record itself never counts. An
+ * update checks the name only when it changes, or when a Box is given another own servicio: records that shared a name
+ * before the rule existed stay editable, and so does a record that keeps its exact name when that name makes no
+ * address. A Tótem's or Pantalla's address is made from the name at creation, with -2, -3… when a renamed record still
+ * holds it, and never changes afterwards. slugFor never makes "-", so a derived address is never another name's own
+ * address.
  *
  * Pure: it reads names and addresses, never records, so one test covers the rule for every kind of record.
  */
