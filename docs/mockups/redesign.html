@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<title>Rediseño de Tótem</title>
+<meta name="claude:search" content="Interactive mock-up of a waiting-room ticket system for a health centre: touch kiosk, waiting-room display and the whole staff app (serving desk, statistics, units, displays, kiosks). Type the sectors as the installer asks for them and every screen fills with them. Light screens with violet accents. Also called a queue kiosk or turn dispenser prototype.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later. The mock-up of redesign-prompt.md; the prompt tab holds that file's text. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Nunito+Sans:wght@400;600;700;800;900&display=swap">
+<style>
+/* The brand's tokens (gestion-aio aps/brand/tokens.css). Light only, by the owner's rule. */
+:root { color-scheme: light; --violet: #7f21fe; --deep: #5315a8; --tint: #ece6ff; --wash: #faf8fe; --ink: #101828; --muted: #485363; --canvas: #f1f2f4; --line: #dfe3e8; --paper: #fff; --gold: #f28f36; --err: #cc0033; --ok: #00704a;
+  --s1: #7f21fe; --s2: #e06f00; --s3: #0082ce; /* chart series, checked for colour blindness */
+  --head: "Fraunces", Georgia, serif; --body: "Nunito Sans", system-ui, sans-serif; }
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--canvas); color: var(--ink); font: 16px/1.5 var(--body); overflow-x: clip; display: flex; flex-direction: column; }
+h1, h2, h3 { font-family: var(--head); font-weight: 700; line-height: 1.12; margin: 0; text-wrap: balance; }
+p { margin: 0; }
+button, input, textarea, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--violet); outline-offset: 2px; }
+svg.i { width: 1.25em; height: 1.25em; fill: currentColor; flex: none; }
+
+/* The review bar */
+.bar { flex: none; display: flex; align-items: center; gap: 8px 28px; flex-wrap: wrap; padding: 10px max(16px, 2vw) 0; background: var(--paper); border-bottom: 1px solid var(--line); }
+.bar h1 { font-size: 24px; padding-bottom: 8px; }
+.tabs { display: flex; gap: 2px; overflow-x: auto; }
+.tabs a { flex: none; padding: 9px 15px 11px; border-radius: 9px 9px 0 0; text-decoration: none; color: var(--muted); font-weight: 700; }
+.tabs a:hover { background: var(--wash); color: var(--deep); }
+.tabs a[aria-current] { background: var(--tint); color: var(--deep); box-shadow: inset 0 -3px var(--violet); }
+main { flex: 1; min-height: 0; }
+.view { padding: 22px max(16px, 2vw) 48px; }
+.ctl { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; }
+.seg { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.seg > span { font-size: 14px; color: var(--muted); margin-right: 6px; }
+.seg button { min-height: 40px; padding: 0 13px; border: 1px solid var(--line); background: var(--paper); border-radius: 8px; font-size: 15px; font-weight: 600; }
+.seg button[aria-pressed=true] { border-color: var(--violet); background: var(--tint); color: var(--deep); }
+.sheet { background: var(--paper); border-radius: 14px; padding: 22px; } .sheet h2 { font-size: 23px; margin-bottom: 6px; } .sheet > p { color: var(--muted); margin-bottom: 14px; }
+.notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px 26px; margin: 0; padding: 0; list-style: none; color: var(--muted); font-size: 15px; } .notes b { display: block; color: var(--ink); }
+
+/* A device: a pale case around a screen with its real proportions */
+.dev { width: min(100%, calc(var(--h) * var(--r))); background: #d3d8df; border-radius: 20px; padding: 10px; box-shadow: 0 18px 40px -22px rgb(16 24 40 / .45); }
+.scr { aspect-ratio: var(--r); container: scr / size; background: var(--paper); border-radius: 11px; overflow: hidden; position: relative; }
+.mini { border: 1px solid var(--line); border-radius: 10px; pointer-events: none; }
+
+/* ===== Tótem: every size is calc(N * var(--k)), as in the app (ADR-0006) ===== */
+.k { --k: min(100cqw / 1080, 100cqh / 1920); position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--wash); line-height: 1.12; user-select: none; }
+.k button { font-family: inherit; border: 0; text-align: start; }
+.k-top { flex: none; background: var(--violet); color: #fff; padding: calc(40 * var(--k)) calc(56 * var(--k)) calc(44 * var(--k)); display: grid; gap: calc(30 * var(--k)); }
+.k-top p { display: flex; justify-content: space-between; align-items: center; gap: calc(24 * var(--k)); font-size: calc(38 * var(--k)); font-weight: 700; }
+.k-top time { font-variant-numeric: tabular-nums; font-size: calc(48 * var(--k)); font-weight: 800; }
+.k-top h2 { font-size: calc(88 * var(--k)); }
+.k-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(16 * var(--k)); list-style: none; margin: 0; padding: 0; font-size: calc(32 * var(--k)); font-weight: 700; }
+.k-steps li { border-top: calc(10 * var(--k)) solid rgb(255 255 255 / .38); padding-top: calc(14 * var(--k)); } .k-steps li.on { border-color: #fff; }
+.k-cards { flex: 1; min-height: 0; display: grid; grid-auto-rows: minmax(0, 1fr); gap: calc(26 * var(--k)); padding: calc(40 * var(--k)) calc(48 * var(--k)); }
+.k .card { display: flex; width: 100%; padding: 0; background: var(--paper); border: calc(4 * var(--k)) solid var(--line); border-radius: calc(32 * var(--k)); overflow: hidden; box-shadow: 0 calc(10 * var(--k)) calc(24 * var(--k)) calc(-14 * var(--k)) rgb(16 24 40 / .4); }
+.k .card:active { border-color: var(--violet); }
+.card > i { flex: none; width: calc(var(--w, 220) * var(--k)); display: grid; place-items: center; font-style: normal; font-weight: 900; font-size: calc(var(--w, 220) * .3 * var(--k)); }
+.card > span { flex: 1; align-self: center; padding: 0 calc(40 * var(--k)); }
+.card b { display: block; font-weight: 800; font-size: calc(var(--f, 70) * var(--k)); overflow-wrap: anywhere; }
+.card small { display: flex; flex-wrap: wrap; gap: 0 calc(26 * var(--k)); margin-top: calc(12 * var(--k)); font-size: calc(36 * var(--k)); font-weight: 600; color: var(--muted); }
+.card > svg { align-self: center; width: calc(80 * var(--k)); height: calc(80 * var(--k)); margin-right: calc(36 * var(--k)); fill: var(--violet); }
+.k .card[disabled] { background: var(--canvas); color: var(--muted); box-shadow: none; cursor: default; } .card[disabled] > svg { fill: #8b95a3; }
+.k-cards[data-n="1"] .card { flex-direction: column; } .k-cards[data-n="1"] .card > i { width: auto; flex: 1.2; font-size: calc(210 * var(--k)); } .k-cards[data-n="1"] .card > span { flex: 1; align-self: stretch; padding: calc(60 * var(--k)); display: flex; flex-direction: column; justify-content: center; } .k-cards[data-n="1"] .card > svg { display: none; } .k-cards[data-n="1"] .card small { font-size: calc(52 * var(--k)); } .k-cards[data-n="2"] .card small, .k-cards[data-n="3"] .card small { font-size: calc(42 * var(--k)); }
+.k-page { flex: none; display: flex; align-items: center; justify-content: space-between; gap: calc(24 * var(--k)); padding: 0 calc(48 * var(--k)) calc(40 * var(--k)); font-size: calc(38 * var(--k)); color: var(--muted); font-weight: 700; }
+.k .btn { min-height: calc(124 * var(--k)); padding: 0 calc(52 * var(--k)); border: calc(4 * var(--k)) solid var(--violet); border-radius: calc(24 * var(--k)); background: var(--paper); color: var(--deep); font-weight: 800; font-size: calc(44 * var(--k)); }
+.k .btn svg { width: 1.2em; height: 1.2em; vertical-align: -.24em; } .k .btn[disabled] { border-color: var(--line); color: #8b95a3; } .k-top .btn { min-height: calc(110 * var(--k)); border-color: #fff; background: none; color: #fff; }
+.k-ask { flex: 1; min-height: 0; display: grid; grid-template-rows: auto auto minmax(0, 1fr); gap: calc(36 * var(--k)); padding: calc(48 * var(--k)); }
+.k-ask h2 { font-size: calc(68 * var(--k)); }
+.k-why { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(20 * var(--k)); font-size: calc(34 * var(--k)); font-weight: 700; text-align: center; }
+.k-why div { background: var(--tint); color: var(--deep); border-radius: calc(26 * var(--k)); padding: calc(26 * var(--k)) calc(12 * var(--k)); } .k-why svg { display: block; margin: 0 auto calc(10 * var(--k)); width: calc(104 * var(--k)); height: calc(104 * var(--k)); fill: currentColor; }
+.k-yn { display: grid; grid-auto-rows: minmax(0, 1fr); gap: calc(28 * var(--k)); min-height: 0; }
+.k .yn { border-radius: calc(36 * var(--k)); border: calc(8 * var(--k)) solid var(--violet); background: var(--paper); padding: 0 calc(64 * var(--k)); font-size: calc(150 * var(--k)); font-weight: 900; line-height: 1; }
+.k .yn small { display: block; font-size: calc(50 * var(--k)); font-weight: 700; margin-top: calc(14 * var(--k)); } .k .yn.si { background: var(--violet); color: #fff; }
+.k-turn { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto auto; gap: calc(40 * var(--k)); padding: calc(48 * var(--k)); background: var(--tint); }
+.paper { background: var(--paper); border-radius: calc(40 * var(--k)); overflow: hidden; display: flex; flex-direction: column; text-align: center; box-shadow: 0 calc(24 * var(--k)) calc(50 * var(--k)) calc(-28 * var(--k)) rgb(83 21 168 / .6);
+  -webkit-mask: radial-gradient(circle calc(34 * var(--k)) at 0 72%, #0000 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle calc(34 * var(--k)) at 100% 72%, #0000 98%, #000) right / 51% 100% no-repeat; mask: radial-gradient(circle calc(34 * var(--k)) at 0 72%, #0000 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle calc(34 * var(--k)) at 100% 72%, #0000 98%, #000) right / 51% 100% no-repeat; }
+.paper header { padding: calc(40 * var(--k)) calc(48 * var(--k)); font-size: calc(var(--fu) * var(--k)); font-weight: 800; }
+.paper div { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(26 * var(--k)); font-size: calc(52 * var(--k)); font-weight: 700; color: var(--muted); }
+.paper .num { font-size: calc(var(--f) * var(--k)); font-weight: 900; line-height: 1; white-space: nowrap; color: var(--ink); font-variant-numeric: tabular-nums; }
+.paper footer { height: 28%; border-top: calc(5 * var(--k)) dashed var(--line); display: grid; place-items: center; align-content: center; padding: 0 calc(60 * var(--k)); font-size: calc(46 * var(--k)); font-weight: 700; line-height: 1.25; }
+.chip { border: calc(4 * var(--k)) solid currentColor; border-radius: 99px; padding: calc(8 * var(--k)) calc(34 * var(--k)); font-weight: 700; font-size: calc(42 * var(--k)); color: var(--deep); white-space: nowrap; }
+.k .end { position: relative; overflow: hidden; text-align: center; min-height: calc(150 * var(--k)); font-size: calc(54 * var(--k)); } .k .end::before { content: ""; position: absolute; inset: 0; background: #d9cdff; transform-origin: left; } .k .end.run::before { animation: empty 8s linear forwards; } .k .end span { position: relative; }
+@keyframes empty { to { transform: scaleX(0); } }
+.k-msg { flex: 1; display: grid; place-content: center; justify-items: center; text-align: center; gap: calc(36 * var(--k)); padding: calc(60 * var(--k)); font-size: calc(58 * var(--k)); font-weight: 700; } .k-msg h2 { font-size: calc(120 * var(--k)); } .k-msg p:last-child { color: var(--muted); font-size: calc(44 * var(--k)); }
+@container scr (aspect-ratio > 1) {
+  .k { --k: min(100cqw / 1920, 100cqh / 1080); }
+  .k-top { padding: calc(24 * var(--k)) calc(56 * var(--k)) calc(26 * var(--k)); gap: calc(14 * var(--k)); } .k-top p { font-size: calc(32 * var(--k)); } .k-top h2 { font-size: calc(68 * var(--k)); } .k-steps { font-size: calc(28 * var(--k)); } .k-steps li { padding-top: calc(8 * var(--k)); border-top-width: calc(8 * var(--k)); }
+  .k-top .btn { min-height: calc(88 * var(--k)); font-size: calc(36 * var(--k)); }
+  .k-cards { grid-template-columns: repeat(6, 1fr); padding: calc(36 * var(--k)) calc(56 * var(--k)); } .k .card { grid-column: span 2; }
+  .k-cards[data-n="1"] .card { grid-column: 1 / -1; flex-direction: row; } .k-cards[data-n="2"] .card, .k-cards[data-n="4"] .card, .k-cards[data-n="5"] .card:nth-child(n+4) { grid-column: span 3; }
+  .k-cards[data-n="2"] .card, .k-cards[data-n="3"] .card { flex-direction: column; } .k-cards[data-n="2"] .card > i, .k-cards[data-n="3"] .card > i { width: auto; flex: 1; font-size: calc(140 * var(--k)); } .k-cards[data-n="2"] .card > span, .k-cards[data-n="3"] .card > span { flex: 1; align-self: stretch; display: flex; flex-direction: column; justify-content: center; } .k-cards[data-n="2"] .card > svg, .k-cards[data-n="3"] .card > svg { display: none; }
+  .k-cards[data-n="4"] .card > i, .k-cards[data-n="5"] .card > i, .k-cards[data-n="6"] .card > i { width: calc(170 * var(--k)); font-size: calc(54 * var(--k)); }
+  .k-cards[data-n="5"] .card > svg, .k-cards[data-n="6"] .card > svg { display: none; }
+  .card b { font-size: calc(var(--g) * var(--k)); } .card > span { padding: 0 calc(32 * var(--k)); } .card small { font-size: calc(32 * var(--k)); } .k-cards[data-n="1"] .card small, .k-cards[data-n="2"] .card small, .k-cards[data-n="3"] .card small { font-size: calc(40 * var(--k)); }
+  .k-page { padding: 0 calc(56 * var(--k)) calc(28 * var(--k)); font-size: calc(32 * var(--k)); } .k .btn { min-height: calc(100 * var(--k)); font-size: calc(38 * var(--k)); }
+  .k-ask { grid-template: auto minmax(0, 1fr) / 1.1fr 1fr; padding: calc(40 * var(--k)) calc(56 * var(--k)); gap: calc(32 * var(--k)) calc(48 * var(--k)); } .k-yn { grid-area: 1 / 2 / 3 / 3; } .k-ask h2 { font-size: calc(80 * var(--k)); } .k-why { align-self: end; }
+  .k .yn { font-size: calc(130 * var(--k)); }
+  .k-turn { grid-template: minmax(0, 1fr) auto / minmax(0, 1.9fr) minmax(0, 1fr); padding: calc(40 * var(--k)) calc(56 * var(--k)); gap: calc(28 * var(--k)) calc(44 * var(--k)); } .paper { grid-row: 1 / -1; } .paper footer { height: 28%; } .paper .num { font-size: calc(var(--f) * 1.2 * var(--k)); }
+  .k-turn .k-why { grid-template-columns: 1fr; align-self: stretch; grid-auto-rows: 1fr; } .k-turn .k-why div { display: flex; align-items: center; gap: calc(24 * var(--k)); text-align: start; font-size: calc(38 * var(--k)); padding: calc(16 * var(--k)) calc(30 * var(--k)); } .k-turn .k-why svg { margin: 0; flex: none; width: calc(90 * var(--k)); height: calc(90 * var(--k)); }
+}
+.k-turn .k-why div { background: var(--paper); }
+
+/* ===== Pantalla ===== */
+.d { --k: min(100cqw / 1920, 100cqh / 1080); position: absolute; inset: 0; display: grid; grid-template: calc(124 * var(--k)) minmax(0, 1fr) / minmax(0, 64fr) minmax(0, 36fr); line-height: 1.08; background: var(--paper); }
+.d-top { grid-column: 1 / -1; display: flex; align-items: center; gap: calc(36 * var(--k)); padding: 0 calc(48 * var(--k)); background: var(--violet); color: #fff; font-size: calc(46 * var(--k)); font-weight: 800; }
+.d-top em { margin-left: auto; font-style: normal; font-weight: 600; font-size: calc(38 * var(--k)); } .d-top time { font-size: calc(80 * var(--k)); font-weight: 900; font-variant-numeric: tabular-nums; }
+.d-top strong { background: #fff; color: var(--err); border-radius: 99px; padding: calc(8 * var(--k)) calc(28 * var(--k)); font-size: calc(34 * var(--k)); }
+.d-now { display: grid; grid-template-rows: minmax(0, 24fr) minmax(0, 43fr) minmax(0, 33fr); position: relative; }
+.d-now header { display: flex; align-items: center; justify-content: space-between; gap: calc(30 * var(--k)); padding: 0 calc(56 * var(--k)); font-size: calc(var(--fu) * var(--k)); font-weight: 900; }
+.d-now header .chip { flex: none; color: var(--ink); background: #fff; border-color: #fff; font-size: calc(40 * var(--k)); }
+.d-now .num { align-self: center; padding: 0 calc(56 * var(--k)); font-size: calc(var(--f) * var(--k)); font-weight: 900; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.d-now .to { display: flex; align-items: center; gap: calc(40 * var(--k)); padding: 0 calc(56 * var(--k)); background: color-mix(in srgb, var(--c) 13%, white); font-weight: 900; } .d-now .to b { font-size: calc(var(--p) * var(--k)); white-space: nowrap; font-weight: inherit; }
+.d-now .to svg { flex: none; width: calc(170 * var(--k)); height: calc(170 * var(--k)); fill: var(--c); } .d-now .to small { display: block; font-size: calc(52 * var(--k)); font-weight: 700; margin-top: calc(6 * var(--k)); }
+.d-now.pulse::after { content: ""; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 calc(14 * var(--k)) var(--c); animation: ring 1s ease-in-out 6 forwards; }
+@keyframes ring { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
+.d-idle { grid-column: 1 / -1; grid-row: 2 / -1; display: flex; flex-direction: column; justify-content: center; gap: calc(50 * var(--k)); padding: calc(56 * var(--k)); background: var(--wash); } .d-idle h2 { font-size: calc(170 * var(--k)); } .d-idle .k-why { font-size: calc(58 * var(--k)); } .d-idle .k-why div { padding: calc(40 * var(--k)) calc(24 * var(--k)); } .d-idle .k-why svg { width: calc(180 * var(--k)); height: calc(180 * var(--k)); }
+.d-list { display: grid; grid-template-rows: auto repeat(6, minmax(0, 1fr)); border-left: calc(4 * var(--k)) solid var(--line); overflow: hidden; }
+.d-list h3 { font-size: calc(50 * var(--k)); padding: calc(30 * var(--k)) calc(40 * var(--k)) calc(20 * var(--k)); }
+.d-list p { display: flex; align-items: center; gap: calc(22 * var(--k)); padding: 0 calc(40 * var(--k)) 0 calc(28 * var(--k)); border-top: calc(3 * var(--k)) solid var(--line); border-left: calc(18 * var(--k)) solid var(--c); font-size: calc(56 * var(--k)); font-weight: 900; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.d-list small { margin-left: auto; text-align: end; font-size: calc(36 * var(--k)); font-weight: 800; line-height: 1.2; } .d-list small em { display: block; font-style: normal; font-weight: 600; color: var(--muted); font-size: calc(28 * var(--k)); max-width: 9.5em; overflow: hidden; text-overflow: ellipsis; }
+@container scr (aspect-ratio <= 1) {
+  .d { --k: min(100cqw / 1080, 100cqh / 1920); grid-template: calc(130 * var(--k)) minmax(0, 52fr) minmax(0, 48fr) / minmax(0, 1fr); } .d-top em { display: none; } .d-top time { margin-left: auto; }
+  .d-now .num { font-size: calc(var(--f) * .87 * var(--k)); } .d-now .to b { font-size: calc(var(--q) * var(--k)); } .d-top { font-size: calc(42 * var(--k)); } .d-list p { font-size: calc(66 * var(--k)); } .d-list small { font-size: calc(42 * var(--k)); } .d-list small em { font-size: calc(34 * var(--k)); } .d-idle .k-why svg { width: calc(170 * var(--k)); height: calc(170 * var(--k)); } .d-list { border-left: 0; border-top: calc(4 * var(--k)) solid var(--line); } .d-idle h2 { font-size: calc(170 * var(--k)); } .d-idle .k-why { font-size: calc(42 * var(--k)); }
+  .d-list small em { max-width: 16em; }
+}
+
+/* ===== The staff app, full window, in Nextcloud's frame ===== */
+.nc { height: 100%; min-height: 640px; display: flex; flex-direction: column; background: var(--deep); font-size: 15px; line-height: 1.4; container: nc / inline-size; }
+.nc-top { height: 50px; flex: none; display: flex; align-items: center; gap: 14px; padding: 0 18px; color: #fff; font: 700 18px var(--head); background: linear-gradient(90deg, var(--deep), var(--violet)); }
+.nc-in { flex: 1; min-height: 0; margin: 0 8px 8px; border-radius: 14px; overflow: hidden; display: flex; background: var(--paper); }
+.nav { width: 236px; flex: none; background: var(--tint); padding: 10px 8px; overflow: auto; display: flex; flex-direction: column; gap: 2px; }
+.nav b { padding: 12px 10px 5px; font-size: 14px; }
+.nav button { width: 100%; min-height: 42px; display: flex; align-items: center; gap: 12px; padding: 0 10px; border: 0; border-radius: 8px; background: none; text-align: start; }
+.nav button:hover { background: #ded3ff; } .nav button[aria-current] { background: #cdbbfb; font-weight: 700; box-shadow: inset 3px 0 var(--violet); } .nav button span { margin-left: auto; background: var(--violet); color: #fff; font-size: 13px; font-weight: 800; border-radius: 99px; padding: 0 8px; }
+.pane { flex: 1; overflow: auto; padding: 20px 24px 24px; display: flex; flex-direction: column; gap: 18px; }
+.hd { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; } .hd h2 { font-size: 26px; } .hd p { color: var(--muted); } .hd > div:last-child { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.b { min-height: 40px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px; border: 0; border-radius: 8px; background: var(--tint); color: var(--deep); font-weight: 700; text-decoration: none; }
+.b:hover { background: #d9cdff; } .b.p { background: var(--violet); color: #fff; } .b.p:hover { background: #6c1bd9; } .b.t { background: none; padding: 0 9px; } .b.t:hover { background: var(--tint); } .b[disabled] { opacity: .6; cursor: default; }
+.pre { flex: none; display: inline-grid; place-items: center; min-width: 54px; min-height: 34px; padding: 0 8px; border-radius: 8px; font-weight: 900; }
+.figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); border: 1px solid var(--line); border-radius: 14px; } .figs div { padding: 12px 18px; color: var(--muted); border-left: 1px solid var(--line); } .figs div:first-child { border-left: 0; } .figs b { display: block; font-size: 30px; line-height: 1.1; font-weight: 900; color: var(--ink); }
+/* Atender */
+.desk { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(270px, 330px); gap: 20px; min-height: 0; } .desk > div { display: flex; flex-direction: column; gap: 14px; }
+.hero { flex: 1; min-height: 230px; border-radius: 18px; overflow: hidden; display: flex; flex-direction: column; background: color-mix(in srgb, var(--c) 9%, white); border: 2px solid var(--c); container-type: inline-size; }
+.hero header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 22px; font-size: 19px; font-weight: 800; } .hero header span:last-child { font-variant-numeric: tabular-nums; }
+.hero div { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 16px 22px; font-size: 18px; } .hero .num { font-size: min(14.5cqw, 170px); font-weight: 900; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.big { min-height: 88px; font-size: 25px; font-weight: 800; border-radius: 14px; } .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .desk .pair .b { min-height: 58px; font-size: 17px; }
+.box { border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; } .box h3 { font-size: 18px; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 8px; } .box h3 small { font: 600 14px var(--body); color: var(--muted); }
+.rows { list-style: none; margin: 0; padding: 0; } .rows li { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 8px; border-top: 1px solid var(--line); font-weight: 800; font-variant-numeric: tabular-nums; } .rows li.nx { background: var(--tint); border-radius: 8px; border-color: transparent; } .rows i { width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; font-style: normal; font-size: 13px; } .rows em { font-style: normal; font-size: 13px; color: var(--deep); } .rows small { margin-left: auto; font-weight: 600; color: var(--muted); font-size: 14px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 16px; align-content: start; } .cards.pick { flex: 1; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); grid-auto-rows: minmax(250px, 1fr); align-content: stretch; } .pick .tile > header { font-size: 22px; padding: 18px 20px; } .pick .tile > div { padding: 20px; display: flex; flex-direction: column; } .pick .win { flex: none; min-height: 76px; padding: 0 22px; font-size: 23px; } .pick .rows { flex: 1; overflow: hidden; } .pick .win small { font-size: 16px; } .pick .two { display: flex; gap: 28px; color: var(--muted); } .pick .two b { display: block; font-size: 44px; line-height: 1.05; font-weight: 900; color: var(--ink); }
+.cards.fit { grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); } .vl { list-style: none; margin: 0; padding: 0; } .vl li { display: flex; justify-content: space-between; gap: 12px; align-items: center; min-height: 42px; border-top: 1px solid var(--line); font-weight: 700; } .vl small { font-size: 14px; color: var(--muted); text-align: end; line-height: 1.2; } .tile header span:last-child { flex: none; }
+.cards.wide { grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); }
+.tile { border: 1px solid var(--line); border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; background: var(--paper); } .tile.sel { border-color: var(--violet); box-shadow: 0 0 0 2px var(--violet); }
+.tile > header { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 16px; font-size: 18px; font-weight: 800; line-height: 1.2; } .tile > header small { font-size: 14px; font-weight: 700; white-space: nowrap; }
+.tile > div { padding: 14px 16px; display: grid; gap: 10px; flex: 1; align-content: start; } .tile dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 5px 14px; } .tile dt { color: var(--muted); } .tile dd { margin: 0; font-weight: 700; text-align: end; } .tile footer { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 16px; }
+.win { display: flex; justify-content: space-between; align-items: center; min-height: 56px; padding: 0 16px; border: 0; border-radius: 10px; background: var(--tint); font-weight: 800; font-size: 17px; text-align: start; } .win:hover { background: #d9cdff; } .win small { font-weight: 700; font-size: 14px; color: var(--ok); } .win small.busy { color: var(--muted); }
+.vs { display: flex; flex-wrap: wrap; gap: 6px; } .vs > span { padding: 5px 12px; border-radius: 99px; background: var(--canvas); font-weight: 700; white-space: nowrap; }
+.new { border: 2px dashed #b9a4f2; background: var(--wash); color: var(--deep); border-radius: 16px; min-height: 160px; font-weight: 800; font-size: 17px; display: grid; place-content: center; justify-items: center; gap: 6px; } .new:hover { background: var(--tint); } .new svg { width: 34px; height: 34px; }
+.shot { background: var(--canvas); padding: 18px; } .live { flex-flow: row wrap; } .live > .shot { flex: 5 1 380px; display: grid; align-content: center; } .live > section { flex: 3 1 300px; display: flex; flex-direction: column; } .live.up > .shot { flex: 0 1 330px; } .live.up > section { flex: 1 1 260px; } .live section > div { flex: 1; display: grid; gap: 14px; align-content: start; padding: 22px; } .live section > footer { padding: 0 22px 22px; } .live section h3 { font-size: 25px; } .live dl { grid-template-columns: 1fr; gap: 3px; } .live dt { margin-top: 10px; } .live dd { text-align: start; font-size: 17px; overflow-wrap: anywhere; } .us { display: flex; flex-wrap: wrap; gap: 6px 16px; } .us span::before { content: ""; display: inline-block; width: 13px; height: 13px; border-radius: 4px; background: var(--c); margin-right: 7px; vertical-align: -1px; } .shot .scr { width: 100%; }
+.okk { color: var(--ok); } .bad { color: var(--err); }
+/* The editor */
+.side { width: 372px; flex: none; border-left: 1px solid var(--line); display: flex; flex-direction: column; } .side > header { display: flex; justify-content: space-between; align-items: center; padding: 16px 18px 8px; } .side h2 { font-size: 21px; } .side > div { flex: 1; overflow: auto; padding: 4px 18px 18px; display: flex; flex-direction: column; gap: 14px; } .side h3 { font-size: 17px; margin-top: 4px; } .side > footer { padding: 12px 18px; border-top: 1px solid var(--line); display: flex; align-items: center; gap: 12px; background: var(--paper); }
+.f { display: grid; gap: 4px; font-size: 14px; color: var(--muted); font-weight: 600; } .f input, .f select, textarea { width: 100%; min-height: 42px; padding: 6px 12px; border: 2px solid #858d99; border-radius: 8px; background: var(--paper); color: var(--ink); font-size: 16px; font-weight: 400; } .f input[type=range] { padding: 0; border: 0; accent-color: var(--violet); }
+.chk { display: flex; gap: 10px; align-items: center; min-height: 32px; } .chk input { width: 20px; height: 20px; accent-color: var(--violet); margin: 0; }
+.sw { display: grid; grid-template-columns: repeat(9, minmax(0, 38px)); gap: 6px; } .sw button, .sw label { aspect-ratio: 1; padding: 0; border-radius: 10px; border: 2px solid transparent; display: grid; place-items: center; } .sw button[aria-pressed=true] { box-shadow: 0 0 0 2px var(--paper), 0 0 0 5px var(--violet); } .sw label { border: 2px dashed #858d99; overflow: hidden; position: relative; } .sw input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.vrow { border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: grid; gap: 8px; } .tog { display: flex; flex-wrap: wrap; gap: 6px; } .tog button { min-height: 34px; padding: 0 12px; border-radius: 99px; border: 1px solid #858d99; background: var(--paper); font-size: 14px; font-weight: 700; } .tog button[aria-pressed=true] { background: var(--tint); border-color: var(--violet); color: var(--deep); }
+.prev { background: var(--wash); border-radius: 12px; padding: 12px; } .prev .scr { aspect-ratio: 984 / 230; background: none; border-radius: 0; } .prev .k { --k: calc(100cqw / 984); background: none; } .prev .card { flex: 1; }
+.code { font: 13.5px/1.5 ui-monospace, Consolas, monospace; background: var(--canvas); border-radius: 8px; padding: 10px 12px; overflow-wrap: anywhere; user-select: all; } .hint { background: var(--tint); border-radius: 12px; padding: 14px; display: grid; gap: 8px; font-size: 14.5px; } .hint h3 { margin: 0; }
+.good { color: var(--ok); font-weight: 700; display: inline-flex; gap: 6px; align-items: center; } .spin { width: 16px; height: 16px; border: 2.5px solid rgb(255 255 255 / .45); border-top-color: #fff; border-radius: 50%; animation: sp .8s linear infinite; } @keyframes sp { to { rotate: 1turn; } }
+/* Estadísticas */
+.st { flex: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 430px), 1fr)); gap: 18px; }
+.key { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14px; color: var(--muted); font-weight: 600; margin-bottom: 10px; } .key span::before { content: ""; display: inline-block; width: 11px; height: 11px; border-radius: 3px; background: var(--q); margin-right: 6px; }
+.hb { display: grid; grid-template-columns: minmax(90px, 30%) minmax(0, 1fr) 44px; gap: 8px 12px; align-items: center; } .hb > b { font-weight: 700; line-height: 1.2; } .hb > div { display: flex; gap: 2px; height: 20px; } .hb i { border-radius: 0; } .hb i:last-child { border-radius: 0 4px 4px 0; } .hb > span { font-weight: 800; font-variant-numeric: tabular-nums; } .hb h4 { grid-column: 1 / -1; margin: 6px 0 0; font-size: 14px; color: var(--muted); }
+.vb { display: flex; align-items: end; gap: clamp(2px, .8cqw, 14px); height: 190px; border-bottom: 1px solid var(--line); } .vb > div { flex: 1; display: flex; flex-direction: column; justify-content: end; align-items: center; height: 100%; } .vb > div > b { font-size: 13px; } .vb u { display: flex; flex-direction: column; gap: 2px; width: min(24px, 100%); text-decoration: none; } .vb u i:first-child { border-radius: 4px 4px 0 0; } .vx { display: flex; gap: clamp(2px, .8cqw, 14px); font-size: 13px; color: var(--muted); text-align: center; } .vx span { flex: 1; }
+i.s1 { background: var(--s1); } i.s2 { background: var(--s2); } i.s3 { background: var(--s3); }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; } th { text-align: end; font-size: 13px; font-weight: 700; color: var(--muted); line-height: 1.2; } th, td { padding: 9px 6px; border-bottom: 1px solid var(--line); text-align: end; } th:first-child, td:first-child { text-align: start; } td:first-child { font-weight: 700; } tfoot td { font-weight: 900; border: 0; } .scroll { overflow-x: auto; }
+@container nc (max-width: 1180px) { .side { width: 330px; } .nav { width: 210px; } }
+@container nc (max-width: 900px) { .nc-in { flex-direction: column; overflow: auto; } .nav { width: 100%; flex-direction: row; overflow-x: auto; padding: 6px; } .nav b { display: none; } .nav button { width: auto; flex: none; } .pane { overflow: visible; flex: none; padding: 16px; } .desk { grid-template-columns: minmax(0, 1fr); } .side { width: 100%; border-left: 0; border-top: 1px solid var(--line); } .side > div { overflow: visible; } .hero { min-height: 190px; } .live.up > .shot .scr { width: 220px; margin: 0 auto; } }
+
+.inst { display: grid; grid-template-columns: minmax(0, 23fr) minmax(0, 42fr) minmax(0, 72fr); gap: 20px; align-items: start; } .inst textarea { min-height: 210px; line-height: 1.6; resize: vertical; }
+.made { display: grid; gap: 8px; } .made > div { display: flex; align-items: center; gap: 14px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; } .made .vs { flex: none; } .made small { display: block; color: var(--muted); font-size: 14px; } .made > div > :last-child:not(:nth-child(2)) { margin-left: auto; } .made svg { width: 30px; height: 30px; margin: 0 12px; color: var(--violet); }
+.pvs { display: grid; grid-template-columns: 9fr 20fr; gap: 14px; align-items: start; }
+.duo { display: grid; gap: 24px; align-items: start; } #v-totem .duo { grid-template-columns: auto minmax(0, 1fr); } #v-pantalla .duo { grid-template-columns: minmax(0, 1fr) auto; margin-top: 16px; } .duo > div:not(.dev) { display: grid; gap: 18px; justify-items: start; } .duo .notes { width: 100%; }
+#kv { width: calc((100vh - 110px) * .5625); min-width: 340px; max-width: 480px; --r: .5625; --h: 900px; } #kh { width: 100%; --r: 1.6; --h: 620px; } #dh { width: 100%; --r: 1.7778; --h: 2000px; } #dv { width: calc((100vh - 190px) * .5625); min-width: 280px; max-width: 420px; --r: .5625; --h: 900px; }
+.imp { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 18px; } .imp ol { margin: 0; padding-left: 26px; display: grid; gap: 11px; } .imp li::marker { font-weight: 800; color: var(--violet); } .imp li span { display: block; color: var(--muted); }
+#ptext { white-space: pre-wrap; overflow-wrap: anywhere; font: 14.5px/1.6 ui-monospace, Consolas, monospace; margin: 16px 0 0; max-width: 110ch; }
+@media (max-width: 1000px) { .inst, #v-totem .duo, #v-pantalla .duo { grid-template-columns: minmax(0, 1fr); } #kv, #dv { width: min(100%, 420px); min-width: 0; margin: 0 auto; } }
+@media (prefers-reduced-motion: reduce) { .d-now.pulse::after { animation: none; } .spin { animation-duration: 3s; } }
+</style>
+</head>
+<body>
+<div class="bar"><h1>Rediseño de Tótem</h1><nav class="tabs" aria-label="Pantallas de la maqueta" id="tabs"></nav></div>
+<main>
+  <section id="v-instalacion" class="view"><div class="inst">
+    <div class="sheet"><h2>Equipos</h2><p>Lo que el instalador ya pregunta. Un sector por línea.</p><label class="f" for="sectors">Sectores</label><textarea id="sectors" rows="7" spellcheck="false"></textarea><label class="chk" style="margin-top:12px"><input type="checkbox" id="with" checked> Instalar Tótem</label></div>
+    <div class="sheet"><h2>Lo que queda listo</h2><p id="madehint"></p><div class="made" id="made"></div></div>
+    <div class="sheet" id="pvsheet"><h2>Así se ve al abrirlo</h2><p>Cambia los sectores y mira el resultado. Datos de ejemplo.</p><div class="pvs" id="pvs"></div></div>
+  </div></section>
+  <section id="v-totem" class="view"><div class="duo"><div class="dev" id="kv"><div class="scr"></div></div>
+    <div><div class="ctl" id="kctl"></div><div class="dev" id="kh"><div class="scr"></div></div>
+      <ul class="notes"><li><b>Tres pasos a la vista</b>La franja de arriba dice en qué paso va el paciente.</li><li><b>Usa toda la pantalla</b>Las tarjetas crecen o se reparten según cuántas unidades hay.</li><li><b>Letra oscura sobre blanco</b>El color queda en el bloque del prefijo, igual al del ticket.</li><li><b>Personas en espera y horario</b>Una unidad cerrada no se puede tocar.</li></ul></div></div></section>
+  <section id="v-pantalla" class="view"><div class="ctl" id="dctl"></div><div class="duo"><div><div class="dev" id="dh"><div class="scr"></div></div>
+      <ul class="notes"><li><b>Suena desde que se abre</b>Sin botón ni aviso. Se silencia en el propio televisor.</li><li><b>Tres datos, tres franjas</b>Unidad, número y ventanilla ocupan todo el alto.</li><li><b>Seis últimos llamados</b>Con su unidad, porque «Ventanilla 1» se repite en cada sector.</li></ul></div><div class="dev" id="dv"><div class="scr"></div></div></div></section>
+  <section id="v-personal" style="height:100%"><div class="nc"><div class="nc-top"><svg viewBox="8 4 48 50" width="30" height="32" aria-hidden="true"><path d="M32 12 45 23M32 12 19 23M45 23l-7 16M19 23l7 16M38 39H26M38 39l7 12M26 39l-7 12" fill="none" stroke="#fff" stroke-width="1.8" opacity=".6"/><path d="M11 33Q23 27 32 33T53 30" fill="none" stroke="#f28f36" stroke-width="2.4"/><path d="M32 6l1.6 4.4L38 12l-4.4 1.6L32 18l-1.6-4.4L26 12l4.4-1.6z" fill="#f28f36"/></svg>CESFAM de ejemplo</div>
+    <div class="nc-in"><nav class="nav" id="nav" aria-label="Tótem"></nav><div class="pane" id="pane"></div><aside class="side" id="side" hidden></aside></div></div></section>
+  <section id="v-mejoras" class="view"><div class="imp" id="imp"></div></section>
+  <section id="v-prompt" class="view"><div class="sheet"><h2>Prompt del rediseño</h2><p>El encargo completo para construirlo, en inglés como el código.</p><button type="button" class="b p" data-a="copy" data-v="ptext">Copiar el prompt</button><pre id="ptext">&lt;!-- SPDX-FileCopyrightText: 2026 APS Conecta --&gt;
+&lt;!-- SPDX-License-Identifier: AGPL-3.0-or-later --&gt;
+
+# Prompt: redesign of Tótem's screens and first set-up
+
+You are a senior product engineer on `APS-Conecta/totem`, a Nextcloud 34 app (PHP 8.2+, Vue 3, `@nextcloud/vue`). Redesign the kiosk, the waiting-room display and the staff app, and give a new centre a working set-up at install. The mock-up beside this file, `redesign.html`, is the visual reference: match it.
+
+Read first: `CONTEXT.md` (the glossary), ADR-0002, 0003, 0004, 0006, 0008 and 0009, `docs/threat-model.md`, `AGENTS.md`.
+
+## Rules that do not change
+
+1. **Light only.** Every screen is dark ink on a white or near-white surface, whatever the device's own setting. No black or near-black background anywhere, and no `prefers-color-scheme: dark` rule.
+2. **Any centre.** No sector, unidad or centre name in the code. The names come from the installer or from staff.
+3. **No patient data.** A turno is a number, a unidad and a time (ADR-0004).
+4. **Spanish on screen, in «tú»; English in code.** On screen a Servicio is a *Unidad* and a Box is a *Ventanilla*. The word is «Tótem», with its accent.
+5. **Brand through Nextcloud's variables.** No literal colour and no pixel font size in a style; a unidad's colour is data. Headings in Fraunces, everything else in Nunito Sans, both from the theme.
+6. **Fluid screens.** The kiosk and the display keep the `--k` unit and switch layout on aspect ratio (ADR-0006).
+7. Public addresses, routes, tables and the printing path stay as they are. A tótem without a network printer keeps printing from its browser.
+
+## Faults to fix
+
+| # | Fault | Where | Done when |
+|---|---|---|---|
+| F1 | A device in dark mode shows the kiosk and the display black with near-black letters. Their `RENDER_AS_BASE` layout does not write the enforced theme on `&lt;body&gt;`, so Nextcloud's dark media query wins. | `PageController::totem`, `display` | Both pages are light from first paint in a browser set to dark, with the brand's ink. Render through a layout that writes the enforced theme, with its chrome hidden. |
+| F2 | «Abrir tótem», «Abrir pantalla» and «SIGUIENTE» cannot be seen: they take `--color-primary-element-text`, which is white. | `staff.css` `.totem-link`, `WaitingList.vue` | They take the primary colour and reach 4.5:1. |
+| F3 | One unidad stretches over the whole kiosk, and `NcButton`'s inner text loses the bold. | `TotemView.vue` | The layout follows the number of unidades and names are bold. See «Tótem». |
+| F4 | The kiosk's footer shows the suite's product name, not the centre's. | `PageController::totem` | The centre's short name is shown. |
+| F5 | The display asks for a tap to turn its sound on, and says «Sonido y voz activados» meanwhile. | `DisplayView.vue` | Neither the button nor the caption exists. See «Sound». |
+| F6 | A pantalla address that does not exist says «Sin conexión con el servidor». | `DisplayView.vue`, `poll.js` | A 404 says «Esta pantalla no existe. Revisa la dirección en Tótem, Pantallas.» |
+| F7 | «Guardar» gives no sign that it is working and accepts a second press. | the four configuration forms | See «Saving». |
+| F8 | A patient learns that a unidad is closed only after choosing it and answering the question. | `ServicioService::forTotem`, `TotemView.vue` | The card shows its hours and cannot be chosen while closed. |
+| F9 | The menu and the browser tab say «Totem». | `appinfo/info.xml` (#218) | They say «Tótem»; the app id does not change. |
+
+## First set-up
+
+The installer already asks for the centre's sectores on «Equipos» and turns each into its full name («Sol» becomes «Sector Sol»). When Tótem is ticked, create:
+
+- **One unidad per sector**, with that full name, marked «Es un sector», active, 08:00 to 20:00, no daily quota.
+- **«Ventanilla 1» in each of those unidades.** Staff add more later.
+- **«Pantalla 1»**, showing every unidad, volume 100, woman's voice.
+- **«Tótem 1»**, offering every unidad, no network printer.
+
+Rules:
+
+- Tótem owns this: one `occ` command that takes the sector names. The Provisionador calls it in a step of its own, as `steps/estadistica.py` does for its app.
+- It runs only while Tótem holds no unidad, ventanilla, pantalla or tótem, and records that it ran. Nothing a person renamed or deleted ever comes back.
+- With no sector declared it still creates «Pantalla 1» and «Tótem 1».
+- **Prefix**: the first three letters of the name without «Sector», without accents («Sol» → `SOL`). When taken, keep the first two and try the later letters, then a digit. A numbered sector is `S1`, `S2`.
+- **Colour**: a sector named after a colour takes it (Verde, Azul, Rojo, Amarillo…). The rest take the next one of a fixed list. Every colour carries white or ink text at 4.5:1 or better.
+- **Length**: the installer accepts names up to 60 characters and a unidad 28. Raise the unidad's limit to 60. Each screen takes the largest size at which the name fits its card in one, two or more lines, so no name is cut.
+
+## Ventanillas belong to a unidad
+
+- A ventanilla has one unidad and may also help others, so it calls their turnos too.
+- Its name is unique inside its unidad, not in the centre: every sector has its «Ventanilla 1».
+- The console's picker and every list group or label ventanillas by unidad.
+- The spoken call already names the unidad first («Sector Sol, general 15. Dirígete a ventanilla 1.»). Only when a ventanilla calls for a unidad it helps does the place add its own: «Dirígete a ventanilla 1 de Sector Luna.»
+
+## Layout rules for every screen
+
+- **Use the whole screen.** Content is sized to the space it has, so no half of a screen is left empty and nothing floats in a corner. The 1100 px limit of the staff pane goes.
+- **One main thing per screen**, the largest, and one primary action.
+- **Colour has two jobs.** Violet is the app: header, primary action, selection. A unidad's colour is that unidad: its block on the kiosk, its band on the display and its tile in the staff app.
+- **Text on a unidad's colour** is white or ink, whichever reads better (`readableOn`). Everything a patient must read (names, numbers, ventanillas) is ink on white or on a pale tint.
+- Icons come from Material Design Icons, always with their word.
+
+## Screens
+
+### Tótem (1080×1920, 1920×1080, tablet 1280×800 and 800×1280)
+
+- **Header**, violet: the centre's name, the clock, the title, and three steps («Elige tu unidad», «Responde», «Retira tu ticket») lit up to the current one.
+- **Home.** «Toca la unidad a la que vienes». One white card per unidad: the prefix on a block of its colour, the name in bold ink, «3 en espera» and «Hasta las 20:00». The cards share all the space left:
+  - upright: one column; a single unidad gets one tall card with its block on top;
+  - across: one, two or three unidades in one row, with the block on top for two and three; four in two rows of two; five and six in two rows.
+  - Six to a page, then «Anterior» and «Siguiente» with «Página 1 de 2».
+- **Waiting count.** The public list of unidades gains one number per unidad: how many turnos wait today. It names nobody (ADR-0004); add it to `docs/threat-model.md`.
+- **Closed unidad.** Grey card with a lock: «Cerrada. Atiende de 08:00 a 20:00». Not tappable.
+- **Question.** The unidad in the header with «Volver». The question as it is today, three drawings (60 años o más, discapacidad, cuidas a alguien), and «Sí» and «No» at the same size with what each means: «Atención preferente», «Atención general». Across, the question is on the left and the answers on the right.
+- **Turno.** A paper ticket on a violet tint: the unidad on its colour, the number as large as the width allows, «Atención preferente» when it applies, «Retira tu ticket y espera tu llamado.» Beside it, what to do next. «Terminar» empties as the return home comes near.
+- **Refusal, no connection, not printed.** One sentence, one action, same surface.
+- Keep the double-tap guard, the idle return and the poll.
+
+### Pantalla (1920×1080 and 1080×1920)
+
+- **Header**, violet: the centre's name, the date and a large clock. A lost connection shows here as «Sin conexión», and nowhere else; the last calls stay on screen.
+- **Current call**, three bands that fill the height: the unidad on its colour, the number, and an arrow with the ventanilla on a pale tint of that colour. The number and the ventanilla read from ten metres.
+- **Últimos llamados.** Six rows that share the height: number, ventanilla and unidad.
+- **New call.** A frame in the unidad's colour pulses for six seconds (still under reduced motion).
+- **Before the first call.** «Espera aquí tu llamado» over the whole screen, with three drawings of what to do. No empty list.
+- No footer.
+
+### Sound
+
+- The display sounds from the moment it opens. There is no button, no message and no caption about sound. People turn it down or mute it on the television itself.
+- A browser blocks sound on a page nobody has touched, and a page cannot lift that by itself. So the set-up does it: «Pantallas» shows, for each one, the shortcut that opens Chrome in kiosk mode with `--autoplay-policy=no-user-gesture-required`, ready to copy, and the manual explains it. Tried in Chrome 156: without the option the page's sound stays suspended until a touch; with it, it runs from the start. A television's own browser takes no options, so the manual asks for a computer or a mini PC with Chrome.
+- The page still tries to start its sound when it opens and on any touch or key, without saying so.
+- `e2e/display-sound.spec.js`: with that shortcut the first call sounds with no touch; without it, the first touch anywhere is enough.
+
+### Staff app
+
+- **Menu.** *Operación*: Atender, with the number waiting, and Estadísticas. *Configuración*: Unidades y ventanillas, Pantallas, Tótems. «Ventanilla» and «Ventanillas» no longer sit in the same menu with one letter between them.
+- **Atender, choosing.** One tile per unidad: how many wait, the longest wait, its ventanillas as large buttons that say «Libre» or which turno they hold, and the next turnos.
+- **Atender, working.** Left: four figures (en espera, espera más larga, atendidos hoy, no se presentó), the turno in its unidad's colour filling the height with its timer, or, when none is held, the next one with the reason the app already gives (`NextCall::why`), the one large action, then «Llamar de nuevo» and «No se presentó». The order of calls does not change (`NextCall`: two preferentes for every general). Right: the whole waiting list and the last turnos of this ventanilla.
+- **Estadísticas.** The same counts as today (ADR-0007). Period and CSV in the title row, six figures, a column per day for a week or a month, a bar per unidad split into atendidos, no se presentó and sin atender, sectores apart, and the table.
+- **Unidades y ventanillas.** One tile per unidad: colour, prefix, hours, quota, state and its ventanillas. «+ Ventanilla» creates the next number at once. The editor shows the kiosk's card live, eight tested colours and any other, and for each ventanilla its name and «También atiende».
+- **Pantallas and Tótems.** Each one with a live, small view of what it shows, made with the same component as the real page, and «Editar», «Abrir» and «Copiar dirección».
+- **Editor.** The panel on the right, with «Guardar» always in view. On a window wider than 1180 px the first item of the section opens by itself, so the space is used and one click is saved.
+- **Phone.** The menu becomes a row, and the panels stack.
+
+### Saving
+
+- On press the button is disabled, keeps its label and shows the small spinner every APS app shares (APS-Conecta/.github#117), within 100 ms.
+- The answer updates the row in place; the list is not read again.
+- «Guardado.» appears beside the button. An error keeps what was typed.
+- A second press while saving sends nothing.
+
+## Checks
+
+- Every fault above has a test that fails before its fix.
+- `e2e/responsive.spec.js` covers the four kiosk sizes and two display sizes, with one, three and nine unidades, and a 60-character name: nothing leaves the screen or overlaps.
+- A browser set to dark gives the same colours as one set to light on every page.
+- Text reaches 4.5:1 (3:1 at 24 px bold and over); touch targets on the kiosk are at least 96 design pixels.
+- The first set-up run twice, or after a person deleted «Ventanilla 1», changes nothing.
+- `CONTEXT.md` (Servicio is «never seeded» today), ADR-0006 and ADR-0008 say what the app now does.
+
+## Out of scope
+
+Who may configure (ADR-0008), patient identification, server push (ADR-0002), a QR code for the turno.
+</pre></div></section>
+</main>
+<script>
+{
+const ICONS = {"AccountOff": "M12,4A4,4 0 0,1 16,8C16,9.95 14.6,11.58 12.75,11.93L8.07,7.25C8.42,5.4 10.05,4 12,4M12.28,14L18.28,20L20,21.72L18.73,23L15.73,20H4V18C4,16.16 6.5,14.61 9.87,14.14L2.78,7.05L4.05,5.78L12.28,14M20,18V19.18L15.14,14.32C18,14.93 20,16.35 20,18Z", "ArrowRightBold": "M4,15V9H12V4.16L19.84,12L12,19.84V15H4Z", "Bullhorn": "M12,8H4A2,2 0 0,0 2,10V14A2,2 0 0,0 4,16H5V20A1,1 0 0,0 6,21H8A1,1 0 0,0 9,20V16H12L17,20V4L12,8M21.5,12C21.5,13.71 20.54,15.26 19,16V8C20.53,8.75 21.5,10.3 21.5,12Z", "ChartBar": "M22,21H2V3H4V19H6V10H10V19H12V6H16V19H18V14H22V21Z", "Check": "M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z", "ChevronLeft": "M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z", "ChevronRight": "M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z", "Close": "M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z", "ContentCopy": "M19,21H8V7H19M19,5H8A2,2 0 0,0 6,7V21A2,2 0 0,0 8,23H19A2,2 0 0,0 21,21V7A2,2 0 0,0 19,5M16,1H4A2,2 0 0,0 2,3V17H4V3H16V1Z", "Desk": "M3 6H21C21.55 6 22 6.45 22 7C22 7.55 21.55 8 21 8V19H19V17H15V19H13V8H5V19H3V8C2.45 8 2 7.55 2 7C2 6.45 2.45 6 3 6M16 10.5V11H18V10.5C18 10.22 17.78 10 17.5 10H16.5C16.22 10 16 10.22 16 10.5M16 14.5V15H18V14.5C18 14.22 17.78 14 17.5 14H16.5C16.22 14 16 14.22 16 14.5Z", "Download": "M5,20H19V18H5M19,9H15V3H9V9H5L12,16L19,9Z", "HandHeart": "M20 17Q20.86 17 21.45 17.6T22.03 19L14 22L7 20V11H8.95L16.22 13.69Q17 14 17 14.81 17 15.28 16.66 15.63T15.8 16H13L11.25 15.33L10.92 16.27L13 17H20M16 3.23Q17.06 2 18.7 2 20.06 2 21 3T22 5.3Q22 6.33 21 7.76T19.03 10.15 16 13Q13.92 11.11 12.94 10.15T10.97 7.76 10 5.3Q10 3.94 10.97 3T13.31 2Q14.91 2 16 3.23M.984 11H5V22H.984V11Z", "HumanCane": "M18 12.24V22H17.06V12.24C17.06 12.09 17 12 16.93 11.89C16.84 11.8 16.74 11.76 16.62 11.76C16.47 11.76 16.36 11.8 16.27 11.89C16.18 12 16.14 12.1 16.14 12.24V13.16H15.23V12.5C14.53 12.33 13.9 12.04 13.35 11.63C12.8 11.22 12.34 10.74 11.96 10.19L11.61 11.39C11.5 11.81 11.5 12.24 11.5 12.68L11.5 13L11.5 13.33L13.35 15.94V22H11.5V17.34L9.82 15L9.65 18.25L6.86 22L5.38 20.87L7.77 17.64V12.68C7.77 12.15 7.82 11.63 7.91 11.11L8.25 9.54L6.86 10.32V13.63H5V9.23L10 6.4C10.29 6.26 10.59 6.18 10.91 6.18C11.23 6.18 11.54 6.27 11.83 6.44C12.15 6.62 12.39 6.88 12.57 7.23L13.31 8.8C13.6 9.38 14.04 9.87 14.64 10.26C15.23 10.65 15.89 10.85 16.62 10.85C17 10.85 17.32 11 17.6 11.24C17.88 11.5 18 11.83 18 12.24M12 2C13.11 2 14 2.9 14 4C14 5.11 13.11 6 12 6C10.9 6 10 5.11 10 4C10 2.9 10.9 2 12 2Z", "Lock": "M12,17A2,2 0 0,0 14,15C14,13.89 13.1,13 12,13A2,2 0 0,0 10,15A2,2 0 0,0 12,17M18,8A2,2 0 0,1 20,10V20A2,2 0 0,1 18,22H6A2,2 0 0,1 4,20V10C4,8.89 4.9,8 6,8H7V6A5,5 0 0,1 12,1A5,5 0 0,1 17,6V8H18M12,3A3,3 0 0,0 9,6V8H15V6A3,3 0 0,0 12,3Z", "Monitor": "M21,16H3V4H21M21,2H3C1.89,2 1,2.89 1,4V16A2,2 0 0,0 3,18H10V20H8V22H16V20H14V18H21A2,2 0 0,0 23,16V4C23,2.89 22.1,2 21,2Z", "MonitorEye": "M3 4V16H21V4H3M3 2H21C22.1 2 23 2.89 23 4V16C23 16.53 22.79 17.04 22.41 17.41C22.04 17.79 21.53 18 21 18H14V20H16V22H8V20H10V18H3C2.47 18 1.96 17.79 1.59 17.41C1.21 17.04 1 16.53 1 16V4C1 2.89 1.89 2 3 2M10.84 8.93C11.15 8.63 11.57 8.45 12 8.45C12.43 8.46 12.85 8.63 13.16 8.94C13.46 9.24 13.64 9.66 13.64 10.09C13.64 10.53 13.46 10.94 13.16 11.25C12.85 11.56 12.43 11.73 12 11.73C11.57 11.73 11.15 11.55 10.84 11.25C10.54 10.94 10.36 10.53 10.36 10.09C10.36 9.66 10.54 9.24 10.84 8.93M10.07 12C10.58 12.53 11.28 12.82 12 12.82C12.72 12.82 13.42 12.53 13.93 12C14.44 11.5 14.73 10.81 14.73 10.09C14.73 9.37 14.44 8.67 13.93 8.16C13.42 7.65 12.72 7.36 12 7.36C11.28 7.36 10.58 7.65 10.07 8.16C9.56 8.67 9.27 9.37 9.27 10.09C9.27 10.81 9.56 11.5 10.07 12M6 10.09C6.94 7.7 9.27 6 12 6C14.73 6 17.06 7.7 18 10.09C17.06 12.5 14.73 14.18 12 14.18C9.27 14.18 6.94 12.5 6 10.09Z", "OpenInNew": "M14,3V5H17.59L7.76,14.83L9.17,16.24L19,6.41V10H21V3M19,19H5V5H12V3H5C3.89,3 3,3.9 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V12H19V19Z", "Pencil": "M20.71,7.04C21.1,6.65 21.1,6 20.71,5.63L18.37,3.29C18,2.9 17.35,2.9 16.96,3.29L15.12,5.12L18.87,8.87M3,17.25V21H6.75L17.81,9.93L14.06,6.18L3,17.25Z", "PlayCircleOutline": "M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M10,16.5L16,12L10,7.5V16.5Z", "Plus": "M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z", "PrinterOutline": "M19 8C20.66 8 22 9.34 22 11V17H18V21H6V17H2V11C2 9.34 3.34 8 5 8H6V3H18V8H19M8 5V8H16V5H8M16 19V15H8V19H16M18 15H20V11C20 10.45 19.55 10 19 10H5C4.45 10 4 10.45 4 11V15H6V13H18V15M19 11.5C19 12.05 18.55 12.5 18 12.5C17.45 12.5 17 12.05 17 11.5C17 10.95 17.45 10.5 18 10.5C18.55 10.5 19 10.95 19 11.5Z", "SeatOutline": "M15,5V12H9V5H15M15,3H9A2,2 0 0,0 7,5V14H17V5A2,2 0 0,0 15,3M22,10H19V13H22V10M5,10H2V13H5V10M20,15H4V21H6V17H18V21H20V15Z", "TabletCellphone": "M3,4H20A2,2 0 0,1 22,6V8H18V6H5V18H14V20H3A2,2 0 0,1 1,18V6A2,2 0 0,1 3,4M17,10H23A1,1 0 0,1 24,11V21A1,1 0 0,1 23,22H17A1,1 0 0,1 16,21V11A1,1 0 0,1 17,10M18,12V19H22V12H18Z", "TicketConfirmationOutline": "M22 10V6C22 4.89 21.1 4 20 4H4C2.9 4 2 4.89 2 6V10C3.11 10 4 10.9 4 12S3.11 14 2 14V18C2 19.1 2.9 20 4 20H20C21.1 20 22 19.1 22 18V14C20.9 14 20 13.1 20 12S20.9 10 22 10M20 8.54C18.81 9.23 18 10.53 18 12S18.81 14.77 20 15.46V18H4V15.46C5.19 14.77 6 13.47 6 12C6 10.5 5.2 9.23 4 8.54L4 6H20V8.54M11 15H13V17H11M11 11H13V13H11M11 7H13V9H11Z", "ViewGridOutline": "M3 11H11V3H3M5 5H9V9H5M13 21H21V13H13M15 15H19V19H15M3 21H11V13H3M5 15H9V19H5M13 3V11H21V3M19 9H15V5H19Z", "WheelchairAccessibility": "M18.4,11.2L14.3,11.4L16.6,8.8C16.8,8.5 16.9,8 16.8,7.5C16.7,7.2 16.6,6.9 16.3,6.7L10.9,3.5C10.5,3.2 9.9,3.3 9.5,3.6L6.8,6.1C6.3,6.6 6.2,7.3 6.7,7.8C7.1,8.3 7.9,8.3 8.4,7.9L10.4,6.1L12.3,7.2L8.1,11.5C8,11.6 8,11.7 7.9,11.7C7.4,11.9 6.9,12.1 6.5,12.4L8,13.9C8.5,13.7 9,13.5 9.5,13.5C11.4,13.5 13,15.1 13,17C13,17.6 12.9,18.1 12.6,18.5L14.1,20C14.7,19.1 15,18.1 15,17C15,15.8 14.6,14.6 13.9,13.7L17.2,13.4L17,18.2C16.9,18.9 17.4,19.4 18.1,19.5H18.2C18.8,19.5 19.3,19 19.4,18.4L19.6,12.5C19.6,12.2 19.5,11.8 19.3,11.6C19,11.3 18.7,11.2 18.4,11.2M18,5.5A2,2 0 0,0 20,3.5A2,2 0 0,0 18,1.5A2,2 0 0,0 16,3.5A2,2 0 0,0 18,5.5M12.5,21.6C11.6,22.2 10.6,22.5 9.5,22.5C6.5,22.5 4,20 4,17C4,15.9 4.3,14.9 4.9,14L6.4,15.5C6.2,16 6,16.5 6,17C6,18.9 7.6,20.5 9.5,20.5C10.1,20.5 10.6,20.4 11,20.1L12.5,21.6Z"};
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const plain = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const ic = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
+const sum = (l) => l.reduce((a, b) => a + b, 0);
+
+// ----- what the first set-up creates -----
+const NAMED = { verde: '#1b7f4b', azul: '#1f5fbf', rojo: '#c62828', amarill: '#f2c230', naranj: '#f0912b', morad: '#6b3fa0', lila: '#8a5cc2', celeste: '#7cc7ec', rosad: '#c2306b', cafe: '#7a4a2b', gris: '#5a6472' };
+const LIST = ['#1f5fbf', '#c2306b', '#1b7f4b', '#f2c230', '#0f7480', '#b34700', '#6b3fa0', '#5a6472'];
+const lum = (h) => sum([1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v, i) => (v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4) * [.2126, .7152, .0722][i]));
+const on = (h) => 1.05 / (lum(h) + .05) >= (lum(h) + .05) / (lum('#101828') + .05) ? '#fff' : '#101828';
+const paint = (c) => `background:${c};color:${on(c)}`;
+function prefixFor(name, taken) {
+  const w = plain(name).replace(/[^a-z0-9]/g, '').toUpperCase() || 'SEC';
+  if (/^\d+$/.test(w)) { return 'S' + w.slice(0, 3); }
+  const tries = [w.slice(0, 3), ...[...w.slice(3)].map((c) => w.slice(0, 2) + c), ...[2, 3, 4, 5, 6, 7, 8, 9].map((n) => w.slice(0, 2) + n)];
+  return tries.find((p) => !taken.includes(p)) || w.slice(0, 2) + taken.length;
+}
+const base = { opens: '08:00', closes: '20:00', quota: '', active: true };
+function setUp(text) {
+  const units = [], seen = new Set();
+  for (const line of text.split('\n')) {
+    const short = line.trim().replace(/\s+/g, ' ').replace(/^sector\b[\s:-]*/i, '').slice(0, 60);
+    if (!short || seen.has(plain(short))) { continue; }
+    seen.add(plain(short));
+    const named = Object.keys(NAMED).find((k) => plain(short).startsWith(k)), used = units.map((u) => u.color);
+    units.push({ id: units.length + 1, name: 'Sector ' + short, prefix: prefixFor(short, units.map((u) => u.prefix)), color: named ? NAMED[named] : LIST.find((c) => !used.includes(c)) || LIST[units.length % LIST.length], sector: true, ...base });
+  }
+  return { units, vents: units.map((u) => ({ id: u.id, unit: u.id, name: 'Ventanilla 1', helps: [] })), screens: [{ id: 1, name: 'Pantalla 1', units: [], volume: 100, voice: 'mujer' }], kiosks: [{ id: 1, name: 'Tótem 1', units: [], host: '', port: 9100 }] };
+}
+const MORE = [['Farmacia', 'FAR', '#0f7480'], ['Toma de Muestras', 'MUE', '#f2c230'], ['Vacunatorio', 'VAC', '#b34700'], ['SOME', 'SOM', '#5a6472'], ['Dental', 'DEN', '#6b3fa0'], ['Bodega de alimentos', 'BOD', '#7a4a2b'], ['Procedimientos', 'PRO', '#1f5fbf'], ['OIRS', 'OIR', '#c2306b'], ['Rayos', 'RAY', '#1b7f4b']].map(([name, prefix, color], i) => ({ id: 100 + i, name, prefix, color, ...base }));
+
+// ----- state -----
+const EXAMPLE = 'Sol\nLuna\nCordillera';
+let S = { text: EXAMPLE, on: true, ...setUp(EXAMPLE), turns: [], calls: [], next: 500, k: { set: 'inst', sit: 'ok', step: 'home', unit: null, turn: null, page: 0, run: false }, d: { sit: 'ok', pulse: false }, sec: 'atender', desk: null, sel: null, saving: false, saved: false, st: { kind: 'week', off: 0 } };
+const unit = (id) => S.units.find((u) => u.id === id) || MORE.find((u) => u.id === id);
+const vent = (id) => S.vents.find((v) => v.id === id);
+const label = (t) => `${unit(t.unit).prefix}-${t.pref ? 'P' : 'G'}-${String(t.seq).padStart(3, '0')}`;
+const inLine = (u) => S.turns.filter((t) => t.unit === u && t.state === 'waiting').length;
+function issue(u, pref, ago = 0) { const seq = Math.max(0, ...S.turns.filter((t) => t.unit === u && t.pref === pref).map((t) => t.seq)) + 1, t = { id: S.next++, unit: u, pref, seq, ago, state: 'waiting' }; S.turns.push(t); return t; }
+const longest = (a, b) => b.ago - a.ago || a.id - b.id;
+// Which turno is next, as NextCall.php decides it: in each unidad two preferentes for every general, then the one that has waited longest.
+function next(units) {
+  return units.map((u) => { const w = S.turns.filter((t) => t.state === 'waiting' && t.unit === u).sort(longest), last = [...new Set([...S.calls].reverse().map((c) => c.turn))].map((id) => S.turns.find((t) => t.id === id)).filter((t) => t.unit === u).slice(0, 2), due = last.length === 2 && last.every((t) => t.pref); const t = w.find((x) => x.pref !== due) || w[0]; if (t) { t.why = t.pref ? (due ? 'no hay atención general en espera, sigue la preferente' : 'toca atención preferente') : due ? 'las 2 últimas llamadas fueron preferentes, toca atención general' : 'no hay atención preferente en espera'; } return t; }).filter(Boolean).sort(longest)[0];
+}
+const waiting = (v) => { const u = [v.unit, ...v.helps], n = next(u), w = S.turns.filter((t) => t.state === 'waiting' && u.includes(t.unit)).sort(longest); return n ? [n, ...w.filter((t) => t !== n)] : []; };
+function call(id) { const t = waiting(vent(id))[0]; if (!t) { return null; } Object.assign(t, { state: 'called', vent: id, at: Date.now() }); S.calls.push({ turn: t.id, vent: id }); S.d.pulse = true; return t; }
+function samples() {
+  S.turns = []; S.calls = []; const n = S.units.length, each = Math.ceil(8 / Math.max(1, n)) + 4;
+  S.units.forEach((u, i) => { for (let j = 0; j < each; j++) { issue(u.id, j % 2 === 1, Math.max(1, (each - j) * 5 - i)); } });
+  for (let c = 0; c < 8 && n; c++) { const t = call(S.vents[c % n].id); if (t) { t.state = c === 2 ? 'missed' : 'done'; } }
+  S.d.pulse = false;
+}
+const pick = (ids) => S.units.filter((u) => u.active && (!ids.length || ids.includes(u.id)));
+
+// ----- the kiosk -----
+// The largest size at which a name fits `w` design pixels, given how large it may be on one, two or three lines.
+const fit = (n, w, ...sizes) => Math.round(Math.max(...sizes.map((max, i) => Math.min(max, w * (i + 1) * (i ? .84 : .96) / (n.length * .56), w / (Math.max(...n.split(' ').map((x) => x.length)) * .6)))));
+const STEPS = ['Elige tu unidad', 'Responde', 'Retira tu ticket'];
+const head = (step, title, back) => `<div class="k-top"><p><span>CESFAM de ejemplo</span>${back ? `<button class="btn" data-a="khome">${ic('ChevronLeft')}Volver</button>` : '<time>10:24</time>'}</p>${title ? `<h2>${title}</h2>` : ''}${step < 0 ? '' : `<ol class="k-steps">${STEPS.map((s, i) => `<li class="${i <= step ? 'on' : ''}">${s}</li>`).join('')}</ol>`}</div>`;
+const why = (l) => `<div class="k-why">${l.map(([i, t]) => `<div>${ic(i)}${t}</div>`).join('')}</div>`;
+// The name's room and sizes by how many cards share the screen: upright, then across.
+const UP = { 1: [860, 130, 118, 104], 2: [510, 90, 88, 84], 3: [510, 90, 88, 76], 4: [570, 74, 70, 50], 5: [570, 70, 64, 44], 6: [570, 66, 58, 40], 7: [570, 62, 46, 33] };
+const ACROSS = { 1: [820, 140, 130, 110], 2: [810, 110, 100, 84], 3: [510, 88, 84, 70], 4: [480, 72, 66, 56], 5: [330, 54, 52, 50, 46, 38], 6: [330, 54, 52, 50, 46, 38], 7: [330, 54, 52, 48, 40, 34] };
+const card = (u, n, w, shut) => `<button class="card" data-a="kpick" data-v="${u.id}" style="--f:${fit(u.name, ...UP[n])};--g:${fit(u.name, ...ACROSS[n])};--w:${w}" ${shut ? 'disabled' : ''}><i style="${shut ? 'background:#dfe3e8;color:#485363' : paint(u.color)}">${esc(u.prefix)}</i><span><b>${esc(u.name)}</b><small>${shut ? `<span>Cerrada. Atiende de ${u.opens} a ${u.closes}</span>` : `<span>${inLine(u.id)} en espera</span><span>Hasta las ${u.closes}</span>`}</small></span>${ic(shut ? 'Lock' : 'ChevronRight')}</button>`;
+function home(all, k = {}) {
+  if (!all.length) { return `<div class="k">${head(0, 'Bienvenido')}<div class="k-msg"><h2>Aún no hay unidades</h2><p>Agrégalas en Tótem, Unidades y ventanillas.</p></div></div>`; }
+  const pages = Math.ceil(all.length / 6), p = Math.min(k.page || 0, pages - 1), now = all.slice(p * 6, p * 6 + 6), n = now.length;
+  return `<div class="k">${head(0, 'Toca la unidad a la que vienes')}<div class="k-cards" data-n="${n}">${now.map((u) => card(u, pages > 1 && n === 6 ? 7 : n, n < 4 ? 270 : 210, k.sit === 'closed' && u === all.at(-1))).join('')}</div>${pages > 1 ? `<div class="k-page"><button class="btn" data-a="kpage" data-v="${p - 1}" ${p ? '' : 'disabled'}>Anterior</button><span>Página ${p + 1} de ${pages}</span><button class="btn" data-a="kpage" data-v="${p + 1}" ${p < pages - 1 ? '' : 'disabled'}>Siguiente</button></div>` : ''}</div>`;
+}
+function kiosk() {
+  const k = S.k, all = k.set === 'one' ? pick([]).slice(0, 1) : k.set === 'nine' ? [...pick([]), ...MORE].slice(0, 9) : pick([]), u = unit(k.unit), t = S.turns.find((x) => x.id === k.turn);
+  if (k.sit === 'offline') { return `<div class="k">${head(-1, '')}<div class="k-msg"><h2>Sin conexión</h2><p>Acércate a SOME.</p><p>Reintentando…</p></div></div>`; }
+  if (k.step === 'ask' && u) { return `<div class="k">${head(1, esc(u.name), true)}<div class="k-ask"><h2>¿Tienes 60 años o más, una discapacidad o cuidas a una persona con discapacidad?</h2>${why([['HumanCane', '60 años o más'], ['WheelchairAccessibility', 'Discapacidad'], ['HandHeart', 'Cuidas a alguien']])}<div class="k-yn"><button class="yn si" data-a="kans" data-v="1">Sí<small>Atención preferente</small></button><button class="yn" data-a="kans" data-v="0">No<small>Atención general</small></button></div></div></div>`; }
+  if (k.step === 'turn' && u && t) { const n = label(t), bad = k.sit === 'print';
+    return `<div class="k">${head(2, '')}<div class="k-turn"><div class="paper"><header style="${paint(u.color)};--fu:${fit(u.name, 880, 84, 62, 50)}">${esc(u.name)}</header><div>Tu turno<span class="num" style="--f:${Math.min(178, 920 / (n.length * .64))}">${esc(n)}</span>${t.pref ? '<span class="chip">Atención preferente</span>' : ''}</div><footer>${bad ? '<span class="bad">No se pudo imprimir. Acércate a SOME.</span>' : 'Retira tu ticket y espera tu llamado.'}</footer></div>${why([['TicketConfirmationOutline', 'Guarda tu ticket'], ['SeatOutline', 'Espera en la sala'], ['MonitorEye', 'Mira la pantalla']])}<button class="btn end ${k.run ? 'run' : ''}" data-a="khome"><span>Terminar</span></button></div></div>`; }
+  return home(all, k);
+}
+
+// ----- the display -----
+const place = (c, t) => { const v = vent(c.vent); return !v ? ['Ventanilla', ''] : [v.name, v.unit === t.unit ? '' : unit(v.unit).name]; };
+function display(ids = [], d = {}) {
+  const rows = [], seen = new Set();
+  for (const c of [...S.calls].reverse()) { const t = S.turns.find((x) => x.id === c.turn); if (t && !seen.has(c.turn) && unit(t.unit) && (!ids.length || ids.includes(t.unit))) { seen.add(c.turn); rows.push([c, t, unit(t.unit)]); } }
+  const [c, t, u] = d.sit === 'idle' ? [] : rows[0] || [], day = new Date().toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long' });
+  const top = `<div class="d-top"><span>CESFAM de ejemplo</span>${d.sit === 'offline' ? '<strong>Sin conexión</strong>' : ''}<em>${day}</em><time>10:24</time></div>`;
+  const now = c ? `<div class="d-now ${d.pulse ? 'pulse' : ''}" style="--c:${u.color}" role="status"><header style="${paint(u.color)};--fu:${fit(u.name, t.pref ? 640 : 950, 120, 88, 54)}"><span>${esc(u.name)}</span>${t.pref ? '<span class="chip">Preferente</span>' : ''}</header><span class="num" style="--f:${Math.min(250, 1090 / (label(t).length * .64))}">${esc(label(t))}</span><div class="to">${ic('ArrowRightBold')}<span><b style="--p:${Math.min(150, 880 / (place(c, t)[0].length * .56))};--q:${Math.min(150, 730 / (place(c, t)[0].length * .56))}">${esc(place(c, t)[0])}</b>${place(c, t)[1] ? `<small>${esc(place(c, t)[1])}</small>` : ''}</span></div></div>`
+    : `<div class="d-idle"><h2>Espera aquí tu llamado</h2>${why([['TicketConfirmationOutline', 'Ten tu ticket a mano'], ['Bullhorn', 'Escucha el aviso'], ['ArrowRightBold', 'Ve a tu ventanilla']])}</div>`;
+  return `<div class="d">${top}${now}${!c ? '' : `<div class="d-list"><h3>Últimos llamados</h3>${rows.slice(1, 7).map(([a, b, x]) => `<p style="--c:${x.color}"><span>${esc(label(b))}</span><small>${esc(place(a, b)[0])}<em>${esc(place(a, b)[1] || x.name)}</em></small></p>`).join('')}</div>`}</div>`;
+}
+
+// ----- the staff app -----
+const NAV = [['Operación', [['atender', 'Atender', 'Desk'], ['stats', 'Estadísticas', 'ChartBar']]], ['Configuración', [['unidades', 'Unidades y ventanillas', 'ViewGridOutline'], ['pantallas', 'Pantallas', 'Monitor'], ['totems', 'Tótems', 'TabletCellphone']]]];
+const pre = (u) => `<span class="pre" style="${paint(u.color)}">${esc(u.prefix)}</span>`;
+const hd = (t, p, acts = '') => `<div class="hd"><div><h2>${t}</h2><p>${p}</p></div><div>${acts}</div></div>`;
+const figs = (l) => `<div class="figs">${l.map(([n, t]) => `<div><b>${n}</b>${t}</div>`).join('')}</div>`;
+const held = (id) => S.turns.find((t) => t.vent === id && ['called', 'busy'].includes(t.state));
+const names = (ids) => ids.length ? ids.map((i) => unit(i)?.name).filter(Boolean).join(', ') : 'Todas las unidades';
+const url = (kind, r) => `https://…/apps/totem/${kind}/${plain(r.name).replace(/[^a-z0-9]+/g, '_')}`;
+
+const row = (t, first) => `<li class="${first ? 'nx' : ''}"><i style="${paint(unit(t.unit).color)}">${t.pref ? 'P' : 'G'}</i>${esc(label(t))}${first ? '<em>Siguiente</em>' : ''}<small>${t.ago} min</small></li>`;
+function atender() {
+  const v = vent(S.desk);
+  if (!v) { return hd('Elige tu ventanilla', 'Queda recordada en este equipo.') + `<div class="cards pick">${S.units.map((u) => `<article class="tile"><header style="${paint(u.color)}">${esc(u.name)}</header><div><p class="two"><span><b>${inLine(u.id)}</b>En espera</span><span><b>${Math.max(0, ...S.turns.filter((t) => t.unit === u.id && t.state === 'waiting').map((t) => t.ago))} min</b>Espera más larga</span></p>${S.vents.filter((x) => x.unit === u.id).map((x) => { const h = held(x.id); return `<button class="win" data-a="desk" data-v="${x.id}">${esc(x.name)}<small class="${h ? 'busy' : ''}">${h ? 'Atiende ' + esc(label(h)) : 'Libre'}</small></button>`; }).join('')}<ul class="rows">${waiting({ unit: u.id, helps: [] }).slice(0, 5).map((t, i) => row(t, !i)).join('')}</ul></div></article>`).join('')}</div>`; }
+  const cur = held(v.id), w = waiting(v), t = cur || w[0], mine = S.turns.filter((x) => x.vent === v.id), u = t ? unit(t.unit) : unit(v.unit);
+  const act = cur ? (cur.state === 'called' ? ['start', 'Iniciar atención'] : ['end', 'Finalizar atención']) : ['call', w.length ? 'Llamar siguiente' : 'No hay turnos en espera'];
+  return hd(`${esc(v.name)} · ${esc(unit(v.unit).name)}`, v.helps.length ? 'También atiende ' + esc(names(v.helps)) : 'Solo atiende su unidad', '<button class="b" data-a="desk" data-v="0">Cambiar ventanilla</button>')
+    + `<div class="desk"><div>${figs([[w.length, 'En espera'], [Math.max(0, ...w.map((x) => x.ago)) + ' min', 'Espera más larga'], [mine.filter((x) => x.state === 'done').length, 'Atendidos hoy'], [mine.filter((x) => x.state === 'missed').length, 'No se presentó']])}
+    <div class="hero" style="--c:${u.color}"><header style="${paint(u.color)}"><span>${cur ? (cur.state === 'called' ? 'Llamado' : 'En atención') : t ? 'Siguiente' : 'Sin turnos'}</span><span id="clock">${cur ? clock(cur) : ''}</span></header><div>${t ? `<span class="num">${esc(label(t))}</span><span>${esc(u.name)} · ${t.pref ? '<b>Atención preferente</b>' : 'Atención general'}${cur ? '' : ` · Espera hace ${t.ago} min`}</span>${cur ? '' : `<span>Por qué: ${t.why}.</span>`}` : '<span>Los turnos nuevos aparecen aquí solos.</span>'}</div></div>
+    <button class="b p big" data-a="${act[0]}" ${t ? '' : 'disabled'}>${act[1]}</button><div class="pair"><button class="b" data-a="recall" ${cur?.state === 'called' ? '' : 'disabled'}>${ic('Bullhorn')}Llamar de nuevo</button><button class="b" data-a="miss" ${cur?.state === 'called' ? '' : 'disabled'}>${ic('AccountOff')}No se presentó</button></div></div>
+    <div><div class="box" style="flex:1"><h3>En espera<small>${w.filter((x) => x.pref).length} preferente · ${w.filter((x) => !x.pref).length} general</small></h3><ul class="rows">${w.slice(0, 9).map((x, i) => row(x, !i && !cur)).join('') || '<li>Nadie en espera</li>'}</ul></div>
+    <div class="box"><h3>Tus últimos turnos</h3><ul class="rows">${mine.filter((x) => ['done', 'missed'].includes(x.state)).slice(-3).reverse().map((x) => `<li>${esc(label(x))}<small>${x.state === 'done' ? 'Atendido' : 'No se presentó'}</small></li>`).join('') || '<li>Aún no hay</li>'}</ul></div></div></div>`;
+}
+const clock = (t) => { const s = Math.max(0, Math.floor((Date.now() - t.at) / 1000)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+
+// Sample counts for the board, the same for a unidad and a day every time: [preferente, general, no se presentó, sin atender].
+function counted(u, d) {
+  const wd = d.getDay(); if (!wd || wd === 6 || d > new Date()) { return [0, 0, 0, 0]; }
+  const h = (u.id * 37 + d.getDate() * 53 + d.getMonth() * 11) % 40, all = 38 + h, p = Math.round(all * (.28 + h / 300));
+  return [p, all - p, 2 + h % 5, 1 + h % 3];
+}
+const cnt = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+const add = (a, b) => a.map((x, i) => x + b[i]);
+const total = (r) => r[0] + r[1];
+const stack = (r, max, dim) => [['s1', total(r) - r[2] - r[3], 'Atendidos'], ['s2', r[2], 'No se presentó'], ['s3', r[3], 'Sin atender']].map(([c, n, t]) => `<i class="${c}" title="${t}: ${n}" style="${dim}:${100 * n / max}%"></i>`);
+const cells = (r) => [r[0], r[1], total(r), total(r) - r[2] - r[3], r[2], r[3]].map((n) => `<td>${cnt(n)}</td>`).join('');
+function stats() {
+  const { kind, off } = S.st, d = new Date(); d.setHours(0, 0, 0, 0); let days = [];
+  if (kind === 'day') { d.setDate(d.getDate() + off); days = [d]; }
+  else if (kind === 'week') { d.setDate(d.getDate() - (d.getDay() + 6) % 7 + off * 7); days = [0, 1, 2, 3, 4, 5, 6].map((i) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + i)); }
+  else { const m = new Date(d.getFullYear(), d.getMonth() + off, 1), n = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate(); days = Array.from({ length: n }, (_, i) => new Date(m.getFullYear(), m.getMonth(), i + 1)); }
+  const f = (x, o) => x.toLocaleDateString('es-CL', o), long = { day: 'numeric', month: 'long' }, title = kind === 'day' ? f(days[0], { weekday: 'long', ...long }) : kind === 'week' ? `${days[0].getMonth() === days[6].getMonth() ? days[0].getDate() : f(days[0], long)} al ${f(days[6], long)}` : f(days[0], { month: 'long', year: 'numeric' });
+  const rows = S.units.map((u) => [u, days.map((x) => counted(u, x)).reduce(add, [0, 0, 0, 0])]), all = rows.map((r) => r[1]).reduce(add, [0, 0, 0, 0]), max = Math.max(1, ...rows.map((r) => total(r[1])));
+  const key = '<div class="key"><span style="--q:var(--s1)">Atendidos</span><span style="--q:var(--s2)">No se presentó</span><span style="--q:var(--s3)">Sin atender</span></div>';
+  const groups = [['Sectores', rows.filter((r) => r[0].sector)], ['Otras unidades', rows.filter((r) => !r[0].sector)]].filter((g) => g[1].length);
+  const per = days.map((x) => S.units.map((u) => counted(u, x)).reduce(add, [0, 0, 0, 0])), dmax = Math.max(1, ...per.map(total)) * 1.12;
+  return hd('Estadísticas', 'Cuentan tickets, nunca personas.', `<span class="seg">${[['day', 'Día'], ['week', 'Semana'], ['month', 'Mes']].map(([k, n]) => `<button data-a="stk" data-v="${k}" aria-pressed="${k === kind}">${n}</button>`).join('')}</span><button class="b t" data-a="sto" data-v="-1" aria-label="Período anterior">${ic('ChevronLeft')}</button><b>${title}</b><button class="b t" data-a="sto" data-v="1" aria-label="Período siguiente" ${off < 0 ? '' : 'disabled'}>${ic('ChevronRight')}</button><button class="b p">${ic('Download')}Descargar CSV</button>`)
+    + figs([[total(all), 'Tickets emitidos'], [all[0], 'Preferentes'], [all[1], 'Generales'], [total(all) - all[2] - all[3], 'Atendidos'], [all[2], 'No se presentó'], [all[3], 'Sin atender']].map(([n, t]) => [cnt(n), t]))
+    + (kind === 'day' ? '' : `<div class="box" style="container-type:inline-size"><h3>Por día<small>Tickets emitidos</small></h3>${key}<div class="vb">${per.map((r) => `<div>${total(r) && (kind === 'week' || total(r) === Math.max(...per.map(total))) ? `<b>${total(r)}</b>` : ''}<u style="height:${100 * total(r) / dmax}%">${stack(r, total(r) || 1, 'height').reverse().join('')}</u></div>`).join('')}</div><div class="vx">${days.map((x) => `<span>${kind === 'week' ? f(x, { weekday: 'short', day: 'numeric' }) : x.getDate() % 5 === 1 ? x.getDate() : ''}</span>`).join('')}</div></div>`)
+    + `<div class="st"><div class="box"><h3>Por unidad<small>Tickets emitidos</small></h3>${key}<div class="hb">${groups.map(([g, l]) => `<h4>${g}</h4>${l.map(([u, r]) => `<b>${esc(u.name)}</b><div>${stack(r, max, 'width').join('')}</div><span>${cnt(total(r))}</span>`).join('')}`).join('')}</div></div>
+    <div class="box"><h3>Detalle</h3><div class="scroll"><table><thead><tr><th>Unidad</th><th>Prefe&shy;rente</th><th>General</th><th>Total</th><th>Atendi&shy;dos</th><th>No se presentó</th><th>Sin atender</th></tr></thead><tbody>${rows.map(([u, r]) => `<tr><td>${esc(u.name)}</td>${cells(r)}</tr>`).join('')}</tbody><tfoot><tr><td>Total</td>${cells(all)}</tr></tfoot></table></div></div></div>`;
+}
+const unidades = () => hd('Unidades y ventanillas', 'Cada unidad tiene su color, su horario y sus propias ventanillas.', `<button class="b p" data-a="add">${ic('Plus')}Nueva unidad</button>`) + `<div class="cards fit">${S.units.map((u) => `<article class="tile ${S.sel === u.id ? 'sel' : ''}"><header style="${paint(u.color)}"><span>${esc(u.name)}</span><span>${esc(u.prefix)}</span></header><div><dl><dt>Horario</dt><dd>${u.opens} a ${u.closes}</dd><dt>Cupo diario</dt><dd>${esc(u.quota || 'Sin límite')}</dd><dt>Estado</dt><dd class="${u.active ? 'okk' : ''}">${u.active ? 'Activa' : 'Inactiva'}</dd></dl><ul class="vl">${S.vents.filter((v) => v.unit === u.id).map((v) => `<li>${esc(v.name)}${v.helps.length ? `<small>También ${esc(names(v.helps))}</small>` : ''}</li>`).join('')}</ul></div><footer><button class="b" data-a="edit" data-v="${u.id}">${ic('Pencil')}Editar</button><button class="b t" data-a="addvent" data-v="${u.id}">${ic('Plus')}Agregar ventanilla</button></footer></article>`).join('')}</div>`;
+const VOICE = { mujer: 'Voz de mujer', hombre: 'Voz de hombre', off: 'Solo tonos' };
+const shown = (ids) => `<span class="us">${(ids.length ? S.units.filter((u) => ids.includes(u.id)) : S.units).map((u) => `<span style="--c:${u.color}">${esc(u.name)}</span>`).join('')}</span>`;
+const live = (r, kind, tab, up, rows) => `<article class="tile live ${up ? 'up' : ''} ${S.sel === r.id ? 'sel' : ''}"><div class="shot"><div class="scr mini" style="--r:${up ? .5625 : 1.7778}">${up ? home(pick(r.units)) : display(r.units)}</div></div><section><div><h3>${esc(r.name)}</h3><dl>${rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}<dt>Dirección</dt><dd>${esc(url(kind, r))}</dd></dl></div><footer><button class="b p" data-a="edit" data-v="${r.id}">${ic('Pencil')}Editar</button><a class="b" href="#${tab}">${ic('OpenInNew')}Abrir</a><button class="b" data-a="copyurl" data-v="${esc(url(kind, r))}">${ic('ContentCopy')}Copiar dirección</button></footer></section></article>`;
+const pantallas = () => hd('Pantallas', 'Lo que muestra cada televisor ahora mismo.', `<button class="b" data-a="add">${ic('Plus')}Nueva pantalla</button>`) + `<div class="cards wide">${S.screens.map((r) => live(r, 'display', 'pantalla', false, [['Muestra', shown(r.units)], ['Aviso', `${VOICE[r.voice]}, volumen ${r.volume} %`]])).join('')}</div>`;
+const totems = () => hd('Tótems', 'Lo que ofrece cada equipo táctil ahora mismo.', `<button class="b" data-a="add">${ic('Plus')}Nuevo tótem</button>`) + `<div class="cards wide">${S.kiosks.map((r) => live(r, 'totem', 'totem', true, [['Ofrece', shown(r.units)], ['Impresora', r.host ? esc(`${r.host}:${r.port}`) + ', sin probar' : 'Imprime el navegador']])).join('')}</div>`;
+
+const list = () => ({ unidades: S.units, pantallas: S.screens, totems: S.kiosks }[S.sec]);
+const field = (id, l, v, x = '') => `<label class="f">${l}<input id="${id}" value="${esc(v)}" ${x}></label>`;
+const checks = (r) => `<div><h3>${S.sec === 'totems' ? 'Unidades que ofrece' : 'Unidades que muestra'}</h3><p class="f">Si no marcas ninguna, son todas.</p>${S.units.map((u) => `<label class="chk"><input type="checkbox" data-u="${u.id}" ${r.units.includes(u.id) ? 'checked' : ''}>${esc(u.name)}</label>`).join('')}</div>`;
+const preview = (u) => `<div class="prev"><div class="scr"><div class="k">${card(u, 5, 210)}</div></div></div>`;
+function side() {
+  const r = list()?.find((x) => x.id === S.sel); if (!r) { return ''; }
+  let body;
+  if (S.sec === 'unidades') {
+    body = `<div id="prev">${preview(r)}</div>${field('fname', 'Nombre', r.name, 'maxlength="60"')}<div class="pair">${field('fpre', 'Prefijo del ticket', r.prefix, 'maxlength="4"')}${field('fquota', 'Cupo diario', r.quota, 'inputmode="numeric" placeholder="Sin límite"')}</div><div class="f">Color<div class="sw">${LIST.map((c) => `<button type="button" data-a="tint" data-v="${c}" aria-label="Color ${c}" aria-pressed="${c === r.color}" style="background:${c}"></button>`).join('')}<label title="Otro color">${ic('Plus')}<input id="fcol" type="color" value="${r.color}" aria-label="Otro color"></label></div></div><div class="pair">${field('fop', 'Abre', r.opens, 'type="time"')}${field('fcl', 'Cierra', r.closes, 'type="time"')}</div><div><label class="chk"><input type="checkbox" id="fact" ${r.active ? 'checked' : ''}>Activa</label><label class="chk"><input type="checkbox" id="fsec" ${r.sector ? 'checked' : ''}>Es un sector (se cuenta aparte en Estadísticas)</label></div>
+    <h3>Ventanillas</h3>${S.vents.filter((v) => v.unit === r.id).map((v) => `<div class="vrow">${field('fv' + v.id, 'Nombre', v.name, `data-vent="${v.id}" maxlength="14"`)}${S.units.length > 1 ? `<div class="f">También atiende<div class="tog">${S.units.filter((u) => u.id !== r.id).map((u) => `<button type="button" data-a="help" data-v="${v.id}:${u.id}" aria-pressed="${v.helps.includes(u.id)}">${esc(u.name)}</button>`).join('')}</div></div>` : ''}</div>`).join('')}<button class="b" data-a="addvent" data-v="${r.id}">${ic('Plus')}Agregar ventanilla</button>`;
+  } else if (S.sec === 'pantallas') {
+    body = `${field('fname', 'Nombre', r.name, 'maxlength="32"')}${checks(r)}<label class="f">Volumen del aviso<input id="fvol" type="range" min="0" max="100" step="5" value="${r.volume}"></label><label class="f">Voz<select id="fvoi">${Object.entries(VOICE).map(([k, n]) => `<option value="${k}" ${k === r.voice ? 'selected' : ''}>${n}</option>`).join('')}</select></label><button class="b">${ic('PlayCircleOutline')}Probar aviso</button><div class="hint"><h3>Sonido desde el encendido</h3><p>En el equipo del televisor, abre Chrome con este acceso directo. La pantalla ocupa todo y suena sin tocarla.</p><div class="code" id="cmd">chrome --kiosk --autoplay-policy=no-user-gesture-required "${esc(url('display', r))}"</div><button class="b" data-a="copy" data-v="cmd">${ic('ContentCopy')}Copiar</button></div>`;
+  } else { body = `${field('fname', 'Nombre', r.name, 'maxlength="32"')}${checks(r)}<h3>Impresora</h3><div class="pair">${field('fhost', 'Dirección', r.host, 'placeholder="192.168.1.50"')}${field('fport', 'Puerto', r.port, 'type="number" min="9100" max="9109"')}</div><p class="f">Una impresora de tickets de 80 mm en la red del centro. Sin dirección, imprime el navegador del tótem.</p><button class="b" ${r.host ? '' : 'disabled'}>${ic('PrinterOutline')}Probar impresión</button>`; }
+  return `<header><h2>${esc(r.name)}</h2><button class="b t" data-a="close" aria-label="Cerrar">${ic('Close')}</button></header><div>${body}</div><footer><button class="b p" data-a="save" id="save">Guardar</button><span role="status" id="said">${S.saved ? `<span class="good">${ic('Check')}Guardado</span>` : ''}</span></footer>`;
+}
+
+// ----- improvements -----
+const IMP = [['Fallas que se corrigen', [['Fondo negro con letras casi negras', 'El tótem y la pantalla ignoraban el tema claro cuando el equipo estaba en modo oscuro.'], ['«Abrir tótem» y «Abrir pantalla» invisibles', 'Eran letras blancas sobre blanco. «SIGUIENTE» usaba el mismo color.'], ['Guardar sin respuesta', 'El botón muestra que está trabajando, se bloquea y al lado aparece «Guardado».'], ['Botón para activar el sonido', 'Se elimina: la pantalla suena desde que se abre.'], ['Dirección equivocada', 'Una pantalla que no existe ya no dice «Sin conexión».'], ['Nombre del centro', 'El tótem mostraba el nombre de la suite.'], ['«Tótem» con tilde', 'En el menú y en la pestaña.']]],
+['Primera instalación', [['Una unidad por sector', 'Con el nombre completo, como «Sector Sol», de 08:00 a 20:00.'], ['«Ventanilla 1» en cada unidad', 'Cada unidad numera las suyas, y se agregan las que falten.'], ['«Pantalla 1» y «Tótem 1»', 'Listos para abrir, con todas las unidades.'], ['Prefijo y color automáticos', 'Sin repetirse. Un sector con nombre de color toma ese color.'], ['Una sola vez', 'Solo si Tótem está vacío. Lo que se renombra o elimina no vuelve.']]],
+['Tótem y pantalla', [['Toda la pantalla se usa', 'Las tarjetas se reparten el espacio según cuántas unidades hay.'], ['Tres pasos a la vista', 'Elige tu unidad, responde, retira tu ticket.'], ['Dibujos en la pregunta', 'Para quien lee con dificultad.'], ['Personas en espera y horario', 'En cada unidad, antes de elegir.'], ['Unidad, número y ventanilla', 'Tres franjas que llenan la pantalla de la sala.'], ['Seis últimos llamados', 'Con su unidad, para distinguir cada Ventanilla 1.']]],
+['Aplicación del personal', [['Atender', 'Turno, cifras del día, espera y últimos turnos en una sola vista.'], ['Elegir ventanilla', 'Por unidad: si está libre y quiénes esperan.'], ['Unidades y ventanillas juntas', 'Con vista previa de la tarjeta y colores ya probados.'], ['Una ventanilla puede ayudar a otra unidad', 'Se marca en «También atiende».'], ['Pantallas y tótems en vivo', 'Se ve cada equipo sin ir a la sala.'], ['Estadísticas con gráficos', 'Los mismos datos de hoy, por unidad y por día.']]]];
+
+// ----- drawing -----
+const TABS = [['instalacion', 'Instalación'], ['totem', 'Tótem'], ['pantalla', 'Pantalla'], ['personal', 'App del personal'], ['mejoras', 'Mejoras'], ['prompt', 'Prompt']];
+const seg = (name, key, now, opts) => `<span class="seg"><span>${name}</span>${opts.map(([v, l]) => `<button type="button" data-a="set" data-k="${key}" data-v="${v}" aria-pressed="${v === now}">${l}</button>`).join('')}</span>`;
+let timer = null;
+const both = (a, b, html) => { for (const id of [a, b]) { $(id).firstElementChild.innerHTML = html; } };
+function drawKiosk() {
+  $('kctl').innerHTML = seg('Unidades', 'k.set', S.k.set, [['inst', 'Las instaladas'], ['one', 'Una'], ['nine', 'Nueve']]) + seg('Situación', 'k.sit', S.k.sit, [['ok', 'Normal'], ['closed', 'Unidad cerrada'], ['print', 'Sin impresión'], ['offline', 'Sin conexión']]);
+  both('kv', 'kh', kiosk()); clearTimeout(timer); if (S.k.step === 'turn' && S.k.run) { timer = setTimeout(() => { ACT.khome(); }, 8000); }
+}
+function drawDisplay() {
+  $('dctl').innerHTML = `<button type="button" class="b p" data-a="dcall">${ic('Bullhorn')}Llamar siguiente</button>` + seg('Situación', 'd.sit', S.d.sit, [['ok', 'Con llamados'], ['idle', 'Antes del primero'], ['offline', 'Sin conexión']]);
+  both('dh', 'dv', display([], S.d)); S.d.pulse = false;
+}
+function drawStaff(keep) {
+  const n = S.turns.filter((t) => t.state === 'waiting').length, y = $('pane').scrollTop, z = $('side').children[1]?.scrollTop;
+  $('nav').innerHTML = NAV.map(([g, items]) => `<b>${g}</b>${items.map(([id, l, i]) => `<button data-a="sec" data-v="${id}" ${S.sec === id ? 'aria-current="page"' : ''}>${ic(i)}${l}${id === 'atender' && n ? `<span>${n}</span>` : ''}</button>`).join('')}`).join('');
+  $('pane').innerHTML = { atender, stats, unidades, pantallas, totems }[S.sec](); const s = side(); $('side').hidden = !s; $('side').innerHTML = s;
+  if (keep) { $('pane').scrollTop = y; if (s) { $('side').children[1].scrollTop = z || 0; } }
+}
+function drawInst() {
+  $('madehint').textContent = !S.on ? 'Tótem no se instala, así que no se crea nada.' : S.units.length ? 'Todo se puede renombrar, y se pueden agregar más.' : 'Sin sectores se crean solo la pantalla y el tótem.';
+  $('made').innerHTML = !S.on ? '' : S.units.map((u) => `<div>${pre(u)}<span><b>${esc(u.name)}</b><small>${u.opens} a ${u.closes}</small></span><span class="vs"><span>Ventanilla 1</span></span></div>`).join('') + `<div>${ic('Monitor')}<span><b>Pantalla 1</b><small>Muestra todas las unidades, con sonido y voz</small></span></div><div>${ic('TabletCellphone')}<span><b>Tótem 1</b><small>Ofrece todas las unidades</small></span></div>`;
+  $('pvsheet').hidden = !S.on; $('pvs').innerHTML = `<div class="scr mini" style="--r:.5625">${home(pick([]))}</div><div class="scr mini" style="--r:1.7778">${display()}</div>`;
+}
+function route() {
+  const id = TABS.some(([t]) => '#' + t === location.hash) ? location.hash.slice(1) : 'instalacion';
+  $('tabs').innerHTML = TABS.map(([t, n]) => `<a href="#${t}" ${t === id ? 'aria-current="page"' : ''}>${n}</a>`).join('');
+  for (const [t] of TABS) { $('v-' + t).hidden = t !== id; }
+  ({ instalacion: drawInst, totem: drawKiosk, pantalla: drawDisplay, personal: drawStaff }[id] || (() => {}))(); scrollTo(0, 0);
+}
+// What is typed in the editor, without saving it: the preview shows it.
+function typed() {
+  const v = (id) => $(id)?.value.trim(), r = { name: v('fname'), prefix: v('fpre')?.toUpperCase(), quota: v('fquota'), color: v('fcol'), opens: v('fop'), closes: v('fcl'), volume: $('fvol') && +v('fvol'), voice: v('fvoi'), host: v('fhost'), port: $('fport') && (+v('fport') || 9100) };
+  if ($('fact')) { r.active = $('fact').checked; r.sector = $('fsec').checked; }
+  const u = [...document.querySelectorAll('[data-u]')]; if (u.length) { r.units = u.filter((e) => e.checked).map((e) => +e.dataset.u); }
+  for (const k of ['name', 'prefix', 'opens', 'closes']) { if (!r[k]) { delete r[k]; } }
+  return Object.fromEntries(Object.entries(r).filter(([, x]) => x !== undefined && x !== null));
+}
+const copied = (el, text) => navigator.clipboard.writeText(text).then(() => { el.innerHTML = ic('Check') + 'Copiado'; }, () => { el.textContent = 'No se pudo copiar: selecciónalo'; });
+const cur = () => held(S.desk);
+const ACT = {
+  set(v, el) { const [o, k] = el.dataset.k.split('.'); S[o][k] = v; if (o === 'd') { drawDisplay(); return; } S.k.step = 'home'; S.k.page = 0; S.k.run = false; if (v === 'print' && S.units[0]) { const u = S.units[0].id; Object.assign(S.k, { step: 'turn', unit: u, turn: issue(u, false).id }); } drawKiosk(); },
+  kpick(v) { Object.assign(S.k, { step: 'ask', unit: +v }); drawKiosk(); }, khome() { Object.assign(S.k, { step: 'home', page: 0, run: false }); drawKiosk(); }, kpage(v) { S.k.page = +v; drawKiosk(); }, kans(v) { Object.assign(S.k, { step: 'turn', turn: issue(S.k.unit, v === '1').id, run: true }); drawKiosk(); },
+  dcall() { const v = S.vents.map((x) => [x, waiting(x)[0]]).filter(([, t]) => t).sort((a, b) => b[1].ago - a[1].ago)[0]; if (v) { call(v[0].id).state = 'done'; } else { S.units.forEach((u) => issue(u.id, false)); } S.d.sit = 'ok'; drawDisplay(); },
+  sec(v) { S.sec = v; Object.assign(S, { sel: innerWidth > 1180 ? list()?.[0]?.id ?? null : null, saved: false }); drawStaff(); }, desk(v) { S.desk = +v || null; drawStaff(); },
+  call() { call(S.desk); drawStaff(); }, recall() { cur().at = Date.now(); S.calls.push({ turn: cur().id, vent: S.desk }); S.d.pulse = true; drawStaff(); }, start() { Object.assign(cur(), { state: 'busy', at: Date.now() }); drawStaff(); }, end() { cur().state = 'done'; drawStaff(); }, miss() { cur().state = 'missed'; drawStaff(); },
+  stk(v) { S.st = { kind: v, off: 0 }; drawStaff(true); }, sto(v) { S.st.off = Math.min(0, S.st.off + +v); drawStaff(true); },
+  edit(v) { S.sel = +v; S.saved = false; drawStaff(true); }, close() { S.sel = null; drawStaff(true); }, copyurl(v, el) { copied(el, v); }, copy(v, el) { copied(el, $(v).textContent); },
+  keep() { const r = list()?.find((x) => x.id === S.sel); if (r) { Object.assign(r, typed()); for (const e of document.querySelectorAll('[data-vent]')) { if (e.value.trim()) { vent(+e.dataset.vent).name = e.value.trim(); } } } },
+  addvent(v) { ACT.keep(); const u = +v, mine = S.vents.filter((x) => x.unit === u).map((x) => x.name); let n = 1; while (mine.includes('Ventanilla ' + n)) { n++; } S.vents.push({ id: S.next++, unit: u, name: 'Ventanilla ' + n, helps: [] }); drawStaff(true); },
+  help(v) { ACT.keep(); const [a, u] = v.split(':').map(Number), h = vent(a).helps; vent(a).helps = h.includes(u) ? h.filter((x) => x !== u) : [...h, u]; drawStaff(true); },
+  tint(v) { $('fcol').value = v; ACT.look(); },
+  look() { if (S.sec !== 'unidades' || S.sel === null) { return; } const c = $('fcol').value; $('prev').innerHTML = preview({ ...unit(S.sel), ...typed() }); document.querySelectorAll('.sw button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === c)); },
+  add() { const id = S.next++, l = list(); if (S.sec === 'unidades') { const used = l.map((u) => u.color); l.push({ id, name: 'Nueva unidad', prefix: prefixFor('Nueva', l.map((u) => u.prefix)), color: LIST.find((c) => !used.includes(c)) || LIST[0], sector: false, ...base }); S.vents.push({ id: S.next++, unit: id, name: 'Ventanilla 1', helps: [] }); } else { l.push({ id, units: [], ...(S.sec === 'pantallas' ? { name: 'Pantalla ' + (l.length + 1), volume: 100, voice: 'mujer' } : { name: 'Tótem ' + (l.length + 1), host: '', port: 9100 }) }); } S.sel = id; S.saved = false; drawStaff(true); },
+  save(v, b) { if (S.saving) { return; } S.saving = true; b.disabled = true; b.innerHTML = '<span class="spin"></span>' + b.textContent; $('said').textContent = ''; setTimeout(() => { S.saving = false; if ($('save') !== b) { return; } ACT.keep(); S.saved = true; drawStaff(true); }, 900); },
+};
+document.addEventListener('click', (e) => { const el = e.target.closest('[data-a]'); if (el && !el.disabled) { ACT[el.dataset.a](el.dataset.v, el); } });
+$('side').addEventListener('input', () => ACT.look());
+$('sectors').addEventListener('input', () => { S.text = $('sectors').value; Object.assign(S, setUp(S.text), { desk: null, sel: null }); Object.assign(S.k, { step: 'home', page: 0, run: false }); samples(); drawInst(); });
+$('with').addEventListener('change', () => { S.on = $('with').checked; drawInst(); });
+addEventListener('hashchange', route);
+setInterval(() => { const t = S.desk && cur(); if (t && $('clock')) { $('clock').textContent = clock(t); } }, 1000);
+$('imp').innerHTML = IMP.map(([h, l]) => `<div class="sheet"><h2>${h}</h2><ol>${l.map(([t, d]) => `<li><b>${t}</b><span>${d}</span></li>`).join('')}</ol></div>`).join('');
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => S);
+const start = (kept) => { if (kept?.st) { S = kept; S.saving = false; } else { samples(); } $('sectors').value = S.text; $('with').checked = S.on; route(); };
+if (hot?.ready) { hot.ready(start); } else { start(hot?.data); }
+}
+</script>
+</body>
+</html>
