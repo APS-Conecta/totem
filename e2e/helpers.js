@@ -56,7 +56,8 @@ async function call(page, method, url, body) {
 }
 
 // Each worker counts its prefixes up from a number of its own: Playwright starts worker 0, 1, … in that order, so
-// 4000 per index keeps their ranges apart, and the clock's seconds keep a later run off an earlier run's prefixes.
+// 4000 per index keeps their ranges apart within a run. The clock's seconds only make a clash with an earlier run on
+// the same instance unlikely.
 let prefixes = Math.floor(Date.now() / 1000) + 4000 * Number(process.env.TEST_WORKER_INDEX)
 
 /**
