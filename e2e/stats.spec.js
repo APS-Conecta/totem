@@ -9,7 +9,7 @@
 
 const { test, expect } = require('@playwright/test')
 const fs = require('node:fs')
-const { call, login, world } = require('./helpers')
+const { call, login, nextPrefix, world } = require('./helpers')
 
 function row(page, caption, name) {
 	return page
@@ -30,8 +30,7 @@ test.beforeEach(async ({ page }) => {
 	await call(page, 'PUT', `/apps/totem/servicios/${w.servicio.id}`, { ...w.servicio, isSector: true })
 	const run = sectorName.replace('Sector ', '')
 	otherName = `Vacunatorio ${run}`
-	const prefix = (w.prefix.startsWith('V') ? 'W' : 'V') + w.prefix.slice(1)
-	other = await call(page, 'POST', '/apps/totem/servicios', { name: otherName, prefix, color: '#6b46c1', opens: '00:00', closes: '23:59', dailyQuota: null })
+	other = await call(page, 'POST', '/apps/totem/servicios', { name: otherName, prefix: nextPrefix(), color: '#6b46c1', opens: '00:00', closes: '23:59', dailyQuota: null })
 
 	for (const [servicio, preferente] of [[w.servicio, true], [w.servicio, false], [w.servicio, false], [other, false]]) {
 		await call(page, 'POST', '/apps/totem/turnos', { servicioId: servicio.id, preferente })

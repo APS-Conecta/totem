@@ -55,9 +55,18 @@ async function call(page, method, url, body) {
 	}, [method, url, body])
 }
 
-// Counts each worker process's world() calls: the default prefix must differ per world, because cleanup
-// leaves the world's servicio stored (switched off) and the create refuses a prefix any stored servicio holds.
-let worlds = 0
+// Each worker counts its prefixes up from a number of its own: Playwright starts worker 0, 1, … in that order, so
+// 4000 per index keeps their ranges apart, and the clock's seconds keep a later run off an earlier run's prefixes.
+let prefixes = Math.floor(Date.now() / 1000) + 4000 * Number(process.env.TEST_WORKER_INDEX)
+
+/**
+ * A prefix no other servicio of the run holds. A spec that creates a servicio beside its world's asks for one here:
+ * a servicio stays stored (switched off) after its test, and the create refuses a prefix any stored one holds.
+ * It is 4 characters, a digit first, so it is never a word a spec chooses (`WWWW`).
+ */
+function nextPrefix() {
+	return (prefixes++ % (10 * 36 ** 3)).toString(36).toUpperCase().padStart(4, '0')
+}
 
 /**
  * `servicioName(run)` and `boxName` override the names (the servicio's must stay unique: it gets the run id;
@@ -77,8 +86,7 @@ async function world(page, { pantalla = { volume: 0, voice: 'off' }, servicioNam
 	// The worker's pid then the clock, concatenated: a sum lets a clock difference cancel the pid, and one
 	// run id must not name two worlds — the later create broke the unique slug index as a 500 (#184).
 	const run = (process.pid.toString(36) + Date.now().toString(36)).toUpperCase()
-	// Not the run's tail: a pid tail repeats one worker's prefix across its worlds, a clock tail ties the two first worlds.
-	prefix ??= process.pid.toString(36).toUpperCase().slice(-1) + (++worlds).toString(36).toUpperCase().padStart(3, '0')
+	prefix ??= nextPrefix()
 	const servicio = await call(page, 'POST', '/apps/totem/servicios', {
 		name: servicioName ? servicioName(run) : `Farmacia ${run}`,
 		prefix,
@@ -235,4 +243,4 @@ async function callNew(page, w) {
 	return turno.label
 }
 
-module.exports = { FEED, answerQuestion, call, callNew, chimes, kiosk, login, openDisplay, openQuestion, takeTurno, world }
+module.exports = { FEED, answerQuestion, call, callNew, chimes, kiosk, login, nextPrefix, openDisplay, openQuestion, takeTurno, world }

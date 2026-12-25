@@ -8,7 +8,7 @@
 // file is about the server path and its guards.
 
 const { test, expect } = require('@playwright/test')
-const { call, kiosk, login, takeTurno, world } = require('./helpers')
+const { call, kiosk, login, nextPrefix, takeTurno, world } = require('./helpers')
 
 const PRINTER = process.env.TOTEM_PRINTER_URL || 'http://127.0.0.1:9191'
 const ESC_POS_CUT = '\x1D\x56\x42\x03'
@@ -134,7 +134,7 @@ test('the default kiosk prints nothing on the server', async ({ browser }) => {
 test('a totem that lists unidades refuses a ticket for another one', async ({ page, browser }) => {
 	const other = await call(page, 'POST', '/apps/totem/servicios', {
 		name: `Otra ${w.prefix}`,
-		prefix: w.prefix.startsWith('Z') ? 'Y' + w.prefix.slice(1) : 'Z' + w.prefix.slice(1),
+		prefix: nextPrefix(),
 		color: '#6b46c1',
 		opens: '00:00',
 		closes: '23:59',
@@ -258,7 +258,7 @@ test.describe('on the totem screen', () => {
 	test('a totem only shows the unidades it offers', async ({ page, browser }) => {
 		const other = await call(page, 'POST', '/apps/totem/servicios', {
 			name: `Otra ${w.prefix}`,
-			prefix: w.prefix.startsWith('Z') ? 'Y' + w.prefix.slice(1) : 'Z' + w.prefix.slice(1),
+			prefix: nextPrefix(),
 			color: '#6b46c1',
 			opens: '00:00',
 			closes: '23:59',

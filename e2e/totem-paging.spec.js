@@ -4,7 +4,7 @@
 // back from the question, must not hand the next patient that page: the totem returns to the first one.
 
 const { test, expect } = require('@playwright/test')
-const { call, kiosk, login, takeTurno, world } = require('./helpers')
+const { call, kiosk, login, nextPrefix, takeTurno, world } = require('./helpers')
 
 let w
 let run
@@ -21,7 +21,7 @@ test.beforeEach(async ({ page }) => {
 	for (let n = 2; n <= 9; n++) {
 		extra.push(await call(page, 'POST', '/apps/totem/servicios', {
 			name: `Servicio ${n} ${run}`,
-			prefix: `${run.slice(-3)}${n}`,
+			prefix: nextPrefix(),
 			color: '#0b6e69',
 			opens: '00:00',
 			closes: '23:59',
@@ -92,7 +92,7 @@ test('the next patient after a ticket taken on the second page sees the first pa
 	try {
 		await turnToSecondPage(screen)
 		await takeTurno(screen, `Servicio 8 ${run}`, 'No')
-		await expect(screen.locator('.t-ticket')).toContainText(`${run.slice(-3)}8-G-001`)
+		await expect(screen.locator('.t-ticket')).toContainText(`${extra[6].prefix}-G-001`)
 
 		// The ticket screen counts down 8 seconds on its own, then gives the totem back.
 		await expectFirstPage(screen, { timeout: 12_000 })
