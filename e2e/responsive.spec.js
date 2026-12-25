@@ -104,7 +104,7 @@ test.describe('screens adapt to any size', () => {
 		await login(page)
 		await freePrefixAndBoxName(page)
 		// 28 characters, the longest a servicio name may be.
-		w = await world(page, { servicioName: (run) => ('Atención Odontológica ' + run).slice(0, 28), boxName: BOX, prefix: PREFIX })
+		w = await world(page, { servicioName: (run) => 'Atención Odontológica ' + run.slice(-6), boxName: BOX, prefix: PREFIX })
 		// A few calls so the display has a list; each display test calls its own current turno.
 		for (let i = 0; i < 4; i++) {
 			await call(page, 'POST', '/apps/totem/turnos', { servicioId: w.servicio.id, preferente: i % 2 === 0 })
