@@ -5,7 +5,7 @@ import { admin } from '../api.js'
 import { isGone, reasonFor } from './reason.js'
 
 /**
- * How the four configuration forms save, and what they say about it (SaveButton, FormOutcome). The view brings
+ * How the three configuration forms save, and what they say about it (SaveButton, FormOutcome). The view brings
  * `form` (its `id` is null until the record exists), `formOf(record)`, `load()`, and its records under the name
  * they have in `admin`.
  */
@@ -38,6 +38,18 @@ export default {
 		},
 
 		/**
+		 * Put a record the server answered in its list.
+		 *
+		 * @param plural the records' name in `admin` and in the view ("boxes")
+		 * @param stored
+		 */
+		putInList(plural, stored) {
+			// By name, then id, as the server lists them.
+			this[plural] = [...this[plural].filter((record) => record.id !== stored.id), stored]
+				.sort((a, b) => a.name.localeCompare(b.name, 'es') || a.id - b.id)
+		},
+
+		/**
 		 * Send the open form once and put the answer in the list. An answer that arrives once another record is
 		 * open changes the list only.
 		 *
@@ -45,8 +57,9 @@ export default {
 		 * @param record what to send, under its id (null creates it)
 		 * @param record.id
 		 * @param sentences what `reasonFor` says when the server gives no reason
+		 * @param saveRest sends what else the form holds, once the server has answered with the stored record
 		 */
-		async saveForm(plural, { id, ...body }, sentences) {
+		async saveForm(plural, { id, ...body }, sentences, saveRest = () => {}) {
 			// The disabled button stops a second press only once the page has redrawn.
 			if (this.saving) {
 				return
@@ -56,9 +69,8 @@ export default {
 			this.sending.push(sent)
 			try {
 				const stored = await admin[plural].save(id, body)
-				// By name, then id, as the server lists them.
-				this[plural] = [...this[plural].filter((record) => record.id !== stored.id), stored]
-					.sort((a, b) => a.name.localeCompare(b.name, 'es') || a.id - b.id)
+				this.putInList(plural, stored)
+				await saveRest(stored)
 				if (this.isOpen(sent)) {
 					this.form = this.formOf(stored)
 					this.isSaved = true
