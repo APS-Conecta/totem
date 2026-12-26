@@ -9,10 +9,10 @@
 // instance's name.
 //
 // Both are light on any device (docs/adr/0006-fluid-screens.md): Nextcloud's dark media theme, which a page of its base
-// layout takes from the device, does not reach them.
+// layout takes from the device, does not reach them. The staff pages follow Nextcloud's theme, which the suite enforces.
 
 const { test, expect } = require('@playwright/test')
-const { answerQuestion, call, callNew, kiosk, login, openDisplay, openQuestion, takeTurno, world } = require('./helpers')
+const { answerQuestion, call, callNew, issue, kiosk, login, onEachView, openDisplay, openQuestion, sidebarOf, takeTurno, world } = require('./helpers')
 
 const THEME = `
 	:root, body {
@@ -217,3 +217,40 @@ for (const [name, path] of [
 		expect(dark).toEqual(await look(browser, path(), 'light'))
 	})
 }
+
+/** What changes colour on the staff page when a browser set to dark is set to light: its elements, and the browser's own background there. */
+async function changedByTheDevice(page) {
+	const elements = await page.evaluateHandle(() => {
+		const probe = document.querySelector('.totem-staff').appendChild(document.createElement('div'))
+		probe.className = 'probe'
+		probe.style.backgroundColor = 'Canvas'
+		return [document.body, ...document.body.querySelectorAll('*')]
+	})
+	const colours = () => elements.evaluate((all) => all.map((element) => {
+		const { color, backgroundColor, backgroundImage, borderTopColor, borderBottomColor, outlineColor, boxShadow, fill } = getComputedStyle(element)
+		return `${element.tagName}.${element.className}: ${[color, backgroundColor, backgroundImage, borderTopColor, borderBottomColor, outlineColor, boxShadow.replace(/-?[\d.]+px/g, ''), fill].join(' ')}`
+	}))
+	const dark = await colours()
+	await page.emulateMedia({ colorScheme: 'light' })
+	const light = await colours()
+	await page.emulateMedia({ colorScheme: 'dark' })
+	return dark.filter((colour, i) => colour !== light[i])
+}
+
+test('the staff pages have the same colours in a browser set to dark, where Nextcloud enforces the light theme as the suite does', async ({ page }) => {
+	await issue(page, w, true)
+	await page.emulateMedia({ colorScheme: 'dark' })
+	// e2e/enforce-theme.php: Nextcloud's own `enforce_theme`, for this browser's requests alone.
+	await page.setExtraHTTPHeaders({ 'X-Enforce-Theme': 'light' })
+	await onEachView(page, w, async (view) => {
+		if (page.url().includes('/admin')) {
+			await expect(sidebarOf(page).locator('.totem-form')).toBeVisible()
+		}
+		expect(await changedByTheDevice(page), view).toEqual([])
+	})
+
+	await page.setExtraHTTPHeaders({})
+	await page.reload()
+	await expect(page.locator('.totem-box__work')).toBeVisible()
+	expect(await changedByTheDevice(page), 'without it, the page follows the device').toContainEqual(expect.stringMatching(/^MAIN/))
+})

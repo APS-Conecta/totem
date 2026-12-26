@@ -6,7 +6,7 @@
 			inside it would nest <ul> in <ul> (epidemiologia's ADR-0005). Each caption labels its own list
 			through aria-labelledby; it is not a heading, so the navigation adds no heading level.
 		-->
-		<NcAppNavigation aria-label="Tótem">
+		<component :is="isPhone ? MenuRow : NcAppNavigation" aria-label="Tótem">
 			<NcAppNavigationList
 				v-for="(group, index) in GROUPS"
 				:key="group"
@@ -45,7 +45,7 @@
 					Abrir tótem
 				</NcButton>
 			</template>
-		</NcAppNavigation>
+		</component>
 
 		<component :is="VIEWS[current]" :key="current" v-bind="viewProps" />
 	</NcContent>
@@ -54,7 +54,8 @@
 <script>
 import { loadState } from '@nextcloud/initial-state'
 import { generateUrl } from '@nextcloud/router'
-import { markRaw } from 'vue'
+import { useIsSmallMobile } from '@nextcloud/vue/composables/useIsMobile'
+import { h, markRaw } from 'vue'
 import NcAppNavigation from '@nextcloud/vue/components/NcAppNavigation'
 import NcAppNavigationCaption from '@nextcloud/vue/components/NcAppNavigationCaption'
 import NcAppNavigationItem from '@nextcloud/vue/components/NcAppNavigationItem'
@@ -93,6 +94,9 @@ const VIEWS = {
 	totems: markRaw(TotemsView),
 }
 
+/** On a phone, where Nextcloud hides its menu behind a button, the same entries are a row above the section. */
+const MenuRow = (attrs, { slots }) => h('nav', { ...attrs, class: 'totem-menu' }, [slots.default(), slots.footer()])
+
 /** The menu's number needs the queues in every section, so the staff app asks: 6 requests a minute per open page. */
 const OVERVIEW_EVERY = 10000
 
@@ -117,7 +121,8 @@ function initialSection() {
 
 export default {
 	name: 'StaffApp',
-	components: { NcAppNavigation, NcAppNavigationCaption, NcAppNavigationItem, NcAppNavigationList, NcButton, NcContent, NcCounterBubble, TabletCellphone },
+	components: { NcAppNavigationCaption, NcAppNavigationItem, NcAppNavigationList, NcButton, NcContent, NcCounterBubble, TabletCellphone },
+	setup: () => ({ MenuRow: markRaw(MenuRow), NcAppNavigation: markRaw(NcAppNavigation), isPhone: useIsSmallMobile() }),
 	data() {
 		return { GROUPS, ICONS, VIEWS, current: initialSection(), overview: null, offline: false }
 	},
@@ -148,6 +153,7 @@ export default {
 			if (section === 'box') {
 				this.readOverview()
 			}
+			this.$nextTick(this.showEntry)
 		},
 	},
 
@@ -156,6 +162,7 @@ export default {
 			this.current = section
 		})
 		this.readOverview()
+		this.showEntry()
 	},
 
 	beforeUnmount() {
@@ -169,6 +176,11 @@ export default {
 		},
 
 		urlFor,
+
+		/** Scrolls the row of a phone to the entry of the section showing. */
+		showEntry() {
+			this.$el.querySelector('.totem-menu [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' })
+		},
 
 		/** Ask for the overview at once and then on the timer, dropping an answer already on its way. */
 		readOverview() {

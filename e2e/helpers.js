@@ -358,7 +358,66 @@ async function callNew(page, w, preferente = false) {
 	return (await callNext(page, w, preferente)).label
 }
 
+/** The staff app's sections: the entry of each in the menu, its address and its title. */
+const SECTIONS = [
+	{ link: 'Atender', path: '/apps/totem/box', title: 'Elige tu ventanilla' },
+	{ link: 'Estadísticas', path: '/apps/totem/estadisticas', title: 'Estadísticas' },
+	{ link: 'Unidades y ventanillas', path: '/apps/totem/admin#servicios', title: 'Unidades y ventanillas' },
+	{ link: 'Pantallas', path: '/apps/totem/admin#pantallas', title: 'Pantallas' },
+	{ link: 'Tótems', path: '/apps/totem/admin#totems', title: 'Tótems' },
+]
+
+/**
+ * The staff app's menu.
+ *
+ * @param page
+ */
+const menu = (page) => page.getByRole('navigation', { name: 'Tótem' })
+
+/**
+ * The title of the section named `name`.
+ *
+ * @param page
+ * @param name
+ */
+const titleOf = (page, name) => page.getByRole('heading', { level: 2, name, exact: true }).first()
+
+/**
+ * Opens each view of the staff app in turn, then «Atender» with `w`'s ventanilla chosen, and runs `check` with
+ * its name. The instance needs a unidad, a pantalla and a tótem.
+ *
+ * @param page
+ * @param w
+ * @param check
+ */
+async function onEachView(page, w, check) {
+	for (const { link, path, title } of SECTIONS) {
+		await page.goto(path)
+		await page.reload()
+		await expect(titleOf(page, title)).toBeVisible()
+		await expect(page.locator('.totem-tile, .totem-stats__cols').first()).toBeVisible()
+		await check(link)
+	}
+	await chooseVentanilla(page, w)
+	await expect(page.locator('.totem-box__work')).toBeVisible()
+	await check('Atender, with a ventanilla')
+}
+
+/**
+ * Whether the text of `inner` ends inside `outer`, both locators.
+ *
+ * @param inner
+ * @param outer
+ */
+async function textInside(inner, outer) {
+	return inner.evaluate((element, container) => {
+		const range = document.createRange()
+		range.selectNodeContents(element)
+		return range.getBoundingClientRect().right <= container.getBoundingClientRect().right
+	}, await outer.elementHandle())
+}
+
 const sidebarOf = (page) => page.getByRole('complementary')
 const nameField = (page) => sidebarOf(page).getByLabel('Nombre', { exact: true })
 
-module.exports = { FEED, LIST, LONG_NAME, LONG_WORD, TURNOS, answerQuestion, call, callNew, callNext, chimes, chooseVentanilla, countChimes, countPrints, freeServicio, issue, kiosk, launchSoundBlocked, login, nameField, nextPrefix, openDisplay, openQuestion, pausedTotem, sidebarOf, takeTurno, tileOf, world }
+module.exports = { FEED, LIST, LONG_NAME, LONG_WORD, SECTIONS, TURNOS, answerQuestion, call, callNew, callNext, chimes, chooseVentanilla, countChimes, countPrints, freeServicio, issue, kiosk, launchSoundBlocked, login, menu, nameField, nextPrefix, onEachView, openDisplay, openQuestion, pausedTotem, sidebarOf, takeTurno, textInside, tileOf, titleOf, world }

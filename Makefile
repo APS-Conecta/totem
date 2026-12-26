@@ -61,6 +61,8 @@ instance-up:
 	# share each endpoint's #[UserRateLimit] / #[AnonRateLimit] budget and a burst of setup answers 429.
 	# tests/unit/Controller/SurfaceTest.php asserts the attributes; this throwaway instance ignores them.
 	$(OCC) config:system:set ratelimit.protection.enabled --value=false --type=boolean
+	# e2e/brand.spec.js asks for the enforced light theme request by request.
+	$(COMPOSE) exec --user www-data nextcloud cp custom_apps/totem/e2e/enforce-theme.php config/enforce-theme.config.php
 	# Restart AFTER enabling: Nextcloud's web workers cache the route collection
 	# and the enabled-app state in APCu (local, one hour), and `occ` runs in the
 	# CLI SAPI, which cannot invalidate it. The healthcheck's status.php already

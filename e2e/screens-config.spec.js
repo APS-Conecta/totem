@@ -6,7 +6,7 @@
 // server no more often than the real page, only while its section is open in a tab in view.
 
 const { test, expect } = require('@playwright/test')
-const { FEED, LIST, LONG_WORD, TURNOS, call, callNew, chimes, countChimes, countPrints, issue, kiosk, login, nextPrefix, openDisplay, sidebarOf, tileOf, world } = require('./helpers')
+const { FEED, LIST, LONG_WORD, TURNOS, call, callNew, chimes, countChimes, countPrints, issue, kiosk, login, nextPrefix, openDisplay, sidebarOf, textInside, tileOf, world } = require('./helpers')
 
 const screenOf = (page, name) => tileOf(page, name).locator('.totem-live__screen')
 
@@ -207,11 +207,6 @@ test.describe('with a pantalla and a tótem of its own', () => {
 			const long = await newUnidad(page, w.prefix + LONG_WORD.slice(4))
 			await call(page, 'PUT', `/apps/totem/pantallas/${w.screen.id}`, { ...w.screen, servicioIds: [long.id] })
 			await newTotem(page, [long.id])
-			const inside = (inner, outer) => inner.evaluate((element, container) => {
-				const range = document.createRange()
-				range.selectNodeContents(element)
-				return range.getBoundingClientRect().right <= container.getBoundingClientRect().right
-			}, outer)
 
 			for (const [section, name] of [['pantallas', w.screen.name], ['totems', totem.name]]) {
 				await openSection(page, section)
@@ -219,13 +214,13 @@ test.describe('with a pantalla and a tótem of its own', () => {
 				const tile = tileOf(page, name)
 				const fact = tile.locator('dd', { hasText: long.name })
 				await expect(fact).toBeVisible()
-				expect(await inside(fact, await tile.elementHandle()), section).toBe(true)
+				expect(await textInside(fact, tile), section).toBe(true)
 				expect(await page.locator('.totem-pane').evaluate((pane) => pane.scrollWidth - pane.clientWidth), section).toBe(0)
 
 				await tile.getByRole('button', { name: `Editar ${name}` }).click()
 				const choice = sidebarOf(page).locator('fieldset').getByText(long.name)
 				await expect(choice).toBeVisible()
-				expect(await inside(choice, await sidebarOf(page).locator('fieldset').elementHandle()), section).toBe(true)
+				expect(await textInside(choice, sidebarOf(page).locator('fieldset')), section).toBe(true)
 				expect(await sidebarOf(page).evaluate((sidebar) => sidebar.scrollWidth - sidebar.clientWidth), section).toBe(0)
 			}
 
