@@ -31,6 +31,20 @@ export function dayLabel(day) {
 }
 
 /**
+ * A day under its column: "lun 19" in a week; in a month the 1, 6, 11, 16, 21, 26 and 31, and nothing under the others.
+ *
+ * @param day
+ * @param kind
+ */
+export function dayTick(day, kind) {
+	const d = parse(day)
+	if (kind === 'week') {
+		return `${WEEKDAYS[d.getUTCDay()].slice(0, 3)} ${d.getUTCDate()}`
+	}
+	return d.getUTCDate() % 5 === 1 ? String(d.getUTCDate()) : ''
+}
+
+/**
  * What the arrows are moving over: "Semana del 19 al 25 de octubre de 2026".
  *
  * @param root0
