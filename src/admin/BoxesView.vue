@@ -49,9 +49,7 @@
 				<NcTextField v-model="form.name" label="Nombre" maxlength="14" />
 				<ServicioChecks v-model="form.servicioIds" legend="Atiende" :servicios="servicios" />
 				<FormOutcome :error="error" :notice="notice" />
-				<NcButton type="submit" variant="primary">
-					Guardar ventanilla
-				</NcButton>
+				<SaveButton label="Guardar ventanilla" :saving="saving" :saved="isSaved" />
 				<ConfirmDelete
 					v-if="form.id !== null"
 					:key="form.id"
@@ -70,19 +68,21 @@ import ConfigSection from './ConfigSection.vue'
 import ConfirmDelete from './ConfirmDelete.vue'
 import FormOutcome from './FormOutcome.vue'
 import ListNotice from './ListNotice.vue'
+import SaveButton from './SaveButton.vue'
 import ServicioChecks from './ServicioChecks.vue'
 import { admin, warnError } from '../api.js'
 import { isGone, reasonFor } from './reason.js'
+import withSaving from './withSaving.js'
 import withServicios from './withServicios.js'
 
 const blankForm = () => ({ id: null, name: '', servicioIds: [] })
 
 export default {
 	name: 'BoxesView',
-	components: { ConfigSection, ConfirmDelete, FormOutcome, ListNotice, NcButton, NcTextField, ServicioChecks },
-	mixins: [withServicios],
+	components: { ConfigSection, ConfirmDelete, FormOutcome, ListNotice, NcButton, NcTextField, SaveButton, ServicioChecks },
+	mixins: [withSaving, withServicios],
 	data() {
-		return { boxes: [], form: blankForm(), editing: false, error: '', notice: '', loaded: false, loadFailed: false }
+		return { boxes: [], form: blankForm(), editing: false, loaded: false, loadFailed: false }
 	},
 
 	computed: {
@@ -101,26 +101,16 @@ export default {
 	},
 
 	methods: {
-		async save() {
-			this.forgetOutcome()
-			const { id, ...body } = this.form
-			let stored
-			try {
-				stored = await admin.boxes.save(id, body)
-			} catch (error) {
-				this.error = await reasonFor(error, { gone: 'Esta ventanilla ya no existe.', fallback: 'No se pudo guardar la ventanilla.' })
-				if (isGone(error)) {
-					await this.load()
-				}
-				return
-			}
-			this.form = { ...stored, servicioIds: [...stored.servicioIds] }
-			this.notice = 'Guardado.'
-			await this.load()
+		save() {
+			return this.saveForm('boxes', this.form, { gone: 'Esta ventanilla ya no existe.', fallback: 'No se pudo guardar la ventanilla.' })
+		},
+
+		formOf(box) {
+			return { ...box, servicioIds: [...box.servicioIds] }
 		},
 
 		pick(box) {
-			this.form = { ...box, servicioIds: [...box.servicioIds] }
+			this.form = this.formOf(box)
 			this.editing = true
 			this.forgetOutcome()
 		},
@@ -134,11 +124,6 @@ export default {
 		closeForm() {
 			this.editing = false
 			this.forgetOutcome()
-		},
-
-		forgetOutcome() {
-			this.error = ''
-			this.notice = ''
 		},
 
 		async remove() {

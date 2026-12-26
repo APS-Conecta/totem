@@ -100,9 +100,7 @@
 					Es un sector
 				</NcCheckboxRadioSwitch>
 				<FormOutcome :error="error" :notice="notice" />
-				<NcButton type="submit" variant="primary">
-					Guardar unidad
-				</NcButton>
+				<SaveButton label="Guardar unidad" :saving="saving" :saved="isSaved" />
 			</form>
 		</template>
 	</ConfigSection>
@@ -115,17 +113,19 @@ import NcTextField from '@nextcloud/vue/components/NcTextField'
 import ConfigSection from './ConfigSection.vue'
 import FormOutcome from './FormOutcome.vue'
 import ListNotice from './ListNotice.vue'
+import SaveButton from './SaveButton.vue'
 import { admin, warnError } from '../api.js'
 import { contrastRatio, hasLegibleText, readableOn } from '../lib/color.js'
-import { isGone, reasonFor } from './reason.js'
+import withSaving from './withSaving.js'
 
 const blankForm = () => ({ id: null, name: '', prefix: '', dailyQuota: '', opens: '08:00', closes: '17:00', color: '#0b6e4f', active: true, isSector: false })
 
 export default {
 	name: 'ServiciosView',
-	components: { ConfigSection, FormOutcome, ListNotice, NcButton, NcCheckboxRadioSwitch, NcTextField },
+	components: { ConfigSection, FormOutcome, ListNotice, NcButton, NcCheckboxRadioSwitch, NcTextField, SaveButton },
+	mixins: [withSaving],
 	data() {
-		return { servicios: [], form: blankForm(), editing: false, error: '', notice: '', loaded: false, loadFailed: false }
+		return { servicios: [], form: blankForm(), editing: false, loaded: false, loadFailed: false }
 	},
 
 	computed: {
@@ -171,27 +171,9 @@ export default {
 			this.forgetOutcome()
 		},
 
-		forgetOutcome() {
-			this.error = ''
-			this.notice = ''
-		},
-
-		async save() {
-			this.forgetOutcome()
-			const { id, dailyQuota, ...rest } = this.form
-			let stored
-			try {
-				stored = await admin.servicios.save(id, { ...rest, dailyQuota: dailyQuota === '' ? null : Number(dailyQuota) })
-			} catch (error) {
-				this.error = await reasonFor(error, { gone: 'Esta unidad ya no existe.', fallback: 'No se pudo guardar la unidad.' })
-				if (isGone(error)) {
-					await this.load()
-				}
-				return
-			}
-			this.form = this.formOf(stored)
-			this.notice = 'Guardado.'
-			await this.load()
+		save() {
+			const { dailyQuota } = this.form
+			return this.saveForm('servicios', { ...this.form, dailyQuota: dailyQuota === '' ? null : Number(dailyQuota) }, { gone: 'Esta unidad ya no existe.', fallback: 'No se pudo guardar la unidad.' })
 		},
 
 		async load() {
