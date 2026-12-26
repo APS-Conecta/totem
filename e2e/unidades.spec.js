@@ -5,11 +5,32 @@
 // keeps «Guardar unidad» in view. On a wide window every configuration section opens its first item by itself.
 
 const { test, expect } = require('@playwright/test')
-const { call, login, world } = require('./helpers')
+const { call, login, nameField, sidebarOf, world } = require('./helpers')
 
-const sidebarOf = (page) => page.getByRole('complementary')
 const tileOf = (page, w) => page.getByRole('article', { name: w.servicio.name, exact: true })
 const saveButton = (page) => sidebarOf(page).locator('button[type="submit"]')
+
+/**
+ * Every editor opened from here on stays on its way in: the function returned ends the slide of the one that is open.
+ * NcAppSidebar gives its title the focus at that moment.
+ *
+ * @param page
+ */
+async function holdSlide(page) {
+	await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => {
+		const style = document.createElement('style')
+		style.textContent = '.slide-right-enter-active { transition-duration: 600s !important; }'
+		document.head.append(style)
+	}))
+	return async () => {
+		await expect.poll(() => sidebarOf(page).evaluate((sidebar) => {
+			const slide = sidebar.getAnimations()
+			slide.forEach((animation) => animation.finish())
+			return slide.length
+		})).toBeGreaterThan(0)
+		await expect(sidebarOf(page)).not.toHaveClass(/slide-right-enter/)
+	}
+}
 
 test.describe('a unidad', () => {
 	let w
@@ -46,7 +67,7 @@ test.describe('a unidad', () => {
 		await expect(block).toHaveText(w.prefix)
 		await expect(card).toContainText('Hasta las 23:59')
 
-		await sidebarOf(page).getByLabel('Nombre', { exact: true }).fill('Toma de Muestras de Niños')
+		await nameField(page).fill('Toma de Muestras de Niños')
 		await sidebarOf(page).getByLabel('Prefijo').fill('wwww')
 		await sidebarOf(page).getByRole('radio', { name: 'Amarillo' }).check()
 		await sidebarOf(page).getByLabel('Cierra').fill('13:45')
@@ -107,7 +128,7 @@ test.describe('a unidad', () => {
 	}
 })
 
-test.describe('the first item of a configuration section', () => {
+test.describe('the editor of a configuration section', () => {
 	const SECTIONS = { servicios: 'Unidades y ventanillas', pantallas: 'Pantallas', totems: 'Tótems' }
 	let w
 	let totem
@@ -162,4 +183,58 @@ test.describe('the first item of a configuration section', () => {
 			await expect(sidebarOf(page)).toHaveCount(0)
 		})
 	}
+
+	const NAME = 'Toma de Muestras de Niños'
+	const editButton = (page, section) => page.locator('.totem-pane').getByRole('button', {
+		name: { servicios: `Editar ${w.servicio.name}`, pantallas: w.screen.name, totems: totem.name }[section],
+	})
+
+	/** Press «Editar» where no editor opens by itself, and hold the slide of the one it opens. */
+	async function openHeld(page, section) {
+		const endSlide = await holdSlide(page)
+		await page.setViewportSize({ width: 1180, height: 800 })
+		await page.goto(`/apps/totem/admin#${section}`)
+		await editButton(page, section).click()
+		return endSlide
+	}
+
+	for (const section of Object.keys(SECTIONS)) {
+		test(`${section}: what a person types while the editor slides in, and right after, all stays in the field`, async ({ page }) => {
+			const endSlide = await openHeld(page, section)
+			await nameField(page).selectText()
+			await page.keyboard.type('Toma de ')
+			await endSlide()
+			await page.keyboard.type('Muestras de Niños')
+
+			await expect(nameField(page)).toHaveValue(NAME)
+			await expect(nameField(page)).toBeFocused()
+		})
+	}
+
+	test('a name inserted over the selected one as the editor ends its slide is not cut', async ({ page }) => {
+		const endSlide = await openHeld(page, 'servicios')
+		await nameField(page).selectText()
+		await endSlide()
+		await page.keyboard.insertText(NAME)
+
+		await expect(nameField(page)).toHaveValue(NAME)
+	})
+
+	test('its title takes the focus when it has slid in and nobody is in a field', async ({ page }) => {
+		const endSlide = await openHeld(page, 'servicios')
+		await endSlide()
+
+		await expect(sidebarOf(page).getByRole('heading', { name: w.servicio.name })).toBeFocused()
+	})
+
+	test('the one that opens by itself leaves the focus in the field a person moved to', async ({ page }) => {
+		const endSlide = await holdSlide(page)
+		await page.setViewportSize({ width: 1181, height: 800 })
+		await page.goto('/apps/totem/admin#servicios')
+		await nameField(page).focus()
+		await sidebarOf(page).getByLabel('Prefijo').focus()
+		await endSlide()
+
+		await expect(sidebarOf(page).getByLabel('Prefijo')).toBeFocused()
+	})
 })
