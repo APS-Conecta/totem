@@ -8,15 +8,22 @@ import { box } from '../api.js'
 // Only the network boundary is replaced; messageFrom stays real.
 vi.mock('../api.js', async (importOriginal) => ({
 	...(await importOriginal()),
-	box: { boxes: vi.fn(), state: vi.fn(), act: vi.fn() },
+	box: { state: vi.fn(), act: vi.fn() },
 	warnError: vi.fn(),
 }))
 
-// What GET /console/boxes returns: ids only. The servicio names arrive with each box's state.
-const BOXES = [
-	{ id: 3, name: 'Box 3', servicioIds: [1, 2] },
-	{ id: 4, name: 'Box 4', servicioIds: [5] },
-]
+const queued = (id, label, preferente, waitedMinutes) => ({ id, label, servicio: 'Farmacia', color: '#1e88e5', preferente, waitedMinutes })
+// What GET /console/boxes returns, which the staff app hands down.
+const OVERVIEW = {
+	servicios: [
+		{ id: 1, name: 'Farmacia', color: '#1e88e5', waiting: 7, longestMinutes: 25, next: [queued(9, 'FAR-G-002', false, 12), queued(8, 'FAR-P-004', true, 25)] },
+		{ id: 5, name: 'Vacunatorio', color: '#1b7f4b', waiting: 0, longestMinutes: 0, next: [] },
+	],
+	boxes: [
+		{ id: 3, name: 'Box 3', servicioIds: [1, 5], holds: null },
+		{ id: 4, name: 'Box 4', servicioIds: [5], holds: 'VAC-G-001' },
+	],
+}
 // What GET /console/{id}/state returns for `box`.
 const STATE_BOXES = [
 	{ id: 3, name: 'Box 3', servicios: ['Farmacia', 'Toma de Muestras'] },
@@ -36,7 +43,6 @@ beforeEach(() => {
 	vi.useFakeTimers()
 	vi.setSystemTime(new Date('2026-03-02T10:00:00Z'))
 	localStorage.clear()
-	box.boxes.mockReset().mockResolvedValue(BOXES)
 	box.state.mockReset()
 	box.act.mockReset()
 })
@@ -47,19 +53,49 @@ afterEach(() => {
 	vi.useRealTimers()
 })
 
-async function open() {
-	wrapper = mount(BoxView, { attachTo: document.body })
+async function open(props = {}) {
+	wrapper = mount(BoxView, { attachTo: document.body, props: { overview: OVERVIEW, ...props } })
 	await settle()
 	return wrapper
 }
 
-describe('the box picker', () => {
-	it('offers the boxes in a labeled select with a placeholder', async () => {
+const tiles = () => wrapper.findAll('article')
+const tile = (name) => tiles().find((t) => t.find('h3').text() === name)
+const picking = () => wrapper.find('h2').exists() && wrapper.find('h2').text() === 'Elige tu ventanilla'
+
+describe('choosing a ventanilla', () => {
+	it('shows one tile per unidad, each ventanilla once under its own, with «Libre» or the turno it holds', async () => {
 		await open()
-		const select = wrapper.find('select')
-		expect(wrapper.find('label[for="' + select.attributes('id') + '"]').text()).toBe('Ventanilla')
-		const options = select.findAll('option').map((o) => o.text())
-		expect(options).toEqual(['Elige tu ventanilla', 'Box 3', 'Box 4'])
+		expect(picking()).toBe(true)
+		expect(tiles().map((t) => [t.find('h3').text(), t.findAll('button').map((b) => b.text().replace(/\s+/g, ' '))])).toEqual([
+			['Farmacia', ['Box 3 Libre']],
+			['Vacunatorio', ['Box 4 Atiende VAC-G-001']],
+		])
+	})
+
+	it('says how many wait and the longest wait, and lists the next turnos in the server\'s order, the first marked', async () => {
+		await open()
+		expect(tile('Farmacia').findAll('dd').map((d) => d.text())).toEqual(['7', '25 min'])
+		expect(tile('Farmacia').findAll('li').map((li) => li.text().replace(/\s+/g, ' '))).toEqual(['GFAR-G-002SIGUIENTE12 min', 'PFAR-P-00425 min'])
+		expect(tile('Vacunatorio').findAll('dd').map((d) => d.text())).toEqual(['0', '0 min'])
+		expect(tile('Vacunatorio').text()).toContain('No hay turnos en espera.')
+	})
+
+	it('writes the name of the unidad on its colour in the text colour that can be read', async () => {
+		await open()
+		expect(tile('Vacunatorio').find('header').attributes('style')).toBe('background: rgb(27, 127, 75); color: rgb(255, 255, 255);')
+	})
+
+	it('claims nothing before the first answer', async () => {
+		await open({ overview: null })
+		expect(wrapper.find('h2').exists()).toBe(false)
+		expect(tiles()).toHaveLength(0)
+	})
+
+	it('says so while the server cannot be reached, with the last answer in view', async () => {
+		await open({ offline: true })
+		expect(seen()).toContain('Sin conexión con el servidor. Reintentando…')
+		expect(tiles()).toHaveLength(2)
 	})
 })
 
@@ -75,24 +111,25 @@ function idle(extra = {}) {
 	}
 }
 
+const press = (name) => wrapper.findAll('article button').find((b) => b.text().startsWith(name)).trigger('click')
+
 async function choose(label = 'Box 3') {
 	await open()
-	const select = wrapper.find('select')
-	await select.findAll('option').find((o) => o.text() === label).setSelected()
+	await press(label)
 	await settle()
 }
 
-describe('choosing a box', () => {
+describe('the ventanilla chosen', () => {
 	it('shows the header with the box and its servicios, reading its state', async () => {
 		box.state.mockResolvedValue(idle())
 		await choose()
 		expect(box.state).toHaveBeenCalledWith(3)
 		expect(wrapper.find('h2').text()).toBe('Box 3')
 		expect(seen()).toContain('Farmacia, Toma de Muestras')
-		expect(wrapper.find('select').exists()).toBe(false)
+		expect(tiles()).toHaveLength(0)
 	})
 
-	it('shows the box name at once and adds its servicios when the state arrives (the list carries ids only)', async () => {
+	it('shows the box name at once and adds its servicios when the state arrives (the overview carries ids only)', async () => {
 		let answer
 		box.state.mockReturnValue(new Promise((resolve) => {
 			answer = resolve
@@ -127,7 +164,34 @@ describe('restoring the remembered box', () => {
 		localStorage.setItem('totem.box', '99')
 		await open()
 		expect(box.state).not.toHaveBeenCalled()
-		expect(wrapper.find('select').exists()).toBe(true)
+		expect(picking()).toBe(true)
+	})
+
+	it('opens on it when the overview arrives after the page', async () => {
+		localStorage.setItem('totem.box', '4')
+		box.state.mockResolvedValue(idle({ box: STATE_BOXES[1] }))
+		await open({ overview: null })
+		await wrapper.setProps({ overview: OVERVIEW })
+		await settle()
+		expect(wrapper.find('h2').text()).toBe('Box 4')
+	})
+
+	it('returns to the choice when the ventanilla is deleted while it is open, and stops reading its state', async () => {
+		box.state.mockResolvedValue(idle())
+		await choose()
+		await wrapper.setProps({ overview: { ...OVERVIEW, boxes: [OVERVIEW.boxes[1]] } })
+		expect(picking()).toBe(true)
+		const calls = box.state.mock.calls.length
+		await vi.advanceTimersByTimeAsync(9000)
+		expect(box.state).toHaveBeenCalledTimes(calls)
+	})
+
+	it('stays at the choice a person asked for when the next overview arrives', async () => {
+		box.state.mockResolvedValue(idle())
+		await choose()
+		await button('Cambiar ventanilla').trigger('click')
+		await wrapper.setProps({ overview: { ...OVERVIEW } })
+		expect(picking()).toBe(true)
 	})
 
 	it('works when storage throws', async () => {
@@ -155,12 +219,26 @@ describe('restoring the remembered box', () => {
 
 const button = (name) => wrapper.findAll('button').find((b) => b.text() === name)
 
+describe('the overview', () => {
+	it('is asked for again after an action and on the way back to the choice, so neither shows an old queue', async () => {
+		box.state.mockResolvedValue(idle({ next: NEXT }))
+		box.act.mockResolvedValue(idle({ current: called() }))
+		await choose()
+		expect(wrapper.emitted('refresh')).toBeUndefined()
+		await button('Llamar siguiente').trigger('click')
+		await settle()
+		expect(wrapper.emitted('refresh')).toHaveLength(1)
+		await button('Cambiar ventanilla').trigger('click')
+		expect(wrapper.emitted('refresh')).toHaveLength(2)
+	})
+})
+
 describe('Cambiar ventanilla', () => {
 	it('returns to the picker and stops reading the state', async () => {
 		box.state.mockResolvedValue(idle())
 		await choose()
 		await button('Cambiar ventanilla').trigger('click')
-		expect(wrapper.find('select').exists()).toBe(true)
+		expect(picking()).toBe(true)
 		const calls = box.state.mock.calls.length
 		await vi.advanceTimersByTimeAsync(9000)
 		expect(box.state).toHaveBeenCalledTimes(calls)
@@ -479,17 +557,9 @@ describe('leaving a box', () => {
 		await button('Llamar siguiente').trigger('click')
 		await settle()
 		await button('Cambiar ventanilla').trigger('click')
-		await wrapper.find('select').findAll('option').find((o) => o.text() === 'Box 4').setSelected()
+		await press('Box 4')
 		await settle()
 		expect(wrapper.find('[role="alert"]').exists()).toBe(false)
-	})
-})
-
-describe('when the list of boxes cannot be read', () => {
-	it('says so instead of showing an empty picker silently', async () => {
-		box.boxes.mockRejectedValue(new Error('Network Error'))
-		await open()
-		expect(wrapper.find('[role="alert"]').text()).toBe('No se pudo cargar la lista de ventanillas. Recarga la página.')
 	})
 })
 
@@ -504,7 +574,7 @@ describe('changing box while a request is in flight', () => {
 		await button('Llamar siguiente').trigger('click')
 		await button('Cambiar ventanilla').trigger('click')
 		box.state.mockResolvedValue(idle({ box: STATE_BOXES[1], why: 'Nada en espera en Box 4.' }))
-		await wrapper.find('select').findAll('option').find((o) => o.text() === 'Box 4').setSelected()
+		await press('Box 4')
 		await settle()
 		answer(idle({ current: called({ label: 'FAR-P-099' }) }))
 		await settle()

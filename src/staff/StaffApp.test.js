@@ -4,13 +4,16 @@ import { mount } from '@vue/test-utils'
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import StaffApp from './StaffApp.vue'
+import { box } from '../api.js'
 
 vi.mock('@nextcloud/initial-state', () => ({ loadState: vi.fn() }))
+vi.mock('../api.js', async (importOriginal) => ({ ...(await importOriginal()), box: { boxes: vi.fn() } }))
 vi.mock('@nextcloud/router', () => ({ generateUrl: (path) => '/index.php' + path }))
 
 // The sections have their own tests; here they only say which one is showing.
 const stub = (id) => ({ template: `<div data-section="${id}" />` })
-const STUBS = { BoxView: stub('box'), StatsView: stub('estadisticas'), ServiciosView: stub('servicios'), PantallasView: stub('pantallas'), TotemsView: stub('totems') }
+const BoxStub = { ...stub('box'), props: ['overview', 'offline'], emits: ['refresh'] }
+const STUBS = { BoxView: BoxStub, StatsView: stub('estadisticas'), ServiciosView: stub('servicios'), PantallasView: stub('pantallas'), TotemsView: stub('totems') }
 
 let wrapper
 
@@ -27,8 +30,15 @@ const showing = () => wrapper.find('[data-section]').attributes('data-section')
 const item = (name) => wrapper.findAll('.app-navigation-entry').find((e) => e.text() === name)
 const link = (name) => item(name).find('a')
 
-beforeEach(() => vi.clearAllMocks())
+const NOBODY = { servicios: [], boxes: [] }
+
+beforeEach(() => {
+	vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+	vi.clearAllMocks()
+	box.boxes.mockReset().mockResolvedValue(NOBODY)
+})
 afterEach(() => {
+	vi.useRealTimers()
 	wrapper?.unmount()
 	wrapper = undefined
 	window.history.replaceState(null, '', '/')
@@ -41,7 +51,7 @@ describe('the menu', () => {
 		const groups = wrapper.findAll('ul[aria-labelledby]')
 		expect(groups.map((g) => document.getElementById(g.attributes('aria-labelledby')).textContent.trim())).toEqual(['Operación', 'Configuración'])
 		expect(groups.map((g) => g.findAll('.app-navigation-entry').map((e) => e.text()))).toEqual([
-			['Ventanilla', 'Estadísticas'],
+			['Atender', 'Estadísticas'],
 			['Unidades y ventanillas', 'Pantallas', 'Tótems'],
 		])
 	})
@@ -66,7 +76,7 @@ describe('the menu entries', () => {
 	it('are real links to the address of their section, so they can be opened in a new tab', () => {
 		open()
 
-		expect(['Ventanilla', 'Estadísticas', 'Unidades y ventanillas', 'Pantallas', 'Tótems'].map((name) => link(name).attributes('href'))).toEqual([
+		expect(['Atender', 'Estadísticas', 'Unidades y ventanillas', 'Pantallas', 'Tótems'].map((name) => link(name).attributes('href'))).toEqual([
 			'/index.php/apps/totem/box',
 			'/index.php/apps/totem/estadisticas',
 			'/index.php/apps/totem/admin#servicios',
@@ -105,7 +115,7 @@ describe('the section showing', () => {
 		open('estadisticas', '/index.php/apps/totem/estadisticas')
 
 		expect(link('Estadísticas').attributes('aria-current')).toBe('page')
-		expect(link('Ventanilla').attributes('aria-current')).toBeUndefined()
+		expect(link('Atender').attributes('aria-current')).toBeUndefined()
 	})
 
 	it('opens the configuration section the address names after the #', () => {
@@ -139,7 +149,7 @@ describe('moving between sections', () => {
 		expect(showing()).toBe('estadisticas')
 		expect(window.location.pathname).toBe('/index.php/apps/totem/estadisticas')
 		expect(link('Estadísticas').attributes('aria-current')).toBe('page')
-		expect(link('Ventanilla').attributes('aria-current')).toBeUndefined()
+		expect(link('Atender').attributes('aria-current')).toBeUndefined()
 	})
 
 	it('gives each configuration section its own # on the shared address', async () => {
@@ -159,5 +169,64 @@ describe('moving between sections', () => {
 		window.history.back()
 		await vi.waitFor(() => expect(showing()).toBe('estadisticas'))
 		expect(link('Estadísticas').attributes('aria-current')).toBe('page')
+	})
+})
+
+describe('the overview of the queues', () => {
+	const settle = () => vi.advanceTimersByTimeAsync(0)
+	const waiting = (...numbers) => ({ servicios: numbers.map((n, id) => ({ id, waiting: n })), boxes: [] })
+	const counter = () => wrapper.find('.app-navigation-entry__counter-wrapper')
+	const boxView = () => wrapper.findComponent(BoxStub)
+
+	it('puts the number of turnos waiting in all the unidades beside Atender, and none when nobody waits', async () => {
+		box.boxes.mockResolvedValueOnce(waiting(2, 3)).mockResolvedValueOnce(waiting(0, 0))
+		open('estadisticas', '/index.php/apps/totem/estadisticas')
+		expect(counter().exists()).toBe(false)
+		await settle()
+		expect(counter().text()).toMatch(/^5\s*en espera$/)
+
+		await vi.advanceTimersByTimeAsync(10_000)
+		expect(counter().exists()).toBe(false)
+	})
+
+	it('is asked for every 10 seconds, once whatever the section, and no more when the page goes away', async () => {
+		open()
+		await settle()
+		expect(box.boxes).toHaveBeenCalledTimes(1)
+		await link('Estadísticas').trigger('click')
+		await vi.advanceTimersByTimeAsync(9_999)
+		expect(box.boxes).toHaveBeenCalledTimes(1)
+		await vi.advanceTimersByTimeAsync(1)
+		expect(box.boxes).toHaveBeenCalledTimes(2)
+
+		wrapper.unmount()
+		await vi.advanceTimersByTimeAsync(30_000)
+		expect(box.boxes).toHaveBeenCalledTimes(2)
+	})
+
+	it('goes to Atender, with the lost connection and its return', async () => {
+		box.boxes.mockResolvedValueOnce(waiting(1)).mockRejectedValueOnce(new Error('Network Error'))
+		open()
+		expect(boxView().props()).toEqual({ overview: null, offline: false })
+		await settle()
+		expect(boxView().props()).toEqual({ overview: waiting(1), offline: false })
+		await vi.advanceTimersByTimeAsync(10_000)
+		expect(boxView().props()).toEqual({ overview: waiting(1), offline: true })
+		await vi.advanceTimersByTimeAsync(20_000)
+		expect(boxView().props()).toEqual({ overview: NOBODY, offline: false })
+	})
+
+	it('is asked for at once when Atender says it is old, and an answer already on its way is dropped', async () => {
+		let late
+		box.boxes.mockReturnValueOnce(new Promise((resolve) => {
+			late = resolve
+		})).mockResolvedValueOnce(waiting(4))
+		open()
+		boxView().vm.$emit('refresh')
+		await settle()
+		late(waiting(9))
+		await settle()
+		expect(box.boxes).toHaveBeenCalledTimes(2)
+		expect(counter().text()).toMatch(/^4/)
 	})
 })

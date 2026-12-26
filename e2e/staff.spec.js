@@ -4,10 +4,10 @@
 // middle and the sidebar on the right. Names carry the run's id so nothing collides with an earlier run.
 
 const { test, expect } = require('@playwright/test')
-const { call, callNew, login, nextPrefix, world } = require('./helpers')
+const { call, callNew, chooseVentanilla, issue, login, nextPrefix, tileOf, world } = require('./helpers')
 
 const SECTIONS = [
-	{ link: 'Ventanilla', path: '/apps/totem/box', title: null },
+	{ link: 'Atender', path: '/apps/totem/box', title: 'Elige tu ventanilla' },
 	{ link: 'Estadísticas', path: '/apps/totem/estadisticas', title: 'Estadísticas' },
 	{ link: 'Unidades y ventanillas', path: '/apps/totem/admin#servicios', title: 'Unidades y ventanillas' },
 	{ link: 'Pantallas', path: '/apps/totem/admin#pantallas', title: 'Pantallas' },
@@ -50,7 +50,8 @@ test.describe('the menu', () => {
 	test('reaches every section, keeps the address in step and follows the back button', async ({ page }) => {
 		await login(page)
 		await page.goto('/apps/totem/box')
-		await expect(page.getByLabel('Ventanilla', { exact: true })).toBeVisible()
+		await expect(page.getByRole('heading', { level: 2, name: SECTIONS[0].title, exact: true })).toBeVisible()
+		await expect(menu(page).getByRole('link', { name: SECTIONS[0].link, exact: true })).toHaveAttribute('aria-current', 'page')
 
 		// Two labelled groups, the same entries for everyone.
 		await expect(menu(page).getByText('Operación', { exact: true })).toBeVisible()
@@ -182,7 +183,6 @@ test.describe('configuration in the sidebar', () => {
 test.describe('a unidad and its ventanillas', () => {
 	const BOXES = /\/apps\/totem\/boxes$/
 	const sidebarOf = (page) => page.getByRole('complementary')
-	const tileOf = (page, name) => page.getByRole('article', { name, exact: true })
 	const openUnidad = (page, name) => tileOf(page, name).getByRole('button', { name: `Editar ${name}` }).click()
 	const namesIn = (page) => sidebarOf(page).getByLabel('Nombre de la ventanilla')
 	const ventanilla = (page, name) => sidebarOf(page).getByRole('group', { name, exact: true })
@@ -397,6 +397,102 @@ test.describe('a unidad and its ventanillas', () => {
 			await removeUnidad(page, w.servicio.name)
 			await w.cleanup()
 		}
+	})
+})
+
+test.describe('«Atender»', () => {
+	const CONSOLE = /\/apps\/totem\/console\/boxes$/
+	// The page asks for the queues every 10 s; an answer and its render come after that.
+	const NEXT_ANSWER = { timeout: 15_000 }
+	const waitingInMenu = (page) => menu(page).getByRole('listitem').filter({ hasText: 'Atender' })
+
+	let w
+	test.beforeEach(async ({ page }) => {
+		await login(page)
+		w = await world(page)
+	})
+	test.afterEach(() => w.cleanup())
+
+	test('shows each ventanilla once, under its own unidad, with «Libre» or the turno it holds', async ({ page }) => {
+		const helped = await world(page)
+		try {
+			await call(page, 'PUT', `/apps/totem/boxes/${w.box.id}`, { name: w.box.name, servicioIds: [w.servicio.id, helped.servicio.id] })
+			await page.goto('/apps/totem/box')
+			await expect(page.getByRole('button', { name: w.box.name })).toHaveCount(1)
+			const own = tileOf(page, w.servicio.name).getByRole('button', { name: w.box.name })
+			await expect(own).toContainText('Libre')
+			await expect(tileOf(page, helped.servicio.name).getByRole('button')).toHaveText([new RegExp(helped.box.name)])
+
+			const label = await callNew(page, w)
+			await expect(own).toContainText(`Atiende ${label}`, NEXT_ANSWER)
+			await expect(own).not.toContainText('Libre')
+		} finally {
+			await helped.cleanup()
+		}
+	})
+
+	test('shows how many wait, the longest wait and the next turnos, and marks the one the server then calls', async ({ page }) => {
+		await issue(page, w, false)
+		await issue(page, w, true)
+		await page.goto('/apps/totem/box')
+		const tile = tileOf(page, w.servicio.name)
+		await expect(tile.getByRole('definition')).toHaveText(['2', '0 min'])
+		// The preferente came second and is called first.
+		await expect(tile.getByRole('listitem').filter({ hasText: w.prefix })).toContainText([`${w.prefix}-P-001`, `${w.prefix}-G-001`])
+		await expect(tile.getByRole('listitem').filter({ hasText: 'SIGUIENTE' })).toContainText([`${w.prefix}-P-001`])
+
+		await tile.getByRole('button', { name: w.box.name }).click()
+		await page.getByRole('button', { name: 'Llamar siguiente' }).click()
+
+		await expect(page.locator('.totem-box__num')).toHaveText(`${w.prefix}-P-001`)
+	})
+
+	test('remembers the ventanilla on that computer, and returns to the choice when it is deleted', async ({ page }) => {
+		const choice = page.getByRole('heading', { level: 2, name: 'Elige tu ventanilla', exact: true })
+		await chooseVentanilla(page, w)
+		const working = page.getByRole('heading', { level: 2, name: w.box.name, exact: true })
+		await expect(working).toBeVisible()
+		await page.reload()
+		await expect(working).toBeVisible()
+
+		await call(page, 'DELETE', `/apps/totem/boxes/${w.box.id}`)
+		await expect(choice).toBeVisible(NEXT_ANSWER)
+		await expect(tileOf(page, w.servicio.name)).toBeVisible()
+
+		await page.reload()
+		await expect(choice).toBeVisible()
+	})
+
+	test('the number in the menu follows the queue, in every section, without a reload', async ({ page }) => {
+		// Other tests issue turnos in this instance meanwhile: the answer keeps this unidad alone.
+		await page.route(CONSOLE, async (route) => {
+			const response = await route.fetch()
+			const body = await response.json()
+			await route.fulfill({ response, json: { ...body, servicios: body.servicios.filter((s) => s.id === w.servicio.id) } })
+		})
+		const answer = page.waitForResponse(CONSOLE)
+		await page.goto('/apps/totem/estadisticas')
+		await answer
+		await expect(waitingInMenu(page)).toHaveText('Atender')
+
+		await issue(page, w, false)
+		await issue(page, w, false)
+		await expect(waitingInMenu(page)).toHaveText(/^Atender\s*2 en espera$/, NEXT_ANSWER)
+
+		await menu(page).getByRole('link', { name: 'Atender', exact: true }).click()
+		await tileOf(page, w.servicio.name).getByRole('button', { name: w.box.name }).click()
+		await page.getByRole('button', { name: 'Llamar siguiente' }).click()
+		await expect(waitingInMenu(page)).toHaveText(/^Atender\s*1 en espera$/)
+	})
+
+	test('says so while the server does not answer, and shows the ventanillas once it does', async ({ page }) => {
+		await page.route(CONSOLE, (route) => route.abort())
+		await page.goto('/apps/totem/box')
+		await expect(page.getByRole('main').getByText('Sin conexión con el servidor. Reintentando…')).toBeVisible()
+
+		await page.unroute(CONSOLE)
+		await expect(tileOf(page, w.servicio.name)).toBeVisible({ timeout: 30_000 })
+		await expect(page.getByText('Sin conexión con el servidor. Reintentando…')).toHaveCount(0)
 	})
 })
 
