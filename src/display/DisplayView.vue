@@ -1,72 +1,36 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!--
-	The waiting-room display. Public, read-only, no personal data: it polls the feed and shows the
-	latest call large, the earlier ones in a list, and announces each new call (chimes + voice) while
-	a pulsing frame breathes for people who cannot hear; the calls missed during a feed outage are shown
-	but only the newest is announced. Sized from --k, one design pixel fitted to the screen, and laid
-	out by aspect ratio (docs/adr/0006); the approved mockup is docs/mockups/index.html.
+	The waiting-room display. Public, read-only, no personal data: it polls the feed, hands DisplayScreen.vue the
+	llamados to draw, and announces each new call (chimes + voice) while a pulsing frame breathes for people who cannot
+	hear; the calls missed during a feed outage are shown but only the newest is announced.
 -->
 <template>
 	<div class="stage">
-		<div class="screen display">
-			<div
-				v-if="current"
-				class="d-now"
-				:class="{ pulse }"
-				role="status"
-				:style="{ background: current.color, color: readableOn(current.color) }">
-				<div class="srv">
-					{{ current.servicio.toUpperCase() }}
-				</div>
-				<div class="num">
-					{{ current.label }}
-				</div>
-				<div class="box">
-					→ {{ current.box.toUpperCase() }}
-				</div>
-				<div v-if="current.preferente" class="chip">
-					Atención preferente
-				</div>
-			</div>
-			<div v-else class="d-now d-empty" role="status">
-				<div class="srv">
-					Esperando el primer llamado.
-				</div>
-			</div>
-
-			<div class="d-list">
-				<h3>Últimos llamados</h3>
-				<div v-for="row in recent" :key="row.label" class="d-row">
-					<span class="sw" :style="{ background: row.color }" /><span>{{ row.label }}</span><span class="b">{{ row.box }}</span>
-				</div>
-			</div>
-
-			<div class="d-foot">
-				<span class="clock">{{ clock }}</span>
-				<span v-if="failure" class="d-failure">{{ failure }}</span>
-			</div>
-		</div>
+		<DisplayScreen
+			:establishment="establishment"
+			:llamados="calls"
+			:pulse="pulse"
+			:failure="failure" />
 	</div>
 </template>
 
 <script setup>
 import { loadState } from '@nextcloud/initial-state'
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { onBeforeUnmount, ref } from 'vue'
+import DisplayScreen from './DisplayScreen.vue'
 import { readFeed, warnError } from '../api.js'
 import { announce, warmUp } from '../lib/announce.js'
 import { audioReady, unlockAudio } from '../lib/chime.js'
-import { readableOn } from '../lib/color.js'
 import { poll } from '../lib/poll.js'
 
 const PULSE_MS = 6000
-const ROWS = 6
 const KEEP = 200
 
 const slug = loadState('totem', 'slug', '')
+const establishment = loadState('totem', 'establishment', '')
 const calls = ref([]) // every llamado of the Día the feed last named, oldest first
-const failure = ref('') // why the last ask got no feed
+const failure = ref('') // why the last ask got no feed, as DisplayScreen takes it
 const pulse = ref(false)
-const clock = ref(timeNow())
 
 let cursor = 0
 let day = null
@@ -74,33 +38,6 @@ let opened = false
 let warmed = null // the voice last warmed up, so an answer that keeps it loads nothing again
 let reconnected = false
 let pulseTimer = null
-
-/**
- *
- */
-function timeNow() {
-	const d = new Date()
-	return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0')
-}
-
-const current = computed(() => calls.value.at(-1) ?? null)
-
-/** One row per turno, newest first: a re-llamado moves the turno up instead of adding a row. */
-const recent = computed(() => {
-	const seen = new Set(current.value ? [current.value.label] : [])
-	const rows = []
-	for (const call of [...calls.value].reverse()) {
-		if (seen.has(call.label)) {
-			continue
-		}
-		seen.add(call.label)
-		rows.push(call)
-		if (rows.length === ROWS) {
-			break
-		}
-	}
-	return rows
-})
 
 /**
  *
@@ -142,9 +79,7 @@ const polling = poll({
 	onData,
 	// Only a 404 says that the address is of no pantalla; it can be created later, so the page keeps asking.
 	onError: (error) => {
-		failure.value = error.response?.status === 404
-			? 'Esta pantalla no existe. Revisa la dirección en Tótem, Pantallas.'
-			: 'Sin conexión con el servidor. Reintentando…'
+		failure.value = error.response?.status === 404 ? 'missing' : 'offline'
 	},
 	onOnline: () => {
 		failure.value = ''
@@ -152,9 +87,6 @@ const polling = poll({
 	},
 	every: 2000,
 })
-const clockTimer = setInterval(() => {
-	clock.value = timeNow()
-}, 20000)
 
 // The page asks for its sound as it opens and on any touch or key, the two a browser that blocks it takes: a touch
 // counts for the browser as it ends (pointerup), not as it starts.
@@ -167,57 +99,11 @@ onBeforeUnmount(() => {
 	window.removeEventListener('pointerup', startSound)
 	window.removeEventListener('keydown', startSound)
 	polling.stop()
-	clearInterval(clockTimer)
 	clearTimeout(pulseTimer)
 })
 </script>
 
 <style>
-/* The page is chromeless and fills the screen. Its colours are Nextcloud's variables and its fonts the theme's: body
-   text through --font-face, headings through the theme's heading font. A unidad's colour is data, set on its card. */
-.stage {
-	position: fixed; inset: 0; z-index: 10000; container: scr / size; background: var(--color-main-background); overflow: hidden;
-}
-.display {
-	--k: min(100cqw / 1920, 100cqh / 1080);
-	width: 100%; height: 100%; background: var(--color-main-background); color: var(--color-main-text); overflow: hidden;
-	display: grid; grid-template-columns: minmax(0, 66fr) minmax(0, 34fr); grid-template-rows: minmax(0, 1fr) calc(92 * var(--k));
-}
-.display * { box-sizing: border-box; }
-.d-now { grid-row: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; justify-content: center; padding: 0 calc(56 * var(--k)); gap: calc(8 * var(--k)); }
-.d-now .srv { font-size: calc(68 * var(--k)); font-weight: 700; letter-spacing: .04em; text-wrap: balance; }
-/* The label sizes fit the widest label, WWWW-G-nnn, set in DejaVu Sans Bold: what --font-face falls back to in a Linux
-   browser, the one e2e/responsive.spec.js audits. */
-.d-now .num { font-size: calc(140 * var(--k)); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.d-now .box { font-size: calc(150 * var(--k)); font-weight: 700; line-height: 1.05; text-wrap: balance; overflow-wrap: anywhere; }
-.d-now .chip { align-self: flex-start; background: var(--color-main-background); color: var(--color-main-text); font-size: calc(52 * var(--k)); font-weight: 700; padding: calc(8 * var(--k)) calc(26 * var(--k)); margin-top: calc(16 * var(--k)); }
-/* New-call cue for people who cannot hear: a frame in the card's text colour breathing at 1 Hz for 6 s (static under
-   reduced motion). */
-.d-now.pulse { animation: ring 1s ease-in-out 6; }
-@keyframes ring {
-	0%, 100% { box-shadow: inset 0 0 0 calc(10 * var(--k)) currentColor; }
-	50% { box-shadow: inset 0 0 0 calc(36 * var(--k)) currentColor; }
-}
-.d-list { grid-row: 1; min-width: 0; min-height: 0; overflow: hidden; padding: calc(48 * var(--k)) calc(40 * var(--k)); display: flex; flex-direction: column; gap: calc(4 * var(--k)); }
-.d-list h3 { margin: 0 0 calc(16 * var(--k)); font-size: calc(44 * var(--k)); font-weight: 400; color: var(--color-text-maxcontrast); }
-.d-row { display: flex; align-items: center; gap: calc(18 * var(--k)); padding: calc(14 * var(--k)) 0; border-top: calc(2 * var(--k)) solid var(--color-border); font-size: calc(60 * var(--k)); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.d-row .sw { width: calc(18 * var(--k)); height: calc(60 * var(--k)); flex: none; }
-.d-row .b { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 400; font-size: calc(48 * var(--k)); color: var(--color-text-maxcontrast); }
-.d-foot { grid-column: 1 / -1; background: var(--color-background-dark); display: flex; align-items: center; justify-content: space-between; gap: calc(32 * var(--k)); padding: 0 calc(48 * var(--k)); font-size: calc(34 * var(--k)); color: var(--color-text-maxcontrast); min-width: 0; }
-.d-failure { color: var(--color-warning-text); line-height: 1.2; }
-@container scr (aspect-ratio <= 1) {
-	.display { --k: min(100cqw / 1080, 100cqh / 1920); grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 56fr) minmax(0, 44fr) calc(84 * var(--k)); }
-	.d-now { grid-row: 1; padding: 0 calc(56 * var(--k)); }
-	.d-now .srv { font-size: calc(56 * var(--k)); }
-	.d-now .num { font-size: calc(116 * var(--k)); }
-	.d-now .box { font-size: calc(124 * var(--k)); }
-	.d-now .chip { font-size: calc(44 * var(--k)); }
-	.d-list { grid-row: 2; padding: calc(36 * var(--k)) calc(56 * var(--k)); }
-	.d-list h3 { font-size: calc(38 * var(--k)); }
-	.d-row { font-size: calc(56 * var(--k)); padding: calc(12 * var(--k)) 0; }
-	.d-foot { grid-row: 3; font-size: calc(30 * var(--k)); padding: 0 calc(40 * var(--k)); }
-}
-@media (prefers-reduced-motion: reduce) {
-	.d-now.pulse { animation: none; box-shadow: inset 0 0 0 calc(24 * var(--k)) currentColor; }
-}
+/* The page is chromeless and fills the screen: the size container DisplayScreen.vue draws in. */
+.stage { position: fixed; inset: 0; z-index: 10000; container: scr / size; }
 </style>

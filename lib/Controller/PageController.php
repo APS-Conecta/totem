@@ -61,6 +61,7 @@ class PageController extends Controller {
 	#[AnonRateLimit(limit: 60, period: 60)]
 	public function display(string $slug): TemplateResponse {
 		$this->initialState->provideInitialState('slug', $slug);
+		$this->initialState->provideInitialState('establishment', $this->establishment->name());
 
 		return $this->withVoice($this->page('display', TemplateResponse::RENDER_AS_BASE));
 	}
