@@ -5,6 +5,9 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import HandHeart from 'vue-material-design-icons/HandHeart.vue'
 import HumanCane from 'vue-material-design-icons/HumanCane.vue'
+import MonitorEye from 'vue-material-design-icons/MonitorEye.vue'
+import SeatOutline from 'vue-material-design-icons/SeatOutline.vue'
+import TicketConfirmationOutline from 'vue-material-design-icons/TicketConfirmationOutline.vue'
 import WheelchairAccessibility from 'vue-material-design-icons/WheelchairAccessibility.vue'
 import ScreenHeader from './ScreenHeader.vue'
 import ServicioCard from './ServicioCard.vue'
@@ -16,15 +19,22 @@ import { vFit } from './fit.js'
 
 /** Who the preferente question is about: a drawing and its word each. */
 const REASONS = [[HumanCane, '60 años o más'], [WheelchairAccessibility, 'Discapacidad'], [HandHeart, 'Cuidas a alguien']]
+/** What to do with a printed ticket: a drawing and its words each. */
+const NEXT = [[TicketConfirmationOutline, 'Guarda tu ticket'], [SeatOutline, 'Espera en la sala'], [MonitorEye, 'Mira la pantalla']]
 const ANSWERS = [
 	{ word: 'Sí', preferente: true, meaning: 'Atención preferente' },
 	{ word: 'No', preferente: false, meaning: 'Atención general' },
 ]
 
+/** The seconds the ticket's screen stays before it goes home. */
+const TICKET_SECONDS = 8
+
 const establishment = loadState('totem', 'establishment', 'CESFAM')
 // The totem this page is (its own address), or null for the default kiosk: its unidades and its printer.
 const slug = loadState('totem', 'slug', null)
 const servicios = ref([])
+// Whether the server has given its list: until then, no servicio on screen does not mean there is none.
+const listed = ref(false)
 const offline = ref(false)
 const step = ref('home')
 const servicio = ref(null)
@@ -59,6 +69,7 @@ function startPolling() {
 		load: () => publicServicios(slug),
 		onData: (list) => {
 			servicios.value = list
+			listed.value = true
 			offline.value = false
 		},
 		onOffline: () => {
@@ -84,15 +95,15 @@ function watchIdle() {
 let departures = 0
 
 // A double tap (or a touch frame's emulated double-click) lands its second tap on the screen the first one opened:
-// on Sí or No after a servicio card, on a servicio card after a way home. Taps on them are ignored this long after
-// the tap that opened their screen. Both ends are click events' own time stamps: the time each tap happened on the
+// on Sí or No after a servicio card, on «Terminar» after an answer, on a servicio card after a way home. Taps on them
+// are ignored this long after the tap that opened their screen. Both ends are click events' own time stamps: the time each tap happened on the
 // page's monotonic performance timeline, however late its handler runs and whatever the wall clock does.
 const DOUBLE_TAP_MS = 500
 let screenShownAt = -Infinity
 const tooSoon = (event) => event.timeStamp - screenShownAt < DOUBLE_TAP_MS
 
-// A screen comes into view by a tap, or with nobody tapping (a timer, the offline notice clearing): then its window
-// starts now, on the same timeline.
+// A screen comes into view by a tap, or with nobody tapping (a timer, a turno arriving, the offline notice clearing):
+// then its window starts now, on the same timeline.
 /**
  *
  * @param event
@@ -115,6 +126,17 @@ function goHome(event) {
 	problem.value = ''
 	answered.value = null
 	startWindow(event)
+}
+
+/**
+ * «Terminar»: home before the ticket's seconds are over.
+ *
+ * @param event
+ */
+function finish(event) {
+	if (!tooSoon(event)) {
+		goHome(event)
+	}
 }
 
 /**
@@ -154,7 +176,7 @@ async function answer(preferente, event) {
 	const chosen = servicio.value // the patient may leave the question before the answer arrives
 	const asked = departures
 	// Its card in the list on screen: a list that arrives before the answer brings the server's own count.
-	const listed = servicios.value.find(({ id }) => id === chosen.id)
+	const card = servicios.value.find(({ id }) => id === chosen.id)
 	try {
 		ticket.value = await issueTurno(chosen.id, preferente, slug)
 	} catch (e) {
@@ -175,14 +197,15 @@ async function answer(preferente, event) {
 		issuing.value = false
 		answered.value = null
 	}
-	if (listed) {
-		listed.waiting += 1
+	if (card) {
+		card.waiting += 1
 	}
 	clearTimeout(idle) // the ticket screen has its own countdown
 	issuedAt.value = new Date()
 	servicio.value = chosen
 	step.value = 'ticket'
-	left.value = 8
+	startWindow()
+	left.value = TICKET_SECONDS
 	countdown = setInterval(() => {
 		left.value -= 1
 		if (left.value <= 0) {
@@ -207,6 +230,17 @@ function turnPage(to) {
 	watchIdle()
 }
 
+const empty = computed(() => listed.value && servicios.value.length === 0)
+const title = computed(() => {
+	if (offline.value || step.value === 'ticket') {
+		return ''
+	}
+	if (step.value === 'question') {
+		return servicio.value.name
+	}
+	return empty.value ? 'Bienvenido' : 'Toca la unidad a la que vienes'
+})
+
 const now = ref(new Date())
 const pad = (n) => String(n).padStart(2, '0')
 const issuedOn = computed(() => {
@@ -230,14 +264,33 @@ onBeforeUnmount(() => {
 	<div class="t-page" @pointerdown="watchIdle">
 		<div class="t-root">
 			<div class="screen totem">
-				<template v-if="step === 'home'">
-					<ScreenHeader
-						:establishment="establishment"
-						title="Toca la unidad a la que vienes"
-						:step="0">
-						<time>{{ clock }}</time>
-					</ScreenHeader>
-					<div class="t-cards">
+				<ScreenHeader
+					:establishment="establishment"
+					:title="title"
+					:step="offline ? -1 : ['home', 'question', 'ticket'].indexOf(step)">
+					<NcButton
+						v-if="step === 'question' && !problem && !offline"
+						size="large"
+						variant="tertiary"
+						class="t-back"
+						@click="goHome">
+						‹ Volver
+					</NcButton>
+					<time v-else>{{ clock }}</time>
+				</ScreenHeader>
+				<div v-if="offline" class="t-msg" role="alert">
+					<h2>Sin conexión</h2>
+					<p>Acércate a SOME.</p>
+					<p class="dot">
+						Reintentando…
+					</p>
+				</div>
+				<template v-else-if="step === 'home'">
+					<div v-if="empty" class="t-msg">
+						<h2>Aún no hay unidades</h2>
+						<p>Agrégalas en Tótem, Unidades y ventanillas.</p>
+					</div>
+					<div v-else class="t-cards">
 						<ServicioCard
 							v-for="s in shown"
 							:key="s.id"
@@ -248,7 +301,7 @@ onBeforeUnmount(() => {
 					<div v-if="pageCount > 1" class="t-pager">
 						<NcButton
 							size="large"
-							class="t-pagebtn"
+							class="t-btn"
 							:disabled="currentPage === 0"
 							@click="turnPage(currentPage - 1)">
 							Anterior
@@ -256,91 +309,75 @@ onBeforeUnmount(() => {
 						<span>Página {{ currentPage + 1 }} de {{ pageCount }}</span>
 						<NcButton
 							size="large"
-							class="t-pagebtn"
+							class="t-btn"
 							:disabled="currentPage >= pageCount - 1"
 							@click="turnPage(currentPage + 1)">
 							Siguiente
 						</NcButton>
 					</div>
 				</template>
-				<template v-else-if="step === 'question'">
-					<ScreenHeader
-						class="t-band"
-						:establishment="establishment"
-						:title="servicio.name"
-						:step="1">
+				<div v-else-if="problem" class="t-msg" role="alert">
+					<p>{{ problem }}</p>
+					<NcButton size="large" class="t-btn" @click="goHome">
+						Volver al inicio
+					</NcButton>
+				</div>
+				<div v-else-if="step === 'question'" class="t-ask">
+					<div>
+						<h2 v-fit class="t-q">
+							¿Tienes 60 años o más, una discapacidad o cuidas a una persona con discapacidad?
+						</h2>
+					</div>
+					<ul class="t-why">
+						<li v-for="[drawing, word] in REASONS" :key="word">
+							<component :is="drawing" />{{ word }}
+						</li>
+					</ul>
+					<div class="t-choices">
 						<NcButton
+							v-for="{ word, preferente, meaning } in ANSWERS"
+							:key="word"
 							size="large"
-							variant="tertiary"
-							class="t-back"
-							@click="goHome">
-							‹ Volver
+							:variant="preferente ? 'primary' : 'secondary'"
+							class="t-choice"
+							:aria-label="word"
+							:aria-describedby="`t-meaning-${preferente}`"
+							:disabled="issuing"
+							@click="answer(preferente, $event)">
+							<span>{{ word }}</span>
+							<span :id="`t-meaning-${preferente}`" class="meaning">{{ meaning }}</span>
+							<Spinner v-if="answered === preferente" inButton />
 						</NcButton>
-					</ScreenHeader>
-					<div v-if="problem" class="t-error" role="alert">
-						<p>{{ problem }}</p>
-						<NcButton size="large" class="t-home" @click="goHome">
-							Volver al inicio
-						</NcButton>
 					</div>
-					<div v-else class="t-ask">
-						<div>
-							<h2 v-fit class="t-q">
-								¿Tienes 60 años o más, una discapacidad o cuidas a una persona con discapacidad?
-							</h2>
+				</div>
+				<div v-else class="t-turn">
+					<main class="t-ticket" :style="{ background: servicio.color, color: readableOn(servicio.color) }">
+						<div class="room">
+							<h1 v-fit>{{ ticket.servicio }}</h1>
 						</div>
-						<ul class="t-why">
-							<li v-for="[drawing, word] in REASONS" :key="word">
-								<component :is="drawing" />{{ word }}
-							</li>
-						</ul>
-						<div class="t-choices">
-							<NcButton
-								v-for="{ word, preferente, meaning } in ANSWERS"
-								:key="word"
-								size="large"
-								:variant="preferente ? 'primary' : 'secondary'"
-								class="t-choice"
-								:aria-label="word"
-								:aria-describedby="`t-meaning-${preferente}`"
-								:disabled="issuing"
-								@click="answer(preferente, $event)">
-								<span>{{ word }}</span>
-								<span :id="`t-meaning-${preferente}`" class="meaning">{{ meaning }}</span>
-								<Spinner v-if="answered === preferente" inButton />
-							</NcButton>
+						<!-- Nothing in here changes while it is on screen, so a screen reader says it once. -->
+						<div class="slip" role="status">
+							<div class="turno">
+								<span v-if="ticket.printed !== false">Tu turno</span>
+								<div class="room">
+									<strong v-fit class="num">{{ ticket.label }}</strong>
+								</div>
+								<span v-if="ticket.preferente" class="chip">Atención preferente</span>
+							</div>
+							<p :class="{ bad: ticket.printed === false }">
+								{{ ticket.printed === false ? 'No se pudo imprimir. Acércate a SOME.' : 'Retira tu ticket y espera tu llamado.' }}
+							</p>
 						</div>
-					</div>
-				</template>
-				<main v-else-if="step === 'ticket'" class="t-ticket" :style="{ background: servicio.color, color: readableOn(servicio.color) }">
-					<div v-if="ticket.printed !== false" class="lbl">
-						Tu turno
-					</div>
-					<div class="num">
-						{{ ticket.label }}
-					</div>
-					<div class="srv">
-						{{ ticket.servicio }}
-					</div>
-					<div v-if="ticket.preferente" class="t-chip">
-						Atención preferente
-					</div>
-					<div v-if="ticket.printed === false" class="t-chip">
-						No se pudo imprimir
-					</div>
-					<div class="inst">
-						{{ ticket.printed === false ? 'Acércate a SOME.' : 'Retira tu ticket impreso y espera tu llamado en la sala de espera.' }}
-					</div>
-					<div class="cnt">
-						Volviendo al inicio en {{ left }} s
-					</div>
-				</main>
-				<div v-if="offline" class="t-offline" role="alert">
-					<h3>Sin conexión</h3>
-					<p>Acércate a SOME.</p>
-					<p class="dot">
-						Reintentando…
-					</p>
+					</main>
+					<ul v-if="ticket.printed !== false" class="t-why">
+						<li v-for="[drawing, word] in NEXT" :key="word">
+							<component :is="drawing" />{{ word }}
+						</li>
+					</ul>
+					<NcButton size="large" class="t-btn t-end" @click="finish">
+						<!-- Full for the first of its seconds, empty when the last one is over. -->
+						<span class="left" :style="{ '--left': (left - 1) / (TICKET_SECONDS - 1) }" />Terminar
+					</NcButton>
 				</div>
 			</div>
 		</div>
@@ -383,9 +420,9 @@ html, body { margin: 0; }
 .t-page .totem { --k: min(100cqw / 1080, 100cqh / 1920); background: color-mix(in srgb, var(--color-primary-element-light) 25%, var(--color-main-background)); color: var(--color-main-text); display: flex; flex-direction: column; position: relative; overflow: hidden; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .t-page .t-cards { flex: 1; min-height: 0; display: grid; grid-auto-rows: minmax(0, 1fr); gap: calc(26 * var(--k)); padding: calc(40 * var(--k)) calc(48 * var(--k)); }
 .t-page .t-pager { flex: none; display: flex; align-items: center; justify-content: space-between; gap: calc(24 * var(--k)); padding: 0 calc(48 * var(--k)) calc(40 * var(--k)); color: var(--color-text-maxcontrast); font-size: calc(38 * var(--k)); font-weight: 700; }
-.t-page .totem .t-pagebtn { min-height: calc(124 * var(--k)); padding: 0 calc(52 * var(--k)); background: var(--color-main-background); color: var(--color-main-text); border: calc(4 * var(--k)) solid var(--color-primary-element); border-radius: calc(24 * var(--k)); font: inherit; font-size: calc(44 * var(--k)); }
-.t-page .totem .t-pagebtn .button-vue__text, .t-page .totem .t-back .button-vue__text { font-weight: 700; }
-.t-page .t-band .button-vue.t-back { flex: none; min-height: calc(110 * var(--k)); padding: 0 calc(52 * var(--k)); background: none; color: inherit; border: calc(4 * var(--k)) solid currentColor; border-radius: calc(24 * var(--k)); font: inherit; font-size: calc(44 * var(--k)); }
+.t-page .totem .t-btn { min-height: calc(124 * var(--k)); padding: 0 calc(52 * var(--k)); background: var(--color-main-background); color: var(--color-main-text); border: calc(4 * var(--k)) solid var(--color-primary-element); border-radius: calc(24 * var(--k)); font: inherit; font-size: calc(44 * var(--k)); }
+.t-page .totem .t-btn .button-vue__text, .t-page .totem .t-back .button-vue__text { font-weight: 700; }
+.t-page .t-head .button-vue.t-back { flex: none; min-height: calc(110 * var(--k)); padding: 0 calc(52 * var(--k)); background: none; color: inherit; border: calc(4 * var(--k)) solid currentColor; border-radius: calc(24 * var(--k)); font: inherit; font-size: calc(44 * var(--k)); }
 /* The question: its text, the drawings and the answers in rows. The text takes at most --ask, and less when it is taller
    than the room the drawings leave it (fit.js). */
 .t-page .t-ask { --ask: 68; flex: 1; min-height: 0; display: grid; grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr); gap: calc(36 * var(--k)); padding: calc(48 * var(--k)); line-height: 1.12; }
@@ -404,22 +441,35 @@ html, body { margin: 0; }
 .t-page .t-choice .meaning { font-size: calc(50 * var(--k)); font-weight: 700; }
 .t-page .t-choice .loading-icon { position: absolute; inset-block: 0; inset-inline-end: calc(64 * var(--k)); --color-loading-light: color-mix(in srgb, currentColor 38%, transparent); --color-loading-dark: currentColor; }
 .t-page .t-choice .loading-icon svg { width: calc(90 * var(--k)); height: calc(90 * var(--k)); }
-.t-page .t-error { display: flex; flex-direction: column; gap: calc(48 * var(--k)); margin: calc(56 * var(--k)) calc(72 * var(--k)) calc(72 * var(--k)); padding: calc(64 * var(--k)); background: var(--color-main-background); border: calc(8 * var(--k)) solid var(--color-error); color: var(--color-error-text); }
-.t-page .t-error p { margin: 0; font-size: calc(68 * var(--k)); font-weight: 700; line-height: 1.15; }
-.t-page .totem .t-home { width: auto; min-height: calc(160 * var(--k)); padding: 0 calc(48 * var(--k)); font: inherit; font-size: calc(76 * var(--k)); font-weight: 700; line-height: 1.1; }
-.t-page .t-ticket { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: calc(72 * var(--k)); gap: calc(28 * var(--k)); }
-.t-page .t-ticket .lbl { font-size: calc(64 * var(--k)); }
-/* The label sizes fit the widest label, WWWW-G-nnn, set in DejaVu Sans Bold: what --font-face falls back to in a Linux
-   browser, the one e2e/responsive.spec.js audits. */
-.t-page .t-ticket .num { font-size: calc(112 * var(--k)); font-weight: 700; line-height: 1; letter-spacing: .01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.t-page .t-ticket .srv { font-size: calc(80 * var(--k)); font-weight: 700; }
-.t-page .t-chip { align-self: flex-start; background: var(--color-main-background); color: var(--color-main-text); font-size: calc(52 * var(--k)); font-weight: 700; padding: calc(10 * var(--k)) calc(28 * var(--k)); }
-.t-page .t-ticket .inst { font-size: calc(56 * var(--k)); line-height: 1.25; max-width: 24ch; }
-.t-page .t-ticket .cnt { font-size: calc(44 * var(--k)); }
-.t-page .t-offline { position: absolute; inset: 0; z-index: 1; background: var(--color-main-background); color: var(--color-main-text); display: flex; flex-direction: column; justify-content: center; gap: calc(36 * var(--k)); padding: calc(96 * var(--k)); }
-.t-page .t-offline h3 { margin: 0; font-size: calc(120 * var(--k)); line-height: 1.05; }
-.t-page .t-offline p { margin: 0; font-size: calc(60 * var(--k)); line-height: 1.25; }
-.t-page .t-offline .dot { font-size: calc(44 * var(--k)); color: var(--color-text-maxcontrast); }
+/* The turno: the paper ticket on the primary colour's tint, what to do next, and «Terminar». The ticket is the unidad's
+   colour behind the name and a white slip under it. The name and the number take the largest size that fits (fit.js),
+   so their rooms get their height from here. */
+.t-page .t-turn { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); grid-auto-rows: auto; gap: calc(40 * var(--k)); padding: calc(48 * var(--k)); background: var(--color-primary-element-light); line-height: 1.12; }
+.t-page .t-turn .t-why li { background: var(--color-main-background); }
+.t-page .t-ticket { display: grid; grid-template: 22% minmax(0, 1fr) / minmax(0, 1fr); min-height: 0; overflow: hidden; border-radius: calc(40 * var(--k)); text-align: center; }
+.t-page .t-ticket .room { display: flex; flex-direction: column; justify-content: center; min-width: 0; min-height: 0; }
+.t-page .t-ticket > .room { margin: calc(24 * var(--k)) calc(48 * var(--k)); }
+.t-page .t-ticket h1 { margin: 0; color: inherit; font-size: calc(min(var(--f), 84) * var(--k)); font-weight: 700; line-height: inherit; text-wrap: balance; }
+.t-page .t-ticket .slip { --stub: 36%; position: relative; display: grid; grid-template: minmax(0, 1fr) var(--stub) / minmax(0, 1fr); min-height: 0; background: var(--color-main-background); }
+.t-page .t-ticket .turno { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(26 * var(--k)); min-height: 0; padding: 0 calc(32 * var(--k)); color: var(--color-text-maxcontrast); font-size: calc(52 * var(--k)); font-weight: 700; }
+.t-page .t-ticket .turno .room { flex: 0 1 calc(210 * var(--k)); align-self: stretch; }
+.t-page .t-ticket .num { color: var(--color-main-text); font-size: calc(var(--f) * var(--k)); font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.t-page .t-ticket .chip { padding: calc(8 * var(--k)) calc(34 * var(--k)); border: calc(4 * var(--k)) solid currentColor; border-radius: calc(60 * var(--k)); color: var(--color-primary-element-light-text); font-size: calc(42 * var(--k)); white-space: nowrap; }
+.t-page .t-ticket p { display: grid; place-items: center; margin: 0; padding: 0 calc(60 * var(--k)); border-top: calc(5 * var(--k)) dashed var(--color-border-dark); color: var(--color-main-text); font-size: calc(46 * var(--k)); font-weight: 700; line-height: 1.25; }
+/* The notches at the ends of the dashed line, where the stub tears off: they show the ground behind the ticket. */
+.t-page .t-ticket .slip::before, .t-page .t-ticket .slip::after { content: ""; position: absolute; bottom: calc(var(--stub) - 36 * var(--k)); inset-inline-start: calc(-34 * var(--k)); width: calc(68 * var(--k)); height: calc(68 * var(--k)); border-radius: 50%; background: var(--color-primary-element-light); }
+.t-page .t-ticket .slip::after { inset-inline: auto calc(-34 * var(--k)); }
+.t-page .t-ticket .bad { color: var(--color-error-text); font-size: calc(64 * var(--k)); }
+.t-page .totem .t-end { width: auto; isolation: isolate; overflow: hidden; min-height: calc(150 * var(--k)); font-size: calc(54 * var(--k)); }
+.t-page .t-end .left { position: absolute; inset: 0; z-index: -1; background: color-mix(in srgb, var(--color-primary-element) 24%, var(--color-main-background)); transform-origin: left; }
+@media (prefers-reduced-motion: no-preference) {
+	.t-page .t-end .left { transform: scaleX(var(--left)); transition: transform 1s linear; }
+}
+/* A notice in place of the screen: one sentence and what to do. */
+.t-page .t-msg { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(48 * var(--k)); padding: calc(60 * var(--k)); font-size: calc(68 * var(--k)); font-weight: 700; line-height: 1.15; text-align: center; overflow-wrap: anywhere; }
+.t-page .t-msg h2 { margin: 0; font-size: calc(120 * var(--k)); line-height: 1.05; }
+.t-page .t-msg p { margin: 0; }
+.t-page .t-msg .dot { color: var(--color-text-maxcontrast); font-size: calc(44 * var(--k)); }
 @container scr (aspect-ratio > 1) {
 	.t-page .totem { --k: min(100cqw / 1920, 100cqh / 1080); }
 	/* Six columns: three cards to a row, two when they are two or four, and the last two of five share theirs. */
@@ -428,25 +478,22 @@ html, body { margin: 0; }
 	.t-page .t-card[data-count="1"] { grid-column: 1 / -1; }
 	.t-page .t-card:is([data-count="2"], [data-count="4"], [data-count="5"]:nth-child(n + 4)) { grid-column: span 3; }
 	.t-page .t-pager { padding: 0 calc(56 * var(--k)) calc(28 * var(--k)); font-size: calc(32 * var(--k)); }
-	.t-page .totem .t-pagebtn { min-height: calc(100 * var(--k)); font-size: calc(38 * var(--k)); }
-	.t-page .t-band .button-vue.t-back { min-height: calc(96 * var(--k)); font-size: calc(36 * var(--k)); }
+	.t-page .totem .t-btn { min-height: calc(100 * var(--k)); font-size: calc(38 * var(--k)); }
+	.t-page .t-head .button-vue.t-back { min-height: calc(96 * var(--k)); font-size: calc(36 * var(--k)); }
 	/* The answers stand beside the question and its drawings. */
 	.t-page .t-ask { --ask: 80; grid-template: minmax(0, 1fr) auto / minmax(0, 1.1fr) minmax(0, 1fr); gap: calc(32 * var(--k)) calc(48 * var(--k)); padding: calc(40 * var(--k)) calc(56 * var(--k)); }
 	.t-page .t-choices { grid-area: 1 / 2 / 3 / 3; }
 	.t-page .t-choice { --word: 130; }
-	.t-page .t-error { margin: calc(32 * var(--k)) calc(64 * var(--k)) calc(48 * var(--k)); padding: calc(40 * var(--k)); gap: calc(32 * var(--k)); }
-	.t-page .t-error p { font-size: calc(54 * var(--k)); }
-	.t-page .totem .t-home { min-height: calc(120 * var(--k)); padding: 0 calc(40 * var(--k)); font-size: calc(60 * var(--k)); }
-	.t-page .t-ticket { padding: calc(40 * var(--k)) calc(96 * var(--k)); gap: calc(14 * var(--k)); }
-	.t-page .t-ticket .lbl { font-size: calc(48 * var(--k)); }
-	.t-page .t-ticket .num { font-size: calc(204 * var(--k)); }
-	.t-page .t-ticket .srv { font-size: calc(64 * var(--k)); }
-	.t-page .t-chip { font-size: calc(42 * var(--k)); }
-	.t-page .t-ticket .inst { font-size: calc(44 * var(--k)); max-width: 40ch; }
-	.t-page .t-ticket .cnt { font-size: calc(36 * var(--k)); }
-	.t-page .t-offline { padding: calc(80 * var(--k)); }
-	.t-page .t-offline h3 { font-size: calc(110 * var(--k)); }
-	.t-page .t-offline p { font-size: calc(52 * var(--k)); }
+	/* What to do next and «Terminar» stand beside the ticket; with nothing to do next, «Terminar» stays under it. */
+	.t-page .t-turn { gap: calc(28 * var(--k)) calc(44 * var(--k)); padding: calc(40 * var(--k)) calc(56 * var(--k)); }
+	.t-page .t-turn:has(.t-why) { grid-template: minmax(0, 1fr) auto / minmax(0, 1.9fr) minmax(0, 1fr); }
+	.t-page .t-turn:has(.t-why) .t-ticket { grid-row: 1 / -1; }
+	.t-page .t-ticket { grid-template-rows: 20% minmax(0, 1fr); }
+	.t-page .t-ticket .slip { --stub: 30%; }
+	.t-page .t-ticket .turno { gap: calc(18 * var(--k)); }
+	.t-page .t-turn .t-why { grid-template-columns: minmax(0, 1fr); grid-auto-rows: 1fr; font-size: calc(38 * var(--k)); text-align: start; }
+	.t-page .t-turn .t-why li { display: flex; align-items: center; gap: calc(24 * var(--k)); padding: calc(16 * var(--k)) calc(30 * var(--k)); }
+	.t-page .t-turn .t-why svg { width: calc(90 * var(--k)); height: calc(90 * var(--k)); margin: 0; }
 }
 
 /* The paper ticket exists only for the printer: the 80 mm roll, designed at 384 units wide (--p is one unit). A

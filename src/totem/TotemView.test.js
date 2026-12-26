@@ -64,6 +64,9 @@ async function answerQuestion(wrapper, text) {
 	await button(wrapper, text).trigger('click')
 }
 
+/** How much of «Terminar» is left, from 1 to 0. */
+const remaining = (wrapper) => Number(wrapper.find('.t-end .left').element.style.getPropertyValue('--left'))
+
 const refusal = (status, message) => Object.assign(new Error('Request failed'), { response: { status, data: message ? { message } : {} } })
 
 async function refused(error) {
@@ -449,7 +452,7 @@ describe('a double tap on a way home', () => {
 
 		expect(wrapper.text()).toContain(home)
 		expect(wrapper.text()).not.toContain('¿Tienes 60 años o más')
-		expect(wrapper.find('.t-band').exists()).toBe(false)
+		expect(wrapper.find('h1').text()).toBe(home)
 	})
 
 	it.each([
@@ -489,8 +492,7 @@ describe('issuing a turno', () => {
 		expect(screen.text()).toContain('FAR-P-014')
 		expect(screen.text()).toContain('Farmacia')
 		expect(screen.text()).toContain('Atención preferente')
-		expect(screen.text()).toContain('Retira tu ticket impreso y espera tu llamado en la sala de espera.')
-		expect(screen.text()).toContain('Volviendo al inicio en 8 s')
+		expect(screen.text()).toContain('Retira tu ticket y espera tu llamado.')
 	})
 
 	it('still shows and prints the ticket when the patient left the question while it was being issued', async () => {
@@ -516,7 +518,7 @@ describe('issuing a turno', () => {
 		expect(screen.text()).not.toContain('Atención preferente')
 	})
 
-	it('colors the ticket screen in the servicio color', async () => {
+	it('colors the ticket in the servicio color', async () => {
 		issueTurno.mockResolvedValue(issued('FAR-G-007', false))
 		const wrapper = await answer('No')
 
@@ -524,15 +526,16 @@ describe('issuing a turno', () => {
 		expect(wrapper.find('main').element.style.color).toBe('rgb(255, 255, 255)')
 	})
 
-	it('counts down from 8 and returns home', async () => {
+	it('empties «Terminar» and returns home after 8 seconds', async () => {
 		issueTurno.mockResolvedValue(issued('FAR-G-007', false))
 		const wrapper = await answer('No')
 
-		await vi.advanceTimersByTimeAsync(1000)
-		expect(wrapper.text()).toContain('Volviendo al inicio en 7 s')
-		await vi.advanceTimersByTimeAsync(6000)
-		expect(wrapper.text()).toContain('Volviendo al inicio en 1 s')
-		await vi.advanceTimersByTimeAsync(1000)
+		expect(remaining(wrapper)).toBe(1)
+		await vi.advanceTimersByTimeAsync(7000)
+		expect(remaining(wrapper)).toBe(0)
+		await vi.advanceTimersByTimeAsync(999)
+		expect(wrapper.text()).toContain('FAR-G-007')
+		await vi.advanceTimersByTimeAsync(1)
 
 		expect(wrapper.text()).toContain('Toca la unidad a la que vienes')
 		expect(wrapper.text()).not.toContain('FAR-G-007')
@@ -602,8 +605,8 @@ describe('printing the ticket', () => {
 
 		expect(window.print).not.toHaveBeenCalled()
 		expect(wrapper.find('.paper').exists()).toBe(false)
-		expect(wrapper.find('.t-ticket').text()).toContain('Retira tu ticket impreso y espera tu llamado en la sala de espera.')
-		expect(wrapper.find('.t-ticket .lbl').text()).toBe('Tu turno')
+		expect(wrapper.find('.t-ticket').text()).toContain('Retira tu ticket y espera tu llamado.')
+		expect(wrapper.find('.t-ticket').text()).toContain('Tu turno')
 	})
 
 	it('when the printer did not answer, shows the number and sends the patient to SOME, without printing', async () => {
@@ -613,9 +616,8 @@ describe('printing the ticket', () => {
 		expect(window.print).not.toHaveBeenCalled()
 		expect(wrapper.find('.paper').exists()).toBe(false)
 		expect(screen.find('.num').text()).toBe('FAR-P-014')
-		expect(screen.text()).toContain('No se pudo imprimir')
-		expect(screen.find('.inst').text()).toBe('Acércate a SOME.')
-		expect(screen.find('.lbl').exists()).toBe(false)
+		expect(screen.find('p').text()).toBe('No se pudo imprimir. Acércate a SOME.')
+		expect(screen.text()).not.toContain('Tu turno')
 		expect(screen.text()).not.toContain('Retira tu ticket')
 	})
 
@@ -653,7 +655,8 @@ describe('when the server refuses the turno', () => {
 		const alert = wrapper.find('[role="alert"]')
 
 		expect(alert.text()).toContain('Hoy ya no quedan turnos para Farmacia.')
-		expect(wrapper.text()).toContain('Farmacia') // still under the unidad's name
+		expect(wrapper.find('h1').text()).toBe('Farmacia') // still under the unidad's name
+		expect(buttons(wrapper)).toEqual(['Volver al inicio'])
 		expect(window.print).not.toHaveBeenCalled()
 		expect(wrapper.text()).not.toContain('Sin conexión')
 
@@ -712,7 +715,7 @@ describe('when the server refuses the turno', () => {
 		const wrapper = await refusedAfterNextChoice(leave, next)
 
 		expect(wrapper.find('[role="alert"]').exists()).toBe(false)
-		expect(wrapper.find('.t-band').text()).toContain(band)
+		expect(wrapper.find('.t-head').text()).toContain(band)
 		expect(button(wrapper, 'Sí').exists()).toBe(true)
 		expect(button(wrapper, 'No').exists()).toBe(true)
 	})
@@ -812,7 +815,8 @@ describe('a patient who walks away', () => {
 		await flushPromises()
 
 		await vi.advanceTimersByTimeAsync(5000) // 33 s after the tap
-		expect(wrapper.find('main').text()).toContain('Volviendo al inicio en 3 s')
+		expect(wrapper.find('main').text()).toContain('FAR-G-008')
+		expect(remaining(wrapper)).toBeCloseTo(2 / 7)
 	})
 
 	it('does not pull the next patient back home with the previous one\'s wait', async () => {

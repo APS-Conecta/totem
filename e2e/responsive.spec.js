@@ -200,7 +200,7 @@ function turnShare(k) {
 		check((next ? paper.bottom <= box(next).top && box(next).bottom <= end.top : paper.bottom <= end.top), 'the parts under the ticket')
 	}
 	check(paper.top - box(document.querySelector('.t-head')).bottom <= 60 * k, 'the space over the ticket')
-	check(innerHeight - end.bottom <= 60 * k, 'the space under «Terminar»')
+	check(innerHeight - end.bottom <= 60 * k && innerWidth - end.right <= 60 * k, 'the space around «Terminar»')
 	return wrong
 }
 
