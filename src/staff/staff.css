@@ -149,7 +149,7 @@
 	align-items: center;
 	min-height: var(--default-clickable-area);
 	font-weight: 600;
-	color: var(--color-primary-element-text, var(--color-primary-element));
+	color: var(--color-primary-element);
 }
 
 .totem-dot {

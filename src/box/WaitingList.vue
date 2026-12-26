@@ -95,7 +95,7 @@ export default {
 
 .totem-waiting__tag {
 	font-size: var(--font-size-small);
-	color: var(--color-primary-element-text, var(--color-primary-element));
+	color: var(--color-primary-element-light-text);
 }
 
 .totem-waiting__waited {
