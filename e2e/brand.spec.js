@@ -107,7 +107,7 @@ for (const [where, setting, name] of [
 		try {
 			const { patient, screen } = await kiosk(browser, '/apps/totem/totem')
 			try {
-				const shown = screen.locator('.t-foot').getByText(name, { exact: true })
+				const shown = screen.locator('.t-head').getByText(name, { exact: true })
 				await expect(shown).toBeVisible()
 				expect(await shown.textContent()).toBe(name)
 
@@ -157,12 +157,14 @@ async function coloursAt(page) {
 }
 
 /** The darkest channel, 0 to 255, of `colour` as the browser paints it. */
-const darkest = (page, colour) => page.evaluate((css) => {
-	const pixel = new OffscreenCanvas(1, 1).getContext('2d')
-	pixel.fillStyle = css
-	pixel.fillRect(0, 0, 1, 1)
-	return Math.min(...pixel.getImageData(0, 0, 1, 1).data)
-}, colour)
+function darkest(page, colour) {
+	return page.evaluate((css) => {
+		const pixel = new OffscreenCanvas(1, 1).getContext('2d')
+		pixel.fillStyle = css
+		pixel.fillRect(0, 0, 1, 1)
+		return Math.min(...pixel.getImageData(0, 0, 1, 1).data)
+	}, colour)
+}
 
 /** What a device set to `colorScheme` shows at `path`: `before` the app's script runs and `after` the app has mounted. */
 async function look(browser, path, colorScheme) {
