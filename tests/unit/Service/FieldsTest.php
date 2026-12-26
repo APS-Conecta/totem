@@ -32,6 +32,18 @@ class FieldsTest extends TestCase {
 		$this->assertSame('Atención', Fields::text('Atención', 'El nombre', 8));
 	}
 
+	/** @return array<string, array{string}> */
+	public static function invisibleCharacters(): array {
+		return ['a line break' => ["Far\nmacia"], 'a tab' => ["Far\tmacia"], 'an escape' => ["Far\x1bmacia"], 'a C1 control' => ["Far\u{85}macia"], 'bytes that are not UTF-8' => ["Farmacia \xff"]];
+	}
+
+	#[DataProvider('invisibleCharacters')]
+	public function testTextWithACharacterNobodySeesRefuses(string $text): void {
+		$this->expectException(Refused::class);
+		$this->expectExceptionMessage('El nombre no admite saltos de línea ni otros caracteres invisibles.');
+		Fields::text($text, 'El nombre', 28);
+	}
+
 	public function testAPrefixIsUppercased(): void {
 		$this->assertSame('FAR', Fields::prefix(' far '));
 	}
