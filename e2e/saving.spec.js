@@ -166,6 +166,28 @@ test('a new ventanilla joins the list from the answer', async ({ page }) => {
 	}
 })
 
+test('a saved ventanilla stays before another unidad\'s of the same name with a higher id', async ({ page }) => {
+	const twin = await world(page, { boxName: w.box.name })
+	const rows = page.getByRole('row').filter({ has: rowOf(page, w.box.name) })
+	const unidades = [w.servicio.name, twin.servicio.name]
+
+	try {
+		await page.goto('/apps/totem/admin#boxes')
+		await expect(rows).toContainText(unidades)
+		await rows.filter({ hasText: w.servicio.name }).getByRole('button').click()
+		const saves = await holdSaves(page, 'boxes')
+		saves.release()
+
+		await saveButton(page).click()
+
+		await expect(sidebarOf(page).getByText('Guardado.')).toBeVisible()
+		await expect(rows).toContainText(unidades)
+		expect(saves.reads).toEqual([])
+	} finally {
+		await twin.cleanup()
+	}
+})
+
 test.describe('with another ventanilla to open', () => {
 	let other
 
