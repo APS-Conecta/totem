@@ -309,10 +309,17 @@ test.describe('how often the small views ask', () => {
 						await shows(screenOf(page, `Lugar ${i}`), k)
 					}
 				}
+				const hide = (hidden) => page.evaluate((value) => {
+					Object.defineProperty(document, 'hidden', { value, configurable: true })
+					document.dispatchEvent(new Event('visibilitychange'))
+				}, hidden)
 				await allShow(1)
+				// The first wait ends somewhere inside this one. The tab is hidden meanwhile, so that every tile asks when
+				// the clock stands still: an answer that came while it runs would start the next wait too early.
+				await hide(true)
 				await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
-				// The clock ran until now, so the first wait is over somewhere inside this one.
 				await page.clock.runFor(every)
+				await hide(false)
 				await allShow(2)
 
 				asked.length = 0
@@ -325,10 +332,6 @@ test.describe('how often the small views ask', () => {
 					await allShow(k)
 				}
 
-				const hide = (hidden) => page.evaluate((value) => {
-					Object.defineProperty(document, 'hidden', { value, configurable: true })
-					document.dispatchEvent(new Event('visibilitychange'))
-				}, hidden)
 				asked.length = 0
 				await hide(true)
 				await page.clock.runFor(3 * 60 * SECONDS)
