@@ -34,7 +34,7 @@ class CallController extends Controller {
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 120, period: 60)]
 	public function boxes(): JSONResponse {
-		return new JSONResponse($this->boxes->list());
+		return new JSONResponse($this->calls->overview($this->boxes->list()));
 	}
 
 	#[NoAdminRequired]

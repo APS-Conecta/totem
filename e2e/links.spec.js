@@ -6,7 +6,7 @@
 
 const { test, expect } = require('@playwright/test')
 const { contrastRatio } = require('../src/lib/color.js')
-const { call, issue, login, world } = require('./helpers')
+const { call, chooseVentanilla, issue, login, world } = require('./helpers')
 
 /** `rgb(r, g, b)`, the form the browser computes an opaque colour in, as `#rrggbb`. */
 function hex(colour) {
@@ -67,8 +67,7 @@ for (const [link, section, nameOf] of [
 
 test('the mark «SIGUIENTE» can be read', async ({ page }) => {
 	await issue(page, w, false)
-	await page.goto('/apps/totem/box')
-	await page.getByLabel('Ventanilla', { exact: true }).selectOption({ label: w.box.name })
+	await chooseVentanilla(page, w)
 
 	expect(await contrastOf(page.getByText('SIGUIENTE', { exact: true }))).toBeGreaterThanOrEqual(4.5)
 })
