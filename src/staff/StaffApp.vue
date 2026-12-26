@@ -138,6 +138,19 @@ export default {
 		},
 	},
 
+	watch: {
+		/**
+		 * Atender opens on what the server says at that moment: a ventanilla just created is already in the choice.
+		 *
+		 * @param section
+		 */
+		current(section) {
+			if (section === 'box') {
+				this.readOverview()
+			}
+		},
+	},
+
 	mounted() {
 		this.stopListening = onBack((section) => {
 			this.current = section
