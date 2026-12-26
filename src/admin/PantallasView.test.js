@@ -247,11 +247,11 @@ describe('PantallasView saving', () => {
 	})
 })
 
-describe('PantallasView display address', () => {
-	function stubClipboard(writeText) {
-		Object.defineProperty(window.navigator, 'clipboard', { value: { writeText }, configurable: true })
-	}
+function stubClipboard(writeText) {
+	Object.defineProperty(window.navigator, 'clipboard', { value: writeText && { writeText }, configurable: true })
+}
 
+describe('PantallasView display address', () => {
 	it('shows no address for a pantalla that is not saved yet', async () => {
 		const wrapper = await mountView()
 		await openNew(wrapper)
@@ -292,6 +292,53 @@ describe('PantallasView display address', () => {
 		await flushPromises()
 
 		expect(wrapper.find('[role="alert"]').text()).toBe('No se pudo copiar. Selecciona la dirección y cópiala.')
+	})
+})
+
+describe('PantallasView "Sonido desde el encendido"', () => {
+	const command = (wrapper) => wrapper.find('[aria-labelledby="totem-pantalla-sound"]')
+
+	it('gives a saved pantalla the command that opens its address with sound, and none to one that is not saved', async () => {
+		const wrapper = await mountView()
+		await openNew(wrapper)
+		expect(wrapper.text()).not.toContain('Sonido desde el encendido')
+		expect(command(wrapper).exists()).toBe(false)
+
+		await pick(wrapper, 'Sala Farmacia')
+
+		expect(wrapper.text()).toContain('Sonido desde el encendido')
+		expect(command(wrapper).text()).toBe(`chrome --kiosk --autoplay-policy=no-user-gesture-required "${wrapper.find('.totem-address').text()}"`)
+	})
+
+	it('copies exactly that text and says «Copiado» until another pantalla is open', async () => {
+		const writeText = vi.fn().mockResolvedValue()
+		stubClipboard(writeText)
+		const wrapper = await mountView()
+		await pick(wrapper, 'Sala Farmacia')
+
+		await button(wrapper, 'Copiar').trigger('click')
+		await flushPromises()
+
+		expect(writeText.mock.calls).toEqual([[command(wrapper).text()]])
+		expect(button(wrapper, 'Copiado')).toBeDefined()
+		await pick(wrapper, 'Central')
+		expect(button(wrapper, 'Copiado')).toBeUndefined()
+		expect(button(wrapper, 'Copiar')).toBeDefined()
+	})
+
+	it.each([
+		['refuses', vi.fn().mockRejectedValue(new Error('denied'))],
+		['has no clipboard, as on an address without https', undefined],
+	])('says so on the button when the browser %s', async (_, writeText) => {
+		stubClipboard(writeText)
+		const wrapper = await mountView()
+		await pick(wrapper, 'Sala Farmacia')
+
+		await button(wrapper, 'Copiar').trigger('click')
+		await flushPromises()
+
+		expect(button(wrapper, 'No se pudo copiar')).toBeDefined()
+		expect(button(wrapper, 'Copiado')).toBeUndefined()
 	})
 })
 
