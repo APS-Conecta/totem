@@ -1,7 +1,12 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <template>
 	<NcAppContent>
-		<div class="totem-pane" :class="{ 'totem-pane--docked': editing }">
+		<div
+			ref="pane"
+			class="totem-pane"
+			:class="{ 'totem-pane--docked': editing }"
+			@vue:mounted="openFirst"
+			@vue:updated="openFirst">
 			<PaneHeader :title="title" :subtitle="subtitle">
 				<template #actions>
 					<NcButton variant="primary" @click="$emit('new')">
@@ -51,5 +56,26 @@ export default {
 	},
 
 	emits: ['new', 'close'],
+
+	created() {
+		this.decided = false
+	},
+
+	methods: {
+		/**
+		 * On a wide window, open the first record as a person would: with the button that says it is open
+		 * (`aria-pressed`). Decided once, when the list arrives, so a record that was closed stays closed.
+		 */
+		openFirst() {
+			const first = this.$refs.pane?.querySelector('[aria-pressed]')
+			if (this.decided || !first) {
+				return
+			}
+			this.decided = true
+			if (window.innerWidth > 1180 && !this.editing) {
+				first.click()
+			}
+		},
+	},
 }
 </script>

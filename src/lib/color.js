@@ -6,6 +6,18 @@
 export const INK = '#13202b'
 const WHITE = '#ffffff'
 
+/** The colors the editor of a servicio offers (docs/mockups/redesign.html); text reads at 4.5:1 or better on each. */
+export const COLORS = [
+	{ hex: '#1f5fbf', name: 'Azul' },
+	{ hex: '#c2306b', name: 'Rosado' },
+	{ hex: '#1b7f4b', name: 'Verde' },
+	{ hex: '#f2c230', name: 'Amarillo' },
+	{ hex: '#0f7480', name: 'Turquesa' },
+	{ hex: '#b34700', name: 'Naranjo' },
+	{ hex: '#6b3fa0', name: 'Morado' },
+	{ hex: '#5a6472', name: 'Gris' },
+]
+
 /**
  *
  * @param hex
