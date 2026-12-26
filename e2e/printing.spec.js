@@ -8,7 +8,7 @@
 // file is about the server path and its guards.
 
 const { test, expect } = require('@playwright/test')
-const { call, kiosk, login, nextPrefix, takeTurno, world } = require('./helpers')
+const { call, kiosk, login, nextPrefix, takeTurno, tileOf, world } = require('./helpers')
 
 const PRINTER = process.env.TOTEM_PRINTER_URL || 'http://127.0.0.1:9191'
 const ESC_POS_CUT = '\x1D\x56\x42\x03'
@@ -291,14 +291,14 @@ test('an admin configures a totem with its printer in the sidebar and prints a t
 	await sidebar.getByRole('button', { name: 'Guardar tótem' }).click()
 	await expect(sidebar.getByText('Guardado.')).toBeVisible()
 	totems.push((await call(page, 'GET', '/apps/totem/totems')).find((t) => t.name === name))
-	await expect(page.getByRole('row', { name: new RegExp(name) })).toContainText('printer')
+	await expect(tileOf(page, name)).toContainText('printer')
 
 	await sidebar.getByRole('button', { name: 'Probar impresión' }).click()
 
 	await expect(sidebar.getByText('Ticket de prueba enviado a printer:9100.')).toBeVisible()
 	await expect.poll(async () => (await printerReceived()).count).toBe(1)
 	expect((await printerReceived()).text).toContain('PRUEBA')
-	await expect(page.getByRole('row', { name: new RegExp(name) })).toContainText('Imprimió a las')
+	await expect(tileOf(page, name)).toContainText('Imprimió a las')
 })
 
 test('a saved address outside the clinic network is refused in the form with its sentence', async ({ page }) => {

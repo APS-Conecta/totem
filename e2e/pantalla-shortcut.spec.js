@@ -15,7 +15,7 @@ test.beforeEach(async ({ page }) => {
 	await login(page)
 	w = await world(page)
 	await page.goto('/apps/totem/admin#pantallas')
-	await page.getByRole('row', { name: new RegExp(w.screen.name) }).getByRole('button', { name: w.screen.name }).click()
+	await page.getByRole('button', { name: `Editar ${w.screen.name}` }).click()
 })
 
 test.afterEach(async () => {
@@ -24,7 +24,7 @@ test.afterEach(async () => {
 
 test('the command holds the address the browser shows for that pantalla, and «Copiar» copies exactly it', async ({ page, context }) => {
 	await context.grantPermissions(['clipboard-read', 'clipboard-write'])
-	const [display] = await Promise.all([context.waitForEvent('page'), sidebarOf(page).getByRole('link', { name: 'Abrir pantalla' }).click()])
+	const [display] = await Promise.all([context.waitForEvent('page'), page.getByRole('link', { name: `Abrir ${w.screen.name}` }).click()])
 	await display.waitForURL(new RegExp(`/display/${w.screen.slug}$`))
 	const command = `chrome --kiosk --autoplay-policy=no-user-gesture-required "${display.url()}"`
 	await display.close()

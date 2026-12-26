@@ -84,9 +84,10 @@ class PageController extends Controller {
 		return $this->staff('servicios');
 	}
 
-	/** The one staff app, opened at `$section`. "Probar aviso" plays the voice, so it needs the worker. */
+	/** The one staff app, opened at `$section`. "Probar aviso" plays the voice, so it needs the worker; the small views of the kiosks and the displays carry the centre's name. */
 	private function staff(string $section): TemplateResponse {
 		$this->initialState->provideInitialState('section', $section);
+		$this->initialState->provideInitialState('establishment', $this->establishment->name());
 
 		return $this->withVoice($this->page('staff'));
 	}

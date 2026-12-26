@@ -152,14 +152,12 @@ test.describe('configuration in the sidebar', () => {
 		await call(page, 'PUT', `/apps/totem/servicios/${saved.id}`, { ...saved, active: false })
 	})
 
-	test('"Abrir pantalla" opens the display in a new tab', async ({ page, context }) => {
+	test('«Abrir» opens the display in a new tab', async ({ page, context }) => {
 		await login(page)
 		const w = await world(page)
 		try {
 			await page.goto('/apps/totem/admin#pantallas')
-			const row = page.getByRole('row', { name: new RegExp(w.screen.name) })
-
-			const [display] = await Promise.all([context.waitForEvent('page'), row.getByRole('link', { name: 'Abrir pantalla' }).click()])
+			const [display] = await Promise.all([context.waitForEvent('page'), page.getByRole('link', { name: `Abrir ${w.screen.name}` }).click()])
 
 			await expect(display).toHaveURL(new RegExp(`/apps/totem/display/${w.screen.slug}$`))
 			await expect(display.getByRole('status')).toBeVisible()

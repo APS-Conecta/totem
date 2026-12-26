@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // The staff app's own links and the mark of the turno called next can be read: the colour the browser computes for each
-// reaches WCAG AA's 4.5:1 for text against what is behind it, on a plain row and on a highlighted one.
+// reaches WCAG AA's 4.5:1 for text against what is behind it, on a plain tile and on the one being edited.
 
 const { test, expect } = require('@playwright/test')
 const { contrastRatio } = require('../src/lib/color.js')
-const { call, chooseVentanilla, issue, login, world } = require('./helpers')
+const { call, chooseVentanilla, issue, login, tileOf, world } = require('./helpers')
 
 /** `rgb(r, g, b)`, the form the browser computes an opaque colour in, as `#rrggbb`. */
 function hex(colour) {
@@ -49,18 +49,18 @@ test.afterEach(async ({ page }) => {
 	await w.cleanup()
 })
 
-for (const [link, section, nameOf] of [
-	['Abrir tótem', 'totems', () => totem.name],
-	['Abrir pantalla', 'pantallas', () => w.screen.name],
+for (const [section, nameOf] of [
+	['totems', () => totem.name],
+	['pantallas', () => w.screen.name],
 ]) {
-	test(`the link «${link}» can be read, also on the row being edited`, async ({ page }) => {
+	test(`${section}: the link «Abrir» can be read, also on the tile being edited`, async ({ page }) => {
 		await page.goto(`/apps/totem/admin#${section}`)
-		const row = page.getByRole('row', { name: new RegExp(nameOf()) })
-		const text = row.getByRole('link', { name: link })
+		const tile = tileOf(page, nameOf())
+		const text = tile.getByRole('link', { name: `Abrir ${nameOf()}` })
 		expect(await contrastOf(text)).toBeGreaterThanOrEqual(4.5)
 
-		await row.getByRole('button', { name: nameOf() }).click()
-		await expect(row).toHaveClass(/totem-selected/)
+		await tile.getByRole('button', { name: `Editar ${nameOf()}` }).click()
+		await expect(tile).toHaveClass(/totem-tile--selected/)
 		expect(await contrastOf(text)).toBeGreaterThanOrEqual(4.5)
 	})
 }

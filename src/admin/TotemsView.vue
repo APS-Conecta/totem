@@ -2,7 +2,7 @@
 <template>
 	<ConfigSection
 		title="Tótems"
-		subtitle="Las pantallas táctiles donde el paciente saca su turno. Cada tótem tiene su dirección, las unidades que ofrece y, si quieres, su impresora de red."
+		subtitle="Lo que ofrece cada equipo táctil ahora mismo."
 		newLabel="Nuevo tótem"
 		:editing="editing"
 		:sidebarName="sidebarName"
@@ -16,49 +16,40 @@
 				first="el primero"
 				:failed="loadFailed"
 				:empty="loaded && !totems.length" />
-			<div class="totem-scroll">
-				<table class="totem-table">
-					<caption class="totem-sr">
-						Tótems
-					</caption>
-					<thead>
-						<tr>
-							<th>Tótem</th>
-							<th>Ofrece</th>
-							<th>Impresora</th>
-							<th>Última impresión</th>
-							<th><span class="totem-sr">Abrir</span></th>
-						</tr>
-					</thead>
-					<tbody>
-						<tr
-							v-for="totem in totems"
-							:key="totem.id"
-							:class="{ 'totem-selected': editing && totem.id === form.id }">
-							<th scope="row">
-								<NcButton
-									variant="tertiary"
-									alignment="start"
-									:aria-pressed="String(editing && totem.id === form.id)"
-									@click="pick(totem)">
-									{{ totem.name }}
-								</NcButton>
-							</th>
-							<td>{{ totem.servicioIds.length ? namesOf(totem.servicioIds) : 'Todas las unidades' }}</td>
-							<td>{{ totem.printerHost ? printerOf(totem) : 'Imprime el navegador' }}</td>
-							<td>
-								<span :class="{ 'totem-status--bad': statusOf(totem).bad }">{{ statusOf(totem).text }}</span>
-							</td>
-							<td>
-								<a
-									class="totem-link"
-									:href="kioskUrl(totem.slug)"
-									target="_blank"
-									rel="noopener noreferrer">Abrir tótem</a>
-							</td>
-						</tr>
-					</tbody>
-				</table>
+			<div class="totem-tiles totem-tiles--live">
+				<LiveTile
+					v-for="totem in totems"
+					:key="totem.id"
+					upright
+					:name="totem.name"
+					:url="addressOf(totem)"
+					:editing="editing && totem.id === form.id"
+					@edit="pick(totem)">
+					<template #screen>
+						<div class="t-page">
+							<div class="screen totem">
+								<TotemHome
+									:establishment="establishment"
+									:clock="clock"
+									:servicios="offeredBy(totem)"
+									:listed="listed"
+									:offline="offline" />
+							</div>
+						</div>
+					</template>
+					<template #facts>
+						<dt>Ofrece</dt>
+						<dd>{{ totem.servicioIds.length ? namesOf(totem.servicioIds) : 'Todas las unidades' }}</dd>
+						<dt>Impresora</dt>
+						<dd>{{ totem.printerHost ? printerOf(totem) : 'Imprime el navegador' }}</dd>
+						<template v-if="totem.printerHost">
+							<dt>Última impresión</dt>
+							<dd :class="{ 'totem-status--bad': statusOf(totem).bad }">
+								{{ statusOf(totem).text }}
+							</dd>
+						</template>
+					</template>
+				</LiveTile>
 			</div>
 		</template>
 
@@ -95,20 +86,10 @@
 					@click="testPrint">
 					Probar impresión
 				</NcButton>
-				<div v-if="form.slug" class="totem-label">
-					<span id="totem-address">Dirección del tótem</span>
-					<code class="totem-address" aria-labelledby="totem-address">{{ address }}</code>
-					<div class="totem-address-row">
-						<NcButton :href="kioskUrl(form.slug)" target="_blank" rel="noopener noreferrer">
-							Abrir tótem
-						</NcButton>
-						<NcButton type="button" variant="tertiary" @click="copyAddress">
-							Copiar dirección
-						</NcButton>
-					</div>
+				<div class="totem-form__foot">
+					<FormOutcome :error="error" :notice="notice" />
+					<SaveButton label="Guardar tótem" :saving="saving" :saved="isSaved" />
 				</div>
-				<FormOutcome :error="error" :notice="notice" />
-				<SaveButton label="Guardar tótem" :saving="saving" :saved="isSaved" />
 				<ConfirmDelete
 					v-if="form.id !== null"
 					:key="form.id"
@@ -121,29 +102,49 @@
 </template>
 
 <script>
+import { loadState } from '@nextcloud/initial-state'
 import { generateUrl } from '@nextcloud/router'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
+import TotemHome from '../totem/TotemHome.vue'
 import ConfigSection from './ConfigSection.vue'
 import ConfirmDelete from './ConfirmDelete.vue'
 import FormOutcome from './FormOutcome.vue'
 import ListNotice from './ListNotice.vue'
+import LiveTile from './LiveTile.vue'
 import SaveButton from './SaveButton.vue'
 import ServicioChecks from './ServicioChecks.vue'
-import { admin, warnError } from '../api.js'
+import { admin, publicServicios, warnError } from '../api.js'
+import { pollInView } from '../lib/pollInView.js'
+import { useClock } from '../totem/clock.js'
 import { printerStatus } from './printerStatus.js'
 import { isGone, reasonFor } from './reason.js'
 import withSaving from './withSaving.js'
 import withServicios from './withServicios.js'
 
+/** As often as a tótem's own page asks, once for all of them. */
+const OFFERED_EVERY = 60000
+
 const blankForm = () => ({ id: null, slug: '', name: '', servicioIds: [], printerHost: '', printerPort: 9100 })
 
 export default {
 	name: 'TotemsView',
-	components: { ConfigSection, ConfirmDelete, FormOutcome, ListNotice, NcButton, NcTextField, SaveButton, ServicioChecks },
+	components: { ConfigSection, ConfirmDelete, FormOutcome, ListNotice, LiveTile, NcButton, NcTextField, SaveButton, ServicioChecks, TotemHome },
 	mixins: [withSaving, withServicios],
+	setup: () => ({ clock: useClock() }),
 	data() {
-		return { totems: [], form: blankForm(), editing: false, loaded: false, loadFailed: false }
+		return {
+			establishment: loadState('totem', 'establishment', ''),
+			totems: [],
+			/** What the default kiosk is given: every active unidad. */
+			offered: [],
+			listed: false,
+			offline: false,
+			form: blankForm(),
+			editing: false,
+			loaded: false,
+			loadFailed: false,
+		}
 	},
 
 	computed: {
@@ -159,20 +160,47 @@ export default {
 		status() {
 			return this.saved ? printerStatus(this.saved) : { text: '–', bad: false }
 		},
-
-		/** Where this tótem opens: absolute, so it can be pasted into a kiosk. */
-		address() {
-			return window.location.origin + this.kioskUrl(this.form.slug)
-		},
 	},
 
 	async created() {
+		this.polling = pollInView({
+			load: () => publicServicios(null),
+			onData: (list) => {
+				this.offered = list
+				this.listed = true
+				this.offline = false
+			},
+			onOffline: () => {
+				this.offline = true
+			},
+			every: OFFERED_EVERY,
+		})
 		await this.load()
 	},
 
+	beforeUnmount() {
+		this.polling.stop()
+	},
+
 	methods: {
-		kioskUrl(slug) {
-			return generateUrl(`/apps/totem/totem/${slug}`)
+		/**
+		 * Where a tótem opens.
+		 *
+		 * @param totem
+		 * @param totem.slug
+		 */
+		addressOf({ slug }) {
+			return window.location.origin + generateUrl(`/apps/totem/totem/${slug}`)
+		},
+
+		/**
+		 * The unidades a tótem gets from the server (TurnoController::servicios): those it lists, or all of them.
+		 *
+		 * @param totem
+		 * @param totem.servicioIds
+		 */
+		offeredBy({ servicioIds }) {
+			return servicioIds.length ? this.offered.filter(({ id }) => servicioIds.includes(id)) : this.offered
 		},
 
 		printerOf(totem) {
@@ -236,16 +264,6 @@ export default {
 				this.error = await reasonFor(error, { gone: 'Este tótem ya no existe.', fallback: 'No se pudo probar la impresión.' })
 			}
 			await this.load()
-		},
-
-		async copyAddress() {
-			this.forgetOutcome()
-			try {
-				await window.navigator.clipboard.writeText(this.address)
-				this.notice = 'Dirección copiada.'
-			} catch {
-				this.error = 'No se pudo copiar. Selecciona la dirección y cópiala.'
-			}
 		},
 
 		async load() {

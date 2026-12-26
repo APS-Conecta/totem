@@ -15,6 +15,7 @@ import { issueTurno, messageFrom, publicServicios, warnError } from '../api.js'
 import { Spinner } from '../aps/spinner.js'
 import { readableOn } from '../lib/color.js'
 import { poll } from '../lib/poll.js'
+import { pad, timeOf, useClock } from './clock.js'
 import { vFit } from './fit.js'
 import { pagesOf } from './pages.js'
 
@@ -238,20 +239,14 @@ function turnPage(to) {
 // The home screen, or the notice that takes the place of whichever screen was up.
 const atHome = computed(() => offline.value || step.value === 'home')
 
-const now = ref(new Date())
-const pad = (n) => String(n).padStart(2, '0')
+const clock = useClock()
 const issuedOn = computed(() => {
 	const d = issuedAt.value
-	return `${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()} · ${pad(d.getHours())}:${pad(d.getMinutes())}`
+	return `${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()} · ${timeOf(d)}`
 })
-const clock = computed(() => `${pad(now.value.getHours())}:${pad(now.value.getMinutes())}`)
-const clockTimer = setInterval(() => {
-	now.value = new Date()
-}, 20000)
 
 onBeforeUnmount(() => {
 	polling.stop()
-	clearInterval(clockTimer)
 	clearInterval(countdown)
 	clearTimeout(idle)
 })

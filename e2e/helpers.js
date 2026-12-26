@@ -123,19 +123,29 @@ async function world(page, { pantalla = { volume: 0, voice: 'off' }, servicioNam
 }
 
 /**
- * A patient at a kiosk page, with the browser's print counted instead of opening a dialog.
+ * From its next load on, `target` (a page or a context) counts the browser's prints on window.__prints instead of
+ * opening a dialog.
+ *
+ * @param target
+ */
+async function countPrints(target) {
+	await target.addInitScript(() => {
+		window.__prints = 0
+		window.print = () => {
+			window.__prints += 1
+		}
+	})
+}
+
+/**
+ * A patient at a kiosk page, its prints counted.
  *
  * @param browser
  * @param path
  */
 async function kiosk(browser, path) {
 	const patient = await browser.newContext({ locale: 'es-CL', viewport: { width: 1080, height: 1920 } })
-	await patient.addInitScript(() => {
-		window.__prints = 0
-		window.print = () => {
-			window.__prints += 1
-		}
-	})
+	await countPrints(patient)
 	const screen = await patient.newPage()
 	await screen.goto(path)
 	return { patient, screen }
@@ -222,15 +232,13 @@ async function pausedTotem(browser, page) {
 const launchSoundBlocked = () => chromium.launch({ channel, ...soundBlockedOptions })
 
 /**
- * The display of `w`'s Pantalla on a touch screen, its AudioContext kept on window.__audio.
- * Every chime the page rings builds one compressor, so window.__chimes counts the chimes without playing them.
+ * From its next load on, `page` keeps its AudioContext on window.__audio and counts its chimes: every one it rings
+ * builds one compressor.
  *
- * @param browser
- * @param w
+ * @param page
  */
-async function openDisplay(browser, w) {
-	const room = await (await browser.newContext({ ...contextOptions, hasTouch: true })).newPage()
-	await room.addInitScript(() => {
+async function countChimes(page) {
+	await page.addInitScript(() => {
 		window.__chimes = 0
 		const Native = window.AudioContext
 		window.AudioContext = class extends Native {
@@ -245,13 +253,24 @@ async function openDisplay(browser, w) {
 			}
 		}
 	})
+}
+
+/**
+ * The display of `w`'s Pantalla on a touch screen, its chimes counted.
+ *
+ * @param browser
+ * @param w
+ */
+async function openDisplay(browser, w) {
+	const room = await (await browser.newContext({ ...contextOptions, hasTouch: true })).newPage()
+	await countChimes(room)
 	// Once the server has given the first feed answer, a llamado is new.
 	await Promise.all([room.waitForResponse(FEED), room.goto('/apps/totem/display/' + w.screen.slug)])
 	return room
 }
 
 /**
- * The chimes `room` (from openDisplay) has rung so far.
+ * The chimes `room` (from countChimes) has rung so far.
  *
  * @param room
  */
@@ -342,4 +361,4 @@ async function callNew(page, w, preferente = false) {
 const sidebarOf = (page) => page.getByRole('complementary')
 const nameField = (page) => sidebarOf(page).getByLabel('Nombre', { exact: true })
 
-module.exports = { FEED, LIST, LONG_NAME, LONG_WORD, TURNOS, answerQuestion, call, callNew, callNext, chimes, chooseVentanilla, freeServicio, issue, kiosk, launchSoundBlocked, login, nameField, nextPrefix, openDisplay, openQuestion, pausedTotem, sidebarOf, takeTurno, tileOf, world }
+module.exports = { FEED, LIST, LONG_NAME, LONG_WORD, TURNOS, answerQuestion, call, callNew, callNext, chimes, chooseVentanilla, countChimes, countPrints, freeServicio, issue, kiosk, launchSoundBlocked, login, nameField, nextPrefix, openDisplay, openQuestion, pausedTotem, sidebarOf, takeTurno, tileOf, world }

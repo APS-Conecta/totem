@@ -1,10 +1,11 @@
-import { flushPromises, mount } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../api.js', async (importActual) => ({
 	...(await importActual()),
+	publicServicios: vi.fn(),
 	admin: {
 		servicios: { list: vi.fn() },
 		totems: { list: vi.fn(), save: vi.fn(), remove: vi.fn(), testPrint: vi.fn() },
@@ -12,11 +13,15 @@ vi.mock('../api.js', async (importActual) => ({
 }))
 
 import TotemsView from './TotemsView.vue'
-import { admin } from '../api.js'
+import { admin, publicServicios } from '../api.js'
+import { stubLayout } from '../totem/test-helpers.js'
 import { field } from './test-helpers.js'
 
 const FARMACIA = { id: 1, name: 'Farmacia', prefix: 'FAR', color: '#0b6e4f', opens: '07:30', closes: '16:30', dailyQuota: null, active: true }
 const MUESTRAS = { id: 2, name: 'Toma de Muestras', prefix: 'MUE', color: '#7a3e9d', opens: '07:30', closes: '10:30', dailyQuota: 80, active: false }
+// What the totem's own page is given: only the active unidades.
+const onTotem = (id, name) => ({ id, name, prefix: name.slice(0, 3).toUpperCase(), color: '#0b6e4f', opens: '07:30', closes: '16:30', isOpen: true, waiting: 2 })
+const OFFERED = [onTotem(1, 'Farmacia'), onTotem(3, 'Vacunatorio')]
 const at = (hour, minute) => Math.floor(new Date(2026, 9, 19, hour, minute).getTime() / 1000)
 const ENTRADA = { id: 4, slug: 'entrada', name: 'Entrada', servicioIds: [], printerHost: '192.168.1.50', printerPort: 9100, printerOk: true, printerCheckedAt: at(10, 32) }
 const SUR = { id: 5, slug: 'sala-sur', name: 'Sala sur', servicioIds: [1], printerHost: '192.168.1.51', printerPort: 9101, printerOk: false, printerCheckedAt: at(9, 58) }
@@ -30,30 +35,38 @@ async function mountView() {
 }
 
 async function pick(wrapper, name) {
-	await wrapper.findAll('tbody button').find((button) => button.text() === name).trigger('click')
+	await wrapper.get(`button[aria-label="Editar ${name}"]`).trigger('click')
 }
 
 const button = (wrapper, text) => wrapper.findAll('button').find((candidate) => candidate.text() === text)
 const openNew = (wrapper) => button(wrapper, 'Nuevo tótem').trigger('click')
-const cells = (row) => row.findAll('th, td').map((cell) => cell.text())
+const tiles = (wrapper) => wrapper.findAll('article')
+const tile = (wrapper, name) => tiles(wrapper).find((candidate) => candidate.get('h3').text() === name)
+/** What a tile says of its tótem: its name, then each fact as [name, value]. */
+const facts = (article) => [article.get('h3').text(), ...article.findAll('dt').map((dt) => [dt.text(), dt.element.nextElementSibling.textContent.trim()])]
 /** Type into the control a visible label names. */
 const fill = (wrapper, label, value) => wrapper.find(`#${field(wrapper, label).id}`).setValue(value)
+
+stubLayout()
+enableAutoUnmount(afterEach)
 
 beforeEach(() => {
 	vi.clearAllMocks()
 	document.body.innerHTML = ''
 	admin.servicios.list.mockResolvedValue([FARMACIA, MUESTRAS])
 	admin.totems.list.mockResolvedValue([ENTRADA, SUR, PASILLO])
+	publicServicios.mockResolvedValue(OFFERED)
 })
 
 describe('TotemsView list', () => {
 	it('lists each tótem with the unidades it offers, its printer and how the last print went', async () => {
 		const wrapper = await mountView()
 
-		expect(wrapper.findAll('tbody tr').map(cells)).toEqual([
-			['Entrada', 'Todas las unidades', '192.168.1.50', 'Imprimió a las 10:32', 'Abrir tótem'],
-			['Sala sur', 'Farmacia', '192.168.1.51:9101', 'No respondió a las 09:58', 'Abrir tótem'],
-			['Pasillo', 'Farmacia, Toma de Muestras', 'Imprime el navegador', '–', 'Abrir tótem'],
+		const address = (slug) => ['Dirección', expect.stringMatching(new RegExp(`^${window.location.origin}/.*/apps/totem/totem/${slug}$`))]
+		expect(tiles(wrapper).map(facts)).toEqual([
+			['Entrada', ['Ofrece', 'Todas las unidades'], ['Impresora', '192.168.1.50'], ['Última impresión', 'Imprimió a las 10:32'], address('entrada')],
+			['Sala sur', ['Ofrece', 'Farmacia'], ['Impresora', '192.168.1.51:9101'], ['Última impresión', 'No respondió a las 09:58'], address('sala-sur')],
+			['Pasillo', ['Ofrece', 'Farmacia, Toma de Muestras'], ['Impresora', 'Imprime el navegador'], address('pasillo')],
 		])
 	})
 
@@ -62,21 +75,9 @@ describe('TotemsView list', () => {
 
 		const wrapper = await mountView()
 
-		const rows = wrapper.findAll('tbody tr')
-		expect(cells(rows[0])[3]).toBe('Sin probar')
-		expect(rows[1].find('.totem-status--bad').text()).toBe('No respondió a las 09:58')
-		expect(rows[0].find('.totem-status--bad').exists()).toBe(false)
-	})
-
-	it('offers "Abrir tótem" on every row, in a new tab, so nobody has to guess the address', async () => {
-		const wrapper = await mountView()
-
-		const links = wrapper.findAll('tbody a').filter((a) => a.text() === 'Abrir tótem')
-		expect(links.map((a) => a.attributes('href').split('/').pop())).toEqual(['entrada', 'sala-sur', 'pasillo'])
-		for (const a of links) {
-			expect(a.attributes('target')).toBe('_blank')
-			expect(a.attributes('rel')).toContain('noopener')
-		}
+		expect(facts(tile(wrapper, 'Nueva'))).toContainEqual(['Última impresión', 'Sin probar'])
+		expect(tile(wrapper, 'Sala sur').find('.totem-status--bad').text()).toBe('No respondió a las 09:58')
+		expect(tile(wrapper, 'Nueva').find('.totem-status--bad').exists()).toBe(false)
 	})
 })
 
@@ -204,13 +205,13 @@ describe('TotemsView saving', () => {
 		await fill(wrapper, 'Dirección de la impresora', '192.168.1.60')
 		await field(wrapper, 'Farmacia').click()
 		admin.totems.list.mockClear()
-		const before = wrapper.findAll('tbody tr').length
+		const before = tiles(wrapper).length
 
 		await submit(wrapper)
 
 		expect(admin.totems.save).toHaveBeenCalledWith(null, { name: 'Nueva', servicioIds: [1], printerHost: '192.168.1.60', printerPort: 9100 })
 		expect(admin.totems.list).not.toHaveBeenCalled()
-		expect(wrapper.findAll('tbody tr')).toHaveLength(before + 1)
+		expect(tiles(wrapper)).toHaveLength(before + 1)
 		expect(wrapper.text()).toContain('Guardado.')
 	})
 
@@ -334,49 +335,50 @@ describe('TotemsView printer status and test print', () => {
 	})
 })
 
-describe('TotemsView address', () => {
-	const stubClipboard = (writeText) => Object.defineProperty(window.navigator, 'clipboard', { value: { writeText }, configurable: true })
+describe('TotemsView small view', () => {
+	const screenOf = (wrapper, name) => tile(wrapper, name).get('[inert]')
+	const offered = (wrapper, name) => screenOf(wrapper, name).findAll('.t-card .name').map((card) => card.text())
 
-	it('shows no address for a tótem that is not saved yet', async () => {
+	it('shows each tótem the unidades of its own list, from one request that names no tótem', async () => {
 		const wrapper = await mountView()
-		await openNew(wrapper)
 
-		expect(wrapper.find('aside code').exists()).toBe(false)
+		expect(offered(wrapper, 'Entrada')).toEqual(['Farmacia', 'Vacunatorio'])
+		expect(offered(wrapper, 'Sala sur')).toEqual(['Farmacia'])
+		expect(publicServicios.mock.calls).toEqual([[null]])
 	})
 
-	it('shows the address of a saved tótem as selectable text, with a link that opens it in a new tab', async () => {
+	it('follows the unidades that are saved, with no request', async () => {
+		admin.totems.save.mockResolvedValue({ ...SUR, servicioIds: [3] })
 		const wrapper = await mountView()
 		await pick(wrapper, 'Sala sur')
 
-		expect(wrapper.find('aside code').text()).toBe(`${window.location.origin}${wrapper.find('aside code').text().replace(window.location.origin, '')}`)
-		expect(wrapper.find('aside code').text()).toContain('/apps/totem/totem/sala-sur')
-		const open = wrapper.findAll('aside a').find((a) => a.text() === 'Abrir tótem')
-		expect(open.attributes('href')).toContain('/apps/totem/totem/sala-sur')
-		expect(open.attributes('target')).toBe('_blank')
-	})
-
-	it('copies the address and says so', async () => {
-		const writeText = vi.fn().mockResolvedValue()
-		stubClipboard(writeText)
-		const wrapper = await mountView()
-		await pick(wrapper, 'Sala sur')
-
-		await button(wrapper, 'Copiar dirección').trigger('click')
+		await wrapper.find('form').trigger('submit')
 		await flushPromises()
 
-		expect(writeText).toHaveBeenCalledWith(expect.stringContaining('/apps/totem/totem/sala-sur'))
-		expect(wrapper.text()).toContain('Dirección copiada.')
+		expect(offered(wrapper, 'Sala sur')).toEqual(['Vacunatorio'])
+		expect(publicServicios).toHaveBeenCalledTimes(1)
 	})
 
-	it('asks the admin to copy it by hand when the browser refuses', async () => {
-		stubClipboard(vi.fn().mockRejectedValue(new Error('denied')))
+	it('says that no unidad is offered only once the server has given its list', async () => {
+		let answer
+		publicServicios.mockReturnValue(new Promise((resolve) => {
+			answer = resolve
+		}))
 		const wrapper = await mountView()
-		await pick(wrapper, 'Sala sur')
+		expect(screenOf(wrapper, 'Entrada').text()).not.toContain('Aún no hay unidades')
 
-		await button(wrapper, 'Copiar dirección').trigger('click')
+		answer([])
 		await flushPromises()
 
-		expect(wrapper.find('[role="alert"]').text()).toBe('No se pudo copiar. Selecciona la dirección y cópiala.')
+		expect(screenOf(wrapper, 'Entrada').text()).toContain('Aún no hay unidades')
+	})
+
+	it('says «Sin conexión» while the server cannot be reached', async () => {
+		publicServicios.mockRejectedValue(new Error('Network Error'))
+
+		const wrapper = await mountView()
+
+		expect(screenOf(wrapper, 'Entrada').text()).toContain('Sin conexión')
 	})
 })
 
