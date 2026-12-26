@@ -167,6 +167,34 @@ test('a new ventanilla joins the list from the answer', async ({ page }) => {
 	}
 })
 
+test('a ventanilla deleted while its unidad is being saved is not created', async ({ page }) => {
+	await page.goto('/apps/totem/admin#servicios')
+	await pick(page, w.servicio.name)
+	await sidebarOf(page).getByRole('button', { name: 'Agregar ventanilla' }).click()
+	const proposed = sidebarOf(page).getByRole('group', { name: 'Ventanilla 1', exact: true })
+	const unidad = await holdSaves(page, 'servicios')
+	const boxes = await holdSaves(page, 'boxes')
+	boxes.release()
+
+	try {
+		await saveButton(page).click()
+		await expect.poll(() => unidad.sent).toHaveLength(1)
+		await proposed.getByRole('button', { name: 'Eliminar ventanilla' }).click()
+		await proposed.getByRole('button', { name: 'Sí, eliminar' }).click()
+		await expect(proposed).toHaveCount(0)
+		unidad.release()
+
+		await expect(sidebarOf(page).getByText('Guardado.')).toBeVisible()
+		expect(boxes.sent).toEqual([])
+		await expect(ventanillasOf(page, w.servicio.name)).toHaveText([w.box.name])
+	} finally {
+		const left = (await call(page, 'GET', '/apps/totem/boxes')).filter((box) => box.servicioIds[0] === w.servicio.id && box.id !== w.box.id)
+		for (const box of left) {
+			await call(page, 'DELETE', `/apps/totem/boxes/${box.id}`)
+		}
+	}
+})
+
 test.describe('with another unidad to open', () => {
 	let other
 

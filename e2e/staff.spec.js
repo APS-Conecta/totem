@@ -359,6 +359,26 @@ test.describe('a unidad and its ventanillas', () => {
 		}
 	})
 
+	test('«+ Ventanilla» does not count a ventanilla that was proposed in the editor and never saved', async ({ page }) => {
+		await login(page)
+		const w = await world(page, { boxName: 'Ventanilla 1' })
+		try {
+			await page.goto('/apps/totem/admin#servicios')
+			await openUnidad(page, w.servicio.name)
+			await sidebarOf(page).getByRole('button', { name: 'Agregar ventanilla' }).click()
+			await expect(ventanilla(page, 'Ventanilla 2')).toBeVisible()
+			await sidebarOf(page).getByRole('button', { name: 'Cerrar barra lateral' }).click()
+			await expect(ventanilla(page, 'Ventanilla 2')).toHaveCount(0)
+
+			await rowOf(page, w.servicio.name).getByRole('button', { name: `Agregar ventanilla a ${w.servicio.name}` }).click()
+
+			await expect(rowOf(page, w.servicio.name).getByRole('listitem')).toHaveText(['Ventanilla 1', 'Ventanilla 2'])
+		} finally {
+			await removeUnidad(page, w.servicio.name)
+			await w.cleanup()
+		}
+	})
+
 	test('«+ Ventanilla» takes the next number after somebody else took the one it asked for', async ({ page }) => {
 		await login(page)
 		const w = await world(page, { boxName: 'Ventanilla 1' })
