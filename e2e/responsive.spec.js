@@ -8,7 +8,7 @@
 // (with its chip).
 
 const { test, expect } = require('@playwright/test')
-const { answerQuestion, call, callNew, login, nextPrefix, openQuestion, world } = require('./helpers')
+const { answerQuestion, call, callNew, callNext, freeServicio, issue, login, openQuestion, world } = require('./helpers')
 
 const TOTEM_SIZES = [[1080, 1920], [720, 1280], [768, 1024], [1920, 1080], [1366, 768], [1024, 1024], [3840, 2160]]
 const DISPLAY_SIZES = [[1920, 1080], [1366, 768], [1024, 768], [2560, 1080], [1080, 1920], [800, 480], [3840, 2160]]
@@ -16,25 +16,6 @@ const DISPLAY_SIZES = [[1920, 1080], [1366, 768], [1024, 768], [2560, 1080], [10
 const PREFIX = 'WWWW'
 // 13 of the 14 characters a box name may hold.
 const BOX = 'Ventanilla 12'
-
-/**
- * A unidad is never deleted, and a run that died before its cleanup leaves its box too: move the prefix and the box
- * name this file asks for off whatever holds them.
- *
- * @param page
- */
-async function freePrefixAndBoxName(page) {
-	for (const s of await call(page, 'GET', '/apps/totem/servicios')) {
-		if (s.prefix === PREFIX) {
-			await call(page, 'PUT', `/apps/totem/servicios/${s.id}`, { ...s, prefix: nextPrefix(), active: false })
-		}
-	}
-	for (const b of await call(page, 'GET', '/apps/totem/boxes')) {
-		if (b.name === BOX) {
-			await call(page, 'PUT', `/apps/totem/boxes/${b.id}`, { ...b, name: `Previa ${b.id}` })
-		}
-	}
-}
 
 /** Problems on the current page, as short strings: empty means the layout holds. */
 function audit() {
@@ -102,13 +83,12 @@ test.describe('screens adapt to any size', () => {
 	test.beforeAll(async ({ browser }) => {
 		page = await (await browser.newContext({ locale: 'es-CL' })).newPage()
 		await login(page)
-		await freePrefixAndBoxName(page)
+		await freeServicio(page, { prefix: PREFIX })
 		// 28 characters, the longest a servicio name may be.
 		w = await world(page, { servicioName: (run) => 'Atención Odontológica ' + run.slice(-6), boxName: BOX, prefix: PREFIX })
 		// A few calls so the display has a list; each display test calls its own current turno.
 		for (let i = 0; i < 4; i++) {
-			await call(page, 'POST', '/apps/totem/turnos', { servicioId: w.servicio.id, preferente: i % 2 === 0 })
-			await call(page, 'POST', `/apps/totem/console/${w.box.id}/call`)
+			await callNew(page, w, i % 2 === 0)
 			await call(page, 'POST', `/apps/totem/console/${w.box.id}/start`)
 			await call(page, 'POST', `/apps/totem/console/${w.box.id}/finish`)
 		}
@@ -119,7 +99,7 @@ test.describe('screens adapt to any size', () => {
 
 	/** Issues a turno of the given kind and serves the box until one of that kind is its called turno; returns its label. */
 	async function callKind(preferente) {
-		await call(page, 'POST', '/apps/totem/turnos', { servicioId: w.servicio.id, preferente })
+		await issue(page, w, preferente)
 		const boxUrl = `/apps/totem/console/${w.box.id}`
 		for (;;) {
 			// The totem tests leave turnos of both kinds waiting, and the 2:1 rule picks among them.
@@ -133,7 +113,7 @@ test.describe('screens adapt to any size', () => {
 			if (current) {
 				await call(page, 'POST', `${boxUrl}/finish`)
 			}
-			await call(page, 'POST', `${boxUrl}/call`)
+			await callNext(page, w, preferente)
 		}
 	}
 
