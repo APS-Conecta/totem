@@ -78,8 +78,11 @@ for (const [voice, secondBox] of [['hombre', false], ['mujer', true]]) {
 		const servicioName = `Farmacia ${testInfo.parallelIndex + 1}`
 		await freeServicio(page, { name: servicioName })
 		const w = await world(page, { pantalla: { volume: 100, voice }, servicioName: () => servicioName, boxName: BOX })
-		const other = secondBox && await call(page, 'POST', '/apps/totem/boxes', { name: 'Otra', servicioIds: [w.servicio.id] })
+		let other
 		try {
+			if (secondBox) {
+				other = await call(page, 'POST', '/apps/totem/boxes', { name: 'Otra', servicioIds: [w.servicio.id] })
+			}
 			const room = await (await browser.newContext({ locale: 'es-CL' })).newPage()
 			await recordVoiceBuffers(room)
 			await recordVoiceWorkers(room)
