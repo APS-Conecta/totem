@@ -26,6 +26,10 @@ final class Fields {
 		if (mb_strlen($text) > $max) {
 			throw new Refused("$label admite hasta $max caracteres.");
 		}
+		// Not 0: a match, or false for bytes that are not UTF-8, which the database refuses.
+		if (preg_match('/\p{Cc}/u', $text) !== 0) {
+			throw new Refused("$label no admite saltos de línea ni otros caracteres invisibles.");
+		}
 
 		return $text;
 	}

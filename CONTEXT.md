@@ -4,7 +4,7 @@ Cross-repo ADR citations are `repo#ADR-NNNN` (`territorio#ADR-0016`); in-repo ci
 
 The domain's words, fixed so the code says what the team says. **On screen two of them read differently, because clinics name things differently: a Servicio is a _Unidad_ of the CESFAM (a farmacia is a unidad inside it, a vacunatorio too) and a Box is a _Ventanilla_.** Code, tables, routes and controller actions keep Servicio and Box; a name the admin types ("Box 3", "Ventanilla 2") is data. The terms are Spanish because the screens and the people who read them say them in Spanish; the code around them is English. _Avoid_ marks a term that must not appear.
 
-**Servicio** (on screen: **Unidad**): a unit of the CESFAM with a queue a patient joins (Farmacia, Toma de Muestras, Vacunatorio, a sector…). Configured per instance, never seeded; it has a name, a three-or-four-letter prefix, a color, opening hours and an optional daily quota. _Avoid_: cola, fila, módulo, and "servicio" on screen.
+**Servicio** (on screen: **Unidad**): a unit of the CESFAM with a queue a patient joins (Farmacia, Toma de Muestras, Vacunatorio, a sector…). Configured per instance: the first set-up creates one per sector, and the admin the rest. It has a name, a prefix of one to four letters or digits, a color, opening hours and an optional daily quota. _Avoid_: cola, fila, módulo, and "servicio" on screen.
 
 **Turno**: one place in a servicio's queue for one day, written `FAR-P-014`: prefix, `P` or `G`, a sequence. It carries no patient identity. _Avoid_: ticket (that is the paper), número, atención. One exception, the owner's wording: the statistics board and its CSV say "ticket" ("Tickets emitidos"); code, routes and every other screen keep Turno.
 
@@ -24,7 +24,9 @@ The domain's words, fixed so the code says what the team says. **On screen two o
 
 **Día**: every turno, quota and sequence is scoped to a calendar day in the instance's time zone; no job runs and no turno changes estado when a Día ends. A turno still waiting when its Día ends is never called again and counts as sin atender on that Día. A box keeps the turno it holds, whatever its Día, until it is completed or marked No se presentó.
 
-**Sector**: a servicio (unidad) the admin flags "Es un sector" (a clinic's division, such as Sector Azul). The patient is never asked for one; the statistics board counts sectors in a block apart from the other servicios. _Avoid_: zona, equipo.
+**Sector**: a servicio (unidad) flagged "Es un sector", by the admin or by the first set-up (a clinic's division, such as Sector Azul). The patient is never asked for one; the statistics board counts sectors in a block apart from the other servicios. _Avoid_: zona, equipo.
+
+**First set-up** (`occ totem:first-setup`): creates the starting set of a new centre: one servicio per sector name it is given, open 08:00 to 20:00, each with its box «Ventanilla 1»; and «Pantalla 1» and «Tótem 1», which list no servicio, so they take them all. It runs once, and only while Totem holds no servicio, box, pantalla or tótem, so nothing a person renamed or deleted comes back.
 
 **Estadísticas**: the staff page of absolute counts of turnos for a day, a week (Monday to Sunday) or a month, by sector or servicio and by preferente or general, with how each ended (atendidos, no se presentó, sin atender). It counts turnos, never people (`docs/adr/0007`). _Avoid_: analítica, reporte.
 
