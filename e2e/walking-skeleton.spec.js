@@ -6,7 +6,7 @@
 //   admin creates servicio + box + pantalla
 //   -> an anonymous patient takes a preferente turno on the totem   (PREFIX-P-001)
 //   -> the box calls it
-//   -> the anonymous waiting-room display shows "PREFIX-P-001 -> BOX n"
+//   -> the anonymous waiting-room display shows "PREFIX-P-001 -> Box n"
 //
 // Config goes through the admin endpoints (fast; the admin forms have their own component
 // tests); the three surfaces under test are driven the way people use them.
@@ -38,7 +38,7 @@ test('a preferente turno taken on the totem is called from the box and shown on 
 		// The display polls every 2 s: it must show the call within a few polls.
 		const card = room.getByRole('status')
 		await expect(card).toContainText(`${w.prefix}-P-001`, { timeout: 8_000 })
-		await expect(card).toContainText(w.box.name.toUpperCase())
+		await expect(card).toContainText(w.box.name)
 	} finally {
 		await w.cleanup()
 	}
