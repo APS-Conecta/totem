@@ -1,7 +1,8 @@
 import { mount } from '@vue/test-utils'
 // @vitest-environment jsdom
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { nextTick, reactive } from 'vue'
 import ConfigSection from './ConfigSection.vue'
 
 const SLOTS = { list: '<table id="the-list" />', form: '<form id="the-form" />' }
@@ -81,5 +82,77 @@ describe('the sidebar of a configuration section', () => {
 		await wrapper.find('aside button[aria-label]').trigger('click')
 
 		expect(wrapper.emitted('close')).toHaveLength(1)
+	})
+})
+
+describe('the first item of a configuration section', () => {
+	/** A section on a window `width` wide whose list, empty at first, holds a button for each of `records`. */
+	function listed(width, records = reactive([])) {
+		vi.stubGlobal('innerWidth', width)
+		const picked = []
+		wrapper = mount({
+			components: { ConfigSection },
+			data: () => ({ records, editing: false }),
+			methods: {
+				pick(record) {
+					picked.push(record)
+					this.editing = true
+				},
+			},
+			template: `<ConfigSection title="Unidades" newLabel="Nueva unidad" :editing="editing" @new="editing = true" @close="editing = false">
+				<template #list><p v-if="!records.length" /><button v-for="record in records" :key="record" :aria-pressed="String(editing)" @click="pick(record)" /></template>
+			</ConfigSection>`,
+		}, { attachTo: document.body })
+		return { picked, records }
+	}
+
+	afterEach(() => vi.unstubAllGlobals())
+
+	it('opens by itself once the list arrives, on a window wider than 1180 px', async () => {
+		const { picked, records } = listed(1181)
+		expect(picked).toEqual([])
+
+		records.push('Farmacia', 'SOME')
+		await nextTick()
+
+		expect(picked).toEqual(['Farmacia'])
+	})
+
+	it('opens when the list is there from the start', () => {
+		expect(listed(1181, reactive(['Farmacia'])).picked).toEqual(['Farmacia'])
+	})
+
+	it('stays closed at 1180 px, also when the window grows and the list changes', async () => {
+		const { picked, records } = listed(1180)
+		records.push('Farmacia')
+		await nextTick()
+
+		vi.stubGlobal('innerWidth', 1400)
+		records.push('SOME')
+		await nextTick()
+
+		expect(picked).toEqual([])
+	})
+
+	it('stays closed once closed, although the list changes', async () => {
+		const { picked, records } = listed(1181, reactive(['Farmacia']))
+		await nextTick()
+		await wrapper.find('aside button[aria-label]').trigger('click')
+
+		records.push('SOME')
+		await nextTick()
+
+		expect(picked).toEqual(['Farmacia'])
+		expect(wrapper.find('aside').exists()).toBe(false)
+	})
+
+	it('leaves alone the new record somebody opened before the list arrived', async () => {
+		const { picked, records } = listed(1181)
+		await wrapper.find('.totem-pane__acts button').trigger('click')
+
+		records.push('Farmacia')
+		await nextTick()
+
+		expect(picked).toEqual([])
 	})
 })

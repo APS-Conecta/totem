@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { contrastRatio, hasLegibleText, INK, readableOn } from './color.js'
+import { COLORS, contrastRatio, hasLegibleText, INK, readableOn } from './color.js'
 
 describe('contrastRatio', () => {
 	it('is 21:1 for black on white and 1:1 for a color on itself', () => {
@@ -20,6 +20,15 @@ describe('readableOn', () => {
 
 	it('picks the ink on a light servicio color', () => {
 		expect(readableOn('#f2c400')).toBe(INK)
+	})
+})
+
+describe('the colors the editor offers', () => {
+	it('are the eight of the mockup, each with white or ink text at 4.5:1 or better', () => {
+		expect(COLORS.map(({ hex }) => hex)).toEqual(['#1f5fbf', '#c2306b', '#1b7f4b', '#f2c230', '#0f7480', '#b34700', '#6b3fa0', '#5a6472'])
+		for (const { hex } of COLORS) {
+			expect(Math.max(contrastRatio(hex, '#ffffff'), contrastRatio(hex, INK)), hex).toBeGreaterThanOrEqual(4.5)
+		}
 	})
 })
 
