@@ -8,7 +8,7 @@
 // (with its chip).
 
 const { test, expect } = require('@playwright/test')
-const { answerQuestion, call, login, nextPrefix, openQuestion, world } = require('./helpers')
+const { answerQuestion, call, callNew, login, nextPrefix, openQuestion, world } = require('./helpers')
 
 const TOTEM_SIZES = [[1080, 1920], [720, 1280], [768, 1024], [1920, 1080], [1366, 768], [1024, 1024], [3840, 2160]]
 const DISPLAY_SIZES = [[1920, 1080], [1366, 768], [1024, 768], [2560, 1080], [1080, 1920], [800, 480], [3840, 2160]]
@@ -136,6 +136,29 @@ test.describe('screens adapt to any size', () => {
 			await call(page, 'POST', `${boxUrl}/call`)
 		}
 	}
+
+	for (const [name, preferente, callOne] of [
+		['callKind, general', false, () => callKind(false)],
+		['callKind, preferente', true, () => callKind(true)],
+		['callNew', false, () => callNew(page, w)],
+	]) {
+		test(`${name}: calls a turno when the Día changes between issuing and calling`, async () => {
+			// The first turno never reaches the queue, as one whose Día has ended: the server itself refuses the call.
+			await page.route('**/apps/totem/turnos', (route) => route.fulfill({ json: {} }), { times: 1 })
+			const refused = page.waitForResponse((response) => response.url().endsWith('/call') && response.status() === 422)
+			const [label] = await Promise.all([callOne(), refused])
+			const { current } = await call(page, 'GET', `/apps/totem/console/${w.box.id}/state`)
+			expect(current).toMatchObject({ label, preferente, estado: 'called' })
+		})
+	}
+
+	test('callNew: any other refusal of the call fails the test, with no second turno', async () => {
+		const boxUrl = `/apps/totem/console/${w.box.id}`
+		await callNew(page, w)
+		await call(page, 'POST', `${boxUrl}/start`)
+		await expect(callNew(page, w)).rejects.toThrow('Finaliza la atención del turno actual')
+		expect((await call(page, 'GET', `${boxUrl}/state`)).waiting).toHaveLength(1)
+	})
 
 	for (const [width, height] of TOTEM_SIZES) {
 		test(`totem at ${width}x${height}: home, question and ticket`, async ({ browser }) => {
