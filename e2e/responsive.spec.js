@@ -8,16 +8,16 @@
 // (with its chip).
 
 const { test, expect } = require('@playwright/test')
-const { LIST, answerQuestion, call, callNew, callNext, freeServicio, issue, login, openQuestion, world } = require('./helpers')
+const { FEED, LIST, answerQuestion, call, callNew, callNext, freeServicio, issue, login, openQuestion, world } = require('./helpers')
 
 const TOTEM_SIZES = [[1080, 1920], [720, 1280], [768, 1024], [1920, 1080], [1366, 768], [1024, 1024], [3840, 2160], [1280, 800], [800, 1280]]
-const DISPLAY_SIZES = [[1920, 1080], [1366, 768], [1024, 768], [2560, 1080], [1080, 1920], [800, 480], [3840, 2160]]
+const DISPLAY_SIZES = [[1920, 1080], [1366, 768], [1024, 768], [2560, 1080], [1080, 1920], [800, 480], [3840, 2160], [1280, 800], [800, 1280]]
 // Four of the widest letter.
 const PREFIX = 'WWWW'
 // 13 of the 14 characters a box name may hold.
 const BOX = 'Ventanilla 12'
 
-/** One design pixel of a totem this size: upright it is drawn at 1080x1920, across at 1920x1080. */
+/** One design pixel of a totem or a display this size: upright it is drawn at 1080x1920, across at 1920x1080. */
 const designPixel = (width, height) => (width > height ? Math.min(width / 1920, height / 1080) : Math.min(width / 1080, height / 1920))
 
 /** Problems on the current page, as short strings: empty means the layout holds. `k` is a totem's design pixel. */
@@ -54,19 +54,6 @@ function audit(k) {
 		for (const child of row.children) {
 			if (child.getBoundingClientRect().bottom > box.bottom + 1) {
 				bad.push('list overflow')
-			}
-		}
-	}
-	// A footer is a strip at the bottom: nothing else may sit under it.
-	for (const foot of document.querySelectorAll('.d-foot')) {
-		const f = foot.getBoundingClientRect()
-		for (const other of document.querySelectorAll('.d-now, .d-list')) {
-			if (foot.contains(other)) {
-				continue
-			}
-			const o = other.getBoundingClientRect()
-			if (o.bottom > f.top + 1.5 && o.top < f.bottom - 1.5 && o.right > f.left && o.left < f.right) {
-				bad.push('overlaps footer: ' + other.className.toString().slice(0, 20))
 			}
 		}
 	}
@@ -133,6 +120,90 @@ function share([k, largest]) {
 			}
 			return fitsAt(size) && (size === largest || (size < largest && !fitsAt(size + 1.5))) ? [] : [`${name.textContent} at ${size}`]
 		}),
+	}
+}
+
+// The longest name a unidad is to have (#226), and the longest the server takes for a ventanilla.
+const LONG_NAME = 'Atención Odontológica de Niños y Adolescentes del Sector WMW'
+const LONG_BOX = 'Ventanilla 123'
+
+/** The display's feed (lib/Service/DisplayFeed.php) once `n` turnos were called, the newest with `extra`. */
+function feedOf(n, extra = {}) {
+	return {
+		pantalla: { name: 'Sala', volume: 0, voice: 'off' },
+		day: '2026-12-26',
+		llamados: Array.from({ length: n }, (_, i) => ({
+			id: i + 1,
+			label: `${PREFIX}-G-${120 + i}`,
+			spoken: '',
+			servicio: i % 2 ? 'Farmacia' : LONG_NAME,
+			color: ['#1b7f4b', '#f2c230', '#1f5fbf'][i % 3],
+			preferente: false,
+			box: LONG_BOX,
+			boxServicio: null,
+			calledAt: i + 1,
+			...(i === n - 1 ? extra : {}),
+		})),
+		cursor: n,
+	}
+}
+
+/** Where the display leaves part of the screen empty, lets two parts meet or cuts a text, as short strings. `k` is its design pixel. */
+function fill(k) {
+	const bad = []
+	const box = (el) => el.getBoundingClientRect()
+	const one = (selector) => document.querySelector(selector) ?? bad.push('no ' + selector)
+	/** `parts` follow one another from `from` down to `to`, each of them seen. */
+	const stack = (name, parts, from, to) => {
+		let y = from
+		for (const part of parts) {
+			if (Math.abs(box(part).top - y) > 1 || box(part).height < 40 * k) {
+				bad.push(`${name}: a part from ${box(part).top} to ${box(part).bottom}, not from ${y}`)
+			}
+			y = box(part).bottom
+		}
+		if (Math.abs(y - to) > 1) {
+			bad.push(`${name}: ends at ${y}, not at ${to}`)
+		}
+	}
+	const [top, now, list, number] = ['.d-top', '.d-now', '.d-list', '.d-number .d-room > *'].map(one)
+	if (bad.length > 0) {
+		return bad
+	}
+	const rows = [...list.querySelectorAll('.d-row')]
+	stack('screen', innerWidth <= innerHeight ? [top, now, list] : [top, now], 0, innerHeight)
+	stack('call', [...now.children], box(now).top, box(now).bottom)
+	if (rows.length === 6) {
+		stack('list', list.children, box(list).top + list.clientTop, box(list).bottom)
+	}
+	const heights = rows.map((row) => box(row).height)
+	if (Math.max(...heights) - Math.min(...heights) > 1) {
+		bad.push(`rows of ${heights}`)
+	}
+	for (const band of [...now.children, ...rows]) {
+		for (const text of band.querySelectorAll('*')) {
+			if (box(text).top < box(band).top - 1 || box(text).bottom > box(band).bottom + 1 || box(text).right > box(band).right + 1) {
+				bad.push('cut ' + text.textContent.trim().slice(0, 16))
+			}
+		}
+	}
+	// The number is as wide as its band lets it, or as large as the mock-up makes it.
+	const text = document.createRange()
+	text.selectNodeContents(number)
+	if (text.getBoundingClientRect().width < 0.9 * box(number).width && parseFloat(getComputedStyle(number).fontSize) < 200 * k) {
+		bad.push('small number')
+	}
+	return bad
+}
+
+/** The pixels the display's one notice leaves empty under the header and at the other edges, and what leaves the notice. */
+function fillWhole() {
+	const box = (el) => el.getBoundingClientRect()
+	const notice = document.querySelector('.d-idle')
+	const { top, right, bottom, left } = box(notice)
+	return {
+		gaps: [top - box(document.querySelector('.d-top')).bottom, innerWidth - right, innerHeight - bottom, left].map((gap) => Math.abs(Math.round(gap))),
+		outside: [...notice.children].filter((el) => box(el).top < top || box(el).bottom > bottom).map((el) => el.textContent),
 	}
 }
 
@@ -285,13 +356,55 @@ test.describe('screens adapt to any size', () => {
 
 	for (const [width, height] of DISPLAY_SIZES) {
 		test(`display at ${width}x${height}`, async ({ browser }) => {
+			const k = designPixel(width, height)
 			const room = await (await browser.newContext({ locale: 'es-CL', viewport: { width, height } })).newPage()
 			for (const [preferente, kind] of [[false, 'general'], [true, 'preferente']]) {
 				const label = await callKind(preferente)
 				await room.goto('/apps/totem/display/' + w.screen.slug)
 				await expect(room.getByRole('status')).toContainText(label)
 				expect(await room.evaluate(audit), kind).toEqual([])
+				expect(await room.evaluate(fill, k), kind).toEqual([])
 			}
+		})
+
+		test(`display at ${width}x${height}: before the first call, one call, seven, and no Pantalla`, async ({ browser }) => {
+			const k = designPixel(width, height)
+			const context = await browser.newContext({ locale: 'es-CL', viewport: { width, height } })
+			const room = await context.newPage()
+			let answer
+			await room.route(FEED, (route) => route.fulfill(answer))
+			const open = async (response, shown) => {
+				answer = response
+				await room.goto('/apps/totem/display/sala')
+				await expect(room.getByRole('status')).toContainText(shown)
+				expect(await room.evaluate(audit), shown).toEqual([])
+			}
+
+			const openWhole = async (response, shown) => {
+				await open(response, shown)
+				expect(await room.evaluate(fillWhole), shown).toEqual({ gaps: [0, 0, 0, 0], outside: [] })
+			}
+
+			await openWhole({ json: feedOf(0) }, 'Espera aquí tu llamado')
+
+			for (const [n, extra] of [
+				[1, {}],
+				[7, {}],
+				[7, { servicio: LONG_NAME, preferente: true, label: `${PREFIX}-P-123`, boxServicio: LONG_NAME }],
+				[7, { servicio: 'SOME', label: 'SOM-G-001', box: 'Box 1' }],
+			]) {
+				await open({ json: feedOf(n, extra) }, extra.label ?? `${PREFIX}-G-${119 + n}`)
+				await expect(room.locator('.d-row')).toHaveCount(n - 1)
+				expect(await room.evaluate(fill, k), JSON.stringify(extra)).toEqual([])
+			}
+
+			answer = { status: 500, json: {} }
+			await expect(room.getByText('Sin conexión', { exact: true })).toBeVisible()
+			expect(await room.evaluate(audit), 'offline').toEqual([])
+			expect(await room.evaluate(fill, k), 'offline').toEqual([])
+
+			await openWhole({ status: 404, json: {} }, 'Esta pantalla no existe. Revisa la dirección en Tótem, Pantallas.')
+			await context.close()
 		})
 	}
 })

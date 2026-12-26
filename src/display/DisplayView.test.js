@@ -2,8 +2,9 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import DisplayView from './DisplayView.vue'
+import { stubLayout } from '../totem/test-helpers.js'
 
-vi.mock('@nextcloud/initial-state', () => ({ loadState: (app, key, fallback) => (key === 'slug' ? 'sala_farmacia' : fallback) }))
+vi.mock('@nextcloud/initial-state', () => ({ loadState: (app, key) => ({ slug: 'sala_farmacia', establishment: 'CESFAM Ejemplo' })[key] }))
 vi.mock('../api.js', () => ({ readFeed: vi.fn(), warnError: vi.fn(), messageFrom: vi.fn() }))
 vi.mock('../lib/announce.js', async (importOriginal) => ({ ...(await importOriginal()), announce: vi.fn(() => Promise.resolve()), warmUp: vi.fn() }))
 vi.mock('../lib/chime.js', () => ({ audioReady: vi.fn(() => true), playChime: vi.fn(), unlockAudio: vi.fn(() => Promise.resolve()) }))
@@ -24,12 +25,13 @@ function llamado(id, label, box = 'Box 2', extra = {}) {
 		color: '#0b6e69',
 		preferente: label.includes('-P-'),
 		box,
+		boxServicio: null,
 		calledAt: 1000 + id,
 		...extra,
 	}
 }
 const MISSING = 'Esta pantalla no existe. Revisa la dirección en Tótem, Pantallas.'
-const OFFLINE = 'Sin conexión con el servidor. Reintentando…'
+const OFFLINE = 'Sin conexión'
 const refusal = (status) => Object.assign(new Error('refused'), { response: { status } })
 const feed = (llamados, cursor = llamados.at(-1)?.id ?? 0, day = DAY) => ({ pantalla, day, llamados, cursor })
 
@@ -45,6 +47,7 @@ async function next(data) {
 	await flushPromises()
 }
 
+stubLayout()
 enableAutoUnmount(afterEach)
 
 describe('DisplayView', () => {
@@ -55,21 +58,53 @@ describe('DisplayView', () => {
 	})
 	afterEach(() => vi.useRealTimers())
 
-	it('waits for the first call when nothing has been called today', async () => {
+	it('says whose it is, the date and the time, which it keeps', async () => {
+		vi.setSystemTime(new Date(2026, 11, 26, 10, 24, 50))
 		const wrapper = await open(feed([], 0))
 
-		expect(wrapper.text()).toContain('Esperando el primer llamado.')
+		const head = wrapper.get('.d-top')
+		expect(head.text()).toContain('CESFAM Ejemplo')
+		expect(head.text()).toContain('sábado, 26 de diciembre')
+		expect(head.text()).toContain('10:24')
+		await vi.advanceTimersByTimeAsync(20000)
+		expect(head.text()).toContain('10:25')
 	})
 
-	it('shows the latest call large: servicio, label and "→ BOX", on the servicio color', async () => {
-		const wrapper = await open(feed([llamado(1, 'MUE-G-005', 'Box 5'), llamado(2, 'FAR-P-012', 'Box 2', { preferente: true })]))
+	it('says what to do before the first call of the day, with no empty list', async () => {
+		const wrapper = await open(feed([], 0))
 
 		const card = wrapper.get('[role="status"]')
-		expect(card.text()).toContain('FARMACIA')
-		expect(card.text()).toContain('FAR-P-012')
-		expect(card.text()).toContain('→ BOX 2')
-		expect(card.text()).toContain('Atención preferente')
-		expect(card.attributes('style')).toContain('background: rgb(11, 110, 105)')
+		expect(card.get('h2').text()).toBe('Espera aquí tu llamado')
+		expect(card.findAll('li').map((step) => step.text())).toEqual(['Ten tu ticket a mano', 'Escucha el aviso', 'Ve a tu ventanilla'])
+		expect(card.findAll('svg')).toHaveLength(3)
+		expect(wrapper.text()).not.toContain('Últimos llamados')
+	})
+
+	it('shows the latest call in three bands: unidad on its color, label and ventanilla', async () => {
+		const wrapper = await open(feed([llamado(1, 'MUE-G-005', 'Box 5'), llamado(2, 'FAR-P-012')]))
+
+		const [unidad, number, place, ...rest] = wrapper.get('[role="status"]').element.children
+		expect(rest).toEqual([])
+		expect(unidad.textContent).toBe('FarmaciaPreferente')
+		expect(unidad.getAttribute('style')).toContain('background: rgb(11, 110, 105)')
+		expect(number.textContent).toBe('FAR-P-012')
+		expect(place.textContent.trim()).toBe('Box 2')
+	})
+
+	it('has no word of preferente on a general call', async () => {
+		const wrapper = await open(feed([llamado(1, 'FAR-G-012')]))
+
+		expect(wrapper.get('[role="status"]').text()).toContain('FAR-G-012')
+		expect(wrapper.text()).not.toContain('Preferente')
+	})
+
+	it('names the ventanilla\'s own unidad when it helps another, large and in the list', async () => {
+		const helping = { boxServicio: 'Sector Luna' }
+		const wrapper = await open(feed([llamado(1, 'FAR-G-001', 'Box 1', helping), llamado(2, 'FAR-G-002', 'Box 1', helping)]))
+
+		expect(wrapper.get('[role="status"]').text()).toContain('Farmacia')
+		expect(wrapper.get('.d-to').text()).toBe('Box 1Sector Luna')
+		expect(wrapper.get('.d-row').text()).toBe('FAR-G-001Box 1Sector Luna')
 	})
 
 	it('lists the earlier calls newest first under "Últimos llamados", one row per turno', async () => {
@@ -77,7 +112,7 @@ describe('DisplayView', () => {
 
 		const rows = wrapper.findAll('.d-row').map((r) => r.text())
 		expect(wrapper.text()).toContain('Últimos llamados')
-		expect(rows).toEqual(['FAR-P-011Box 3', 'FAR-G-029Box 2', 'MUE-G-005Box 5'])
+		expect(rows).toEqual(['FAR-P-011Box 3Farmacia', 'FAR-G-029Box 2Farmacia', 'MUE-G-005Box 5Farmacia'])
 	})
 
 	it('a repeated call of a turno moves it to the card and does not add another row', async () => {
@@ -85,7 +120,7 @@ describe('DisplayView', () => {
 		await next(feed([llamado(3, 'MUE-G-005', 'Box 5')]))
 
 		expect(wrapper.get('[role="status"]').text()).toContain('MUE-G-005')
-		expect(wrapper.findAll('.d-row').map((r) => r.text())).toEqual(['FAR-P-012Box 2'])
+		expect(wrapper.findAll('.d-row').map((r) => r.text())).toEqual(['FAR-P-012Box 2Farmacia'])
 	})
 
 	it('keeps six rows at most', async () => {
@@ -117,7 +152,7 @@ describe('DisplayView', () => {
 
 		const card = wrapper.get('[role="status"]')
 		expect(card.text()).toContain('FAR-G-004')
-		expect(wrapper.findAll('.d-row').map((r) => r.text())).toEqual(['FAR-G-003Box 2', 'FAR-G-002Box 2', 'FAR-G-001Box 2'])
+		expect(wrapper.findAll('.d-row').map((r) => r.text())).toEqual(['FAR-G-003Box 2Farmacia', 'FAR-G-002Box 2Farmacia', 'FAR-G-001Box 2Farmacia'])
 		expect(card.classes()).toContain('pulse')
 		expect(announce).not.toHaveBeenCalled()
 
@@ -177,7 +212,11 @@ describe('DisplayView', () => {
 		await next(feed([llamado(2, 'FAR-P-013')]))
 		expect(wrapper.get('[role="status"]').classes()).toContain('pulse')
 
-		await vi.advanceTimersByTimeAsync(6000)
+		// Another one meanwhile, 2 s later, has its own six seconds.
+		await next(feed([llamado(3, 'FAR-P-014')]))
+		await vi.advanceTimersByTimeAsync(5999)
+		expect(wrapper.get('[role="status"]').classes()).toContain('pulse')
+		await vi.advanceTimersByTimeAsync(1)
 		expect(wrapper.get('[role="status"]').classes()).not.toContain('pulse')
 	})
 
@@ -193,15 +232,15 @@ describe('DisplayView', () => {
 		readFeed.mockResolvedValueOnce(feed([], 1))
 		await vi.advanceTimersByTimeAsync(4000)
 		await flushPromises()
-		expect(wrapper.text()).not.toContain('Sin conexión')
+		expect(wrapper.text()).not.toContain(OFFLINE)
 	})
 
 	it('says that the pantalla does not exist when the feed answers 404, and shows it once it is created', async () => {
 		readFeed.mockRejectedValueOnce(refusal(404))
 		const wrapper = mount(DisplayView)
 		await flushPromises()
-		expect(wrapper.get('.d-foot').text()).toContain(MISSING)
-		expect(wrapper.text()).not.toContain('Sin conexión')
+		expect(wrapper.get('[role="status"]').text()).toBe(MISSING)
+		expect(wrapper.text()).not.toContain(OFFLINE)
 
 		readFeed.mockResolvedValueOnce(feed([llamado(1, 'FAR-P-012')]))
 		await vi.advanceTimersByTimeAsync(4000)
@@ -213,18 +252,17 @@ describe('DisplayView', () => {
 	it('says what the last ask met when the cause changes while the feed fails', async () => {
 		const wrapper = await open(feed([llamado(1, 'FAR-P-012')]))
 		let wait = 2000
-		for (const [error, notice, other] of [
-			[refusal(500), OFFLINE, MISSING],
-			[refusal(404), MISSING, OFFLINE],
-			[new Error('down'), OFFLINE, MISSING],
+		for (const [error, shown, said] of [
+			[refusal(500), 'FAR-P-012', [OFFLINE]],
+			[refusal(404), MISSING, []],
+			[new Error('down'), 'FAR-P-012', [OFFLINE]],
 		]) {
 			readFeed.mockRejectedValueOnce(error)
 			await vi.advanceTimersByTimeAsync(wait)
 			await flushPromises()
 			wait *= 2
-			expect(wrapper.get('.d-foot').text()).toContain(notice)
-			expect(wrapper.text()).not.toContain(other)
-			expect(wrapper.get('[role="status"]').text()).toContain('FAR-P-012')
+			expect(wrapper.findAll('.d-top strong').map((notice) => notice.text())).toEqual(said)
+			expect(wrapper.get('[role="status"]').text()).toContain(shown)
 		}
 	})
 
@@ -232,7 +270,7 @@ describe('DisplayView', () => {
 		const wrapper = await open(feed([llamado(1, 'SOM-G-086'), llamado(2, 'SOM-G-087')]))
 		await next(feed([], 2, NEXT_DAY))
 
-		expect(wrapper.get('[role="status"]').text()).toBe('Esperando el primer llamado.')
+		expect(wrapper.get('[role="status"]').text()).toContain('Espera aquí tu llamado')
 		expect(wrapper.findAll('.d-row')).toHaveLength(0)
 		expect(announce).not.toHaveBeenCalled()
 	})
