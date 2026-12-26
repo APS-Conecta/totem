@@ -5,11 +5,9 @@
 // keeps «Guardar unidad» in view. On a wide window every configuration section opens its first item by itself.
 
 const { test, expect } = require('@playwright/test')
-const { call, login, world } = require('./helpers')
+const { call, login, nameField, sidebarOf, world } = require('./helpers')
 
-const sidebarOf = (page) => page.getByRole('complementary')
 const tileOf = (page, w) => page.getByRole('article', { name: w.servicio.name, exact: true })
-const nameField = (page) => sidebarOf(page).getByLabel('Nombre', { exact: true })
 const saveButton = (page) => sidebarOf(page).locator('button[type="submit"]')
 
 /**
