@@ -105,40 +105,6 @@
 	white-space: nowrap;
 }
 
-.totem-scroll {
-	position: relative;
-	overflow-x: auto;
-	min-width: 0;
-}
-
-.totem-table {
-	width: 100%;
-	min-width: 32em;
-	border-collapse: collapse;
-}
-
-.totem-table th,
-.totem-table td {
-	padding: calc(var(--default-grid-baseline) * 2);
-	text-align: start;
-	border-bottom: 1px solid var(--color-border);
-}
-
-.totem-table thead th {
-	font-size: var(--font-size-small);
-	font-weight: normal;
-	color: var(--color-text-maxcontrast);
-}
-
-.totem-table tbody th {
-	font-weight: 600;
-}
-
-.totem-table tr.totem-selected th,
-.totem-table tr.totem-selected td {
-	background: var(--color-primary-element-light);
-}
-
 /* One tile per unidad: its colour and prefix, its facts, its ventanillas and what can be done with it. */
 .totem-tiles {
 	display: grid;
@@ -213,6 +179,95 @@
 	color: var(--color-success-text);
 }
 
+/* A pantalla or a tótem: its small view, beside what it is and what can be done with it. */
+.totem-tiles--live {
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 32em), 1fr));
+}
+
+.totem-live {
+	flex-flow: row wrap;
+	gap: 0;
+}
+
+.totem-live > * {
+	box-sizing: border-box;
+	min-width: 0;
+	margin: 0;
+	padding: calc(var(--default-grid-baseline) * 4);
+}
+
+.totem-live__shot {
+	flex: 5 1 25em;
+	display: grid;
+	align-content: center;
+	background: var(--color-background-dark);
+}
+
+.totem-live--upright .totem-live__shot {
+	flex: 1 1 14em;
+}
+
+/* The size container the screen's own component draws in, in the shape its layout is designed for. */
+.totem-live__screen {
+	container: scr / size;
+	display: grid;
+	grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+	aspect-ratio: 16 / 9;
+	overflow: hidden;
+	border: 1px solid var(--color-border-dark);
+	border-radius: var(--border-radius-element);
+}
+
+.totem-live--upright .totem-live__screen {
+	width: min(100%, 20em);
+	margin-inline: auto;
+	aspect-ratio: 9 / 16;
+}
+
+/* What TotemView.vue sets for a whole screen. */
+.totem-live__screen .totem {
+	--k: calc(100cqw / 1080);
+}
+
+.totem-live__facts {
+	flex: 3 1 19em;
+	display: flex;
+	flex-direction: column;
+	gap: calc(var(--default-grid-baseline) * 3);
+}
+
+.totem-live--upright .totem-live__facts {
+	flex-basis: 17em;
+}
+
+.totem-live h3 {
+	font-weight: 700;
+}
+
+.totem-live dl {
+	flex: 1;
+	grid-template-columns: minmax(0, 1fr);
+	align-content: start;
+}
+
+.totem-live dt:not(:first-child) {
+	margin-block-start: calc(var(--default-grid-baseline) * 2);
+}
+
+.totem-live dd {
+	text-align: start;
+	overflow-wrap: anywhere;
+}
+
+.totem-status--bad {
+	color: var(--color-error-text);
+}
+
+.totem-live .totem-address {
+	display: block;
+	font-weight: normal;
+}
+
 /* Every tile of a row is as high as the highest: the ventanillas take the room, the actions stay at the end. */
 .totem-boxes {
 	flex: 1;
@@ -233,7 +288,7 @@
 	color: var(--color-text-maxcontrast);
 }
 
-.totem-tile > footer {
+.totem-tile footer {
 	display: flex;
 	flex-wrap: wrap;
 	gap: calc(var(--default-grid-baseline) * 2);
@@ -243,14 +298,6 @@
 .totem-empty {
 	margin: 0 0 calc(var(--default-grid-baseline) * 3);
 	color: var(--color-text-maxcontrast);
-}
-
-.totem-link {
-	display: inline-flex;
-	align-items: center;
-	min-height: var(--default-clickable-area);
-	font-weight: 600;
-	color: var(--color-primary-element);
 }
 
 /* The form in the sidebar. */
@@ -395,23 +442,22 @@
 .totem-fieldset {
 	display: flex;
 	flex-direction: column;
+	min-width: 0;
 	margin: 0;
 	padding: var(--default-grid-baseline) calc(var(--default-grid-baseline) * 3);
 	border: 1px solid var(--color-border-dark);
 	border-radius: var(--border-radius-element);
 }
 
+/* The name of a unidad may be one word, longer than the panel is wide. */
+.totem-fieldset .checkbox-content__text {
+	overflow-wrap: anywhere;
+}
+
 .totem-fieldset legend {
 	padding-inline: var(--default-grid-baseline);
 	font-size: var(--font-size-small);
 	color: var(--color-text-maxcontrast);
-}
-
-.totem-address-row {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: calc(var(--default-grid-baseline) * 2);
 }
 
 .totem-address {

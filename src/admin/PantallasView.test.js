@@ -1,10 +1,11 @@
-import { flushPromises, mount } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../api.js', async (importActual) => ({
 	...(await importActual()),
+	readFeed: vi.fn(),
 	admin: {
 		servicios: { list: vi.fn() },
 		pantallas: { list: vi.fn(), save: vi.fn(), remove: vi.fn() },
@@ -13,8 +14,9 @@ vi.mock('../api.js', async (importActual) => ({
 vi.mock('../lib/announce.js', () => ({ testAnnouncement: vi.fn() }))
 
 import PantallasView from './PantallasView.vue'
-import { admin } from '../api.js'
+import { admin, readFeed } from '../api.js'
 import { testAnnouncement } from '../lib/announce.js'
+import { stubLayout } from '../totem/test-helpers.js'
 import { field } from './test-helpers.js'
 
 const FARMACIA = { id: 1, name: 'Farmacia', prefix: 'FAR', color: '#0b6e4f', opens: '07:30', closes: '16:30', dailyQuota: null, active: true }
@@ -30,27 +32,34 @@ async function mountView() {
 }
 
 async function pick(wrapper, name) {
-	await wrapper.findAll('tbody button').find((button) => button.text() === name).trigger('click')
+	await wrapper.get(`button[aria-label="Editar ${name}"]`).trigger('click')
 }
 
 const button = (wrapper, text) => wrapper.findAll('button').find((candidate) => candidate.text() === text)
 const openNew = (wrapper) => button(wrapper, 'Nueva pantalla').trigger('click')
+const tiles = (wrapper) => wrapper.findAll('article')
+const tile = (wrapper, name) => tiles(wrapper).find((candidate) => candidate.get('h3').text() === name)
+
+stubLayout()
+enableAutoUnmount(afterEach)
 
 beforeEach(() => {
 	vi.clearAllMocks()
 	document.body.innerHTML = ''
 	admin.servicios.list.mockResolvedValue([FARMACIA, MUESTRAS])
 	admin.pantallas.list.mockResolvedValue([SALA, CENTRAL, SILENCIOSA])
+	readFeed.mockResolvedValue({ pantalla: {}, day: '2026-12-26', llamados: [], cursor: 0 })
 })
 
 describe('PantallasView list', () => {
 	it('lists each pantalla with the servicios it shows and its aviso settings', async () => {
 		const wrapper = await mountView()
 
-		expect(wrapper.findAll('tbody tr').map((row) => row.findAll('th, td').map((cell) => cell.text()))).toEqual([
-			['Sala Farmacia', 'Farmacia', 'Volumen 60 %, voz de hombre', 'Abrir pantalla'],
-			['Central', 'Todas las unidades', 'Volumen 100 %, voz de mujer', 'Abrir pantalla'],
-			['Silenciosa', 'Farmacia, Toma de Muestras', 'Volumen 40 %, sin voz', 'Abrir pantalla'],
+		const address = (slug) => expect.stringMatching(new RegExp(`^${window.location.origin}/.*/apps/totem/display/${slug}$`))
+		expect(tiles(wrapper).map((article) => [article.get('h3').text(), ...article.findAll('dd').map((fact) => fact.text())])).toEqual([
+			['Sala Farmacia', 'Farmacia', 'Volumen 60 %, voz de hombre', address('sala-farmacia')],
+			['Central', 'Todas las unidades', 'Volumen 100 %, voz de mujer', address('central')],
+			['Silenciosa', 'Farmacia, Toma de Muestras', 'Volumen 40 %, sin voz', address('silenciosa')],
 		])
 	})
 })
@@ -88,33 +97,6 @@ describe('PantallasView section', () => {
 		await wrapper.find('aside button[aria-label]').trigger('click')
 
 		expect(wrapper.find('aside').exists()).toBe(false)
-	})
-})
-
-describe('PantallasView opening a pantalla', () => {
-	const links = (wrapper, scope) => wrapper.findAll(`${scope} a`).filter((a) => a.text() === 'Abrir pantalla')
-
-	it('offers "Abrir pantalla" on every row of the list, in a new tab, so nobody has to guess the address', async () => {
-		const wrapper = await mountView()
-
-		const rows = links(wrapper, 'tbody')
-		expect(rows.map((a) => a.attributes('href').split('/').pop())).toEqual(['sala-farmacia', 'central', 'silenciosa'])
-		for (const a of rows) {
-			expect(a.attributes('target')).toBe('_blank')
-			expect(a.attributes('rel')).toContain('noopener')
-		}
-	})
-
-	it('offers it in the sidebar of a saved pantalla, next to its address, and not for a new one', async () => {
-		const wrapper = await mountView()
-		await openNew(wrapper)
-		expect(links(wrapper, 'aside')).toHaveLength(0)
-
-		await pick(wrapper, 'Sala Farmacia')
-
-		const [open] = links(wrapper, 'aside')
-		expect(open.attributes('href')).toContain('/apps/totem/display/sala-farmacia')
-		expect(open.attributes('target')).toBe('_blank')
 	})
 })
 
@@ -192,13 +174,13 @@ describe('PantallasView saving', () => {
 		await wrapper.find('input[type="range"]').setValue('35')
 		await wrapper.find('select').setValue('hombre')
 		admin.pantallas.list.mockClear()
-		const before = wrapper.findAll('tbody tr').length
+		const before = tiles(wrapper).length
 
 		await submit(wrapper)
 
 		expect(admin.pantallas.save).toHaveBeenCalledWith(null, { name: 'Sala Azul', servicioIds: [2], volume: 35, voice: 'hombre' })
 		expect(admin.pantallas.list).not.toHaveBeenCalled()
-		expect(wrapper.findAll('tbody tr')).toHaveLength(before + 1)
+		expect(tiles(wrapper)).toHaveLength(before + 1)
 		expect(wrapper.text()).toContain('Guardado.')
 	})
 
@@ -251,47 +233,46 @@ function stubClipboard(writeText) {
 	Object.defineProperty(window.navigator, 'clipboard', { value: writeText && { writeText }, configurable: true })
 }
 
-describe('PantallasView display address', () => {
-	it('shows no address for a pantalla that is not saved yet', async () => {
-		const wrapper = await mountView()
-		await openNew(wrapper)
+describe('PantallasView small view', () => {
+	const screenOf = (wrapper, name) => tile(wrapper, name).get('[inert]')
+	const llamado = (label) => ({ label, servicio: 'Farmacia', color: '#0b6e4f', preferente: false, box: 'Ventanilla 1', boxServicio: null })
+	const answer = (label, cursor) => ({ pantalla: {}, day: '2026-12-26', llamados: [llamado(label)], cursor })
 
-		expect(wrapper.text()).not.toContain('/apps/totem/display/')
-		expect(button(wrapper, 'Copiar dirección')).toBeUndefined()
+	it('shows the last llamado of each pantalla\'s own feed, and reads on from it', async () => {
+		vi.useFakeTimers()
+		try {
+			readFeed.mockImplementation(async (slug, since) => answer(`${slug}-${since}`, since + 5))
+			const wrapper = await mountView()
+			expect(screenOf(wrapper, 'Central').get('.d-number').text()).toBe('central-0')
+			expect(screenOf(wrapper, 'Silenciosa').get('.d-number').text()).toBe('silenciosa-0')
+
+			await vi.advanceTimersByTimeAsync(10000)
+
+			expect(screenOf(wrapper, 'Central').get('.d-number').text()).toBe('central-5')
+			expect(screenOf(wrapper, 'Central').findAll('.d-label').map((row) => row.text())).toEqual(['central-0'])
+		} finally {
+			vi.useRealTimers()
+		}
 	})
 
-	it('shows the display address of a saved pantalla as selectable text', async () => {
-		const wrapper = await mountView()
+	it.each([
+		['Sin conexión', new Error('Network Error')],
+		['Esta pantalla no existe.', { response: { status: 404 } }],
+	])('says «%s» as the pantalla\'s page does, until the server answers', async (says, error) => {
+		vi.useFakeTimers()
+		try {
+			readFeed.mockRejectedValue(error)
+			const wrapper = await mountView()
+			expect(screenOf(wrapper, 'Central').text()).toContain(says)
 
-		await pick(wrapper, 'Sala Farmacia')
+			readFeed.mockResolvedValue(answer('FAR-G-001', 1))
+			await vi.advanceTimersByTimeAsync(20000)
 
-		const address = wrapper.find('.totem-address')
-		expect(address.text()).toContain('/apps/totem/display/sala-farmacia')
-		expect(address.element.tagName).toBe('CODE')
-	})
-
-	it('copies the address and says so', async () => {
-		const writeText = vi.fn().mockResolvedValue()
-		stubClipboard(writeText)
-		const wrapper = await mountView()
-		await pick(wrapper, 'Sala Farmacia')
-
-		await button(wrapper, 'Copiar dirección').trigger('click')
-		await flushPromises()
-
-		expect(writeText).toHaveBeenCalledWith(wrapper.find('.totem-address').text())
-		expect(wrapper.find('[role="status"]').text()).toBe('Dirección copiada.')
-	})
-
-	it('asks the admin to copy it by hand when the browser refuses', async () => {
-		stubClipboard(vi.fn().mockRejectedValue(new Error('denied')))
-		const wrapper = await mountView()
-		await pick(wrapper, 'Sala Farmacia')
-
-		await button(wrapper, 'Copiar dirección').trigger('click')
-		await flushPromises()
-
-		expect(wrapper.find('[role="alert"]').text()).toBe('No se pudo copiar. Selecciona la dirección y cópiala.')
+			expect(screenOf(wrapper, 'Central').text()).not.toContain(says)
+			expect(screenOf(wrapper, 'Central').get('.d-number').text()).toBe('FAR-G-001')
+		} finally {
+			vi.useRealTimers()
+		}
 	})
 })
 
@@ -307,7 +288,7 @@ describe('PantallasView "Sonido desde el encendido"', () => {
 		await pick(wrapper, 'Sala Farmacia')
 
 		expect(wrapper.text()).toContain('Sonido desde el encendido')
-		expect(command(wrapper).text()).toBe(`chrome --kiosk --autoplay-policy=no-user-gesture-required "${wrapper.find('.totem-address').text()}"`)
+		expect(command(wrapper).text()).toBe(`chrome --kiosk --autoplay-policy=no-user-gesture-required "${tile(wrapper, 'Sala Farmacia').find('.totem-address').text()}"`)
 	})
 
 	it('copies exactly that text and says «Copiado» until another pantalla is open', async () => {
@@ -420,10 +401,10 @@ describe('PantallasView deleting', () => {
 		await confirmDeletion(wrapper)
 
 		expect(admin.pantallas.remove).toHaveBeenCalledWith(5)
-		expect(wrapper.findAll('tbody tr')).toHaveLength(2)
+		expect(tiles(wrapper)).toHaveLength(2)
 		expect(field(wrapper, 'Nombre').value).toBe('')
-		expect(wrapper.text()).not.toContain('/apps/totem/display/')
-		expect(wrapper.find('[role="status"]').text()).toBe('Pantalla eliminada.')
+		expect(wrapper.find('aside').text()).not.toContain('/apps/totem/display/')
+		expect(wrapper.find('aside [role="status"]').text()).toBe('Pantalla eliminada.')
 	})
 
 	it('shows the sentence when the server refuses the delete', async () => {

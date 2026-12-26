@@ -2,7 +2,7 @@
 <template>
 	<ConfigSection
 		title="Pantallas"
-		subtitle="Las pantallas de la sala de espera: muestran las llamadas y las anuncian con sonido y voz."
+		subtitle="Lo que muestra cada pantalla de la sala de espera ahora mismo."
 		newLabel="Nueva pantalla"
 		:editing="editing"
 		:sidebarName="sidebarName"
@@ -12,45 +12,24 @@
 		@close="closeForm">
 		<template #list>
 			<ListNotice plural="pantallas" :failed="loadFailed" :empty="loaded && !pantallas.length" />
-			<div class="totem-scroll">
-				<table class="totem-table">
-					<caption class="totem-sr">
-						Pantallas
-					</caption>
-					<thead>
-						<tr>
-							<th>Pantalla</th>
-							<th>Muestra</th>
-							<th>Aviso</th>
-							<th><span class="totem-sr">Abrir</span></th>
-						</tr>
-					</thead>
-					<tbody>
-						<tr
-							v-for="pantalla in pantallas"
-							:key="pantalla.id"
-							:class="{ 'totem-selected': editing && pantalla.id === form.id }">
-							<th scope="row">
-								<NcButton
-									variant="tertiary"
-									alignment="start"
-									:aria-pressed="String(editing && pantalla.id === form.id)"
-									@click="pick(pantalla)">
-									{{ pantalla.name }}
-								</NcButton>
-							</th>
-							<td>{{ pantalla.servicioIds.length ? namesOf(pantalla.servicioIds) : 'Todas las unidades' }}</td>
-							<td>Volumen {{ pantalla.volume }} %, {{ VOICE_SUMMARY[pantalla.voice] }}</td>
-							<td>
-								<a
-									class="totem-link"
-									:href="displayUrl(pantalla.slug)"
-									target="_blank"
-									rel="noopener noreferrer">Abrir pantalla</a>
-							</td>
-						</tr>
-					</tbody>
-				</table>
+			<div class="totem-tiles totem-tiles--live">
+				<LiveTile
+					v-for="pantalla in pantallas"
+					:key="pantalla.id"
+					:name="pantalla.name"
+					:url="addressOf(pantalla)"
+					:editing="editing && pantalla.id === form.id"
+					@edit="pick(pantalla)">
+					<template #screen>
+						<PantallaScreen :slug="pantalla.slug" />
+					</template>
+					<template #facts>
+						<dt>Muestra</dt>
+						<dd>{{ pantalla.servicioIds.length ? namesOf(pantalla.servicioIds) : 'Todas las unidades' }}</dd>
+						<dt>Aviso</dt>
+						<dd>Volumen {{ pantalla.volume }} %, {{ VOICE_SUMMARY[pantalla.voice] }}</dd>
+					</template>
+				</LiveTile>
 			</div>
 		</template>
 
@@ -79,18 +58,6 @@
 						</option>
 					</select>
 				</label>
-				<div v-if="form.slug" class="totem-label">
-					<span id="totem-pantalla-address">Dirección de la pantalla</span>
-					<code class="totem-address" aria-labelledby="totem-pantalla-address">{{ address }}</code>
-					<div class="totem-address-row">
-						<NcButton :href="displayUrl(form.slug)" target="_blank" rel="noopener noreferrer">
-							Abrir pantalla
-						</NcButton>
-						<NcButton type="button" variant="tertiary" @click="copyAddress">
-							Copiar dirección
-						</NcButton>
-					</div>
-				</div>
 				<template v-if="form.slug">
 					<h3 id="totem-pantalla-sound" class="totem-form__title">
 						Sonido desde el encendido
@@ -99,9 +66,7 @@
 						En el equipo del televisor, abre Chrome con este comando: la pantalla ocupa todo y suena sin tocarla.
 					</p>
 					<code class="totem-address" aria-labelledby="totem-pantalla-sound">{{ command }}</code>
-					<NcButton @click="copyCommand">
-						<span aria-live="polite">{{ copied.command === command ? copied.says : 'Copiar' }}</span>
-					</NcButton>
+					<CopyButton label="Copiar" :text="command" />
 				</template>
 				<NcButton type="button" variant="secondary" @click="tryAnnouncement">
 					Probar aviso
@@ -127,8 +92,11 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import ConfigSection from './ConfigSection.vue'
 import ConfirmDelete from './ConfirmDelete.vue'
+import CopyButton from './CopyButton.vue'
 import FormOutcome from './FormOutcome.vue'
 import ListNotice from './ListNotice.vue'
+import LiveTile from './LiveTile.vue'
+import PantallaScreen from './PantallaScreen.vue'
 import SaveButton from './SaveButton.vue'
 import ServicioChecks from './ServicioChecks.vue'
 import { admin, warnError } from '../api.js'
@@ -147,10 +115,10 @@ const VOICE_SUMMARY = { mujer: 'voz de mujer', hombre: 'voz de hombre', off: 'si
 
 export default {
 	name: 'PantallasView',
-	components: { ConfigSection, ConfirmDelete, FormOutcome, ListNotice, NcButton, NcTextField, SaveButton, ServicioChecks },
+	components: { ConfigSection, ConfirmDelete, CopyButton, FormOutcome, ListNotice, LiveTile, NcButton, NcTextField, PantallaScreen, SaveButton, ServicioChecks },
 	mixins: [withSaving, withServicios],
 	data() {
-		return { VOICES, VOICE_SUMMARY, pantallas: [], form: blankForm(), editing: false, loaded: false, loadFailed: false, copied: {} }
+		return { VOICES, VOICE_SUMMARY, pantallas: [], form: blankForm(), editing: false, loaded: false, loadFailed: false }
 	},
 
 	computed: {
@@ -159,14 +127,9 @@ export default {
 			return this.pantallas.find((pantalla) => pantalla.id === this.form.id)?.name ?? this.form.name
 		},
 
-		/** Where this pantalla's TV opens: absolute, so it can be pasted into a kiosk. */
-		address() {
-			return window.location.origin + this.displayUrl(this.form.slug)
-		},
-
 		/** Starts Chrome on this pantalla, which then sounds although nobody has touched it. */
 		command() {
-			return `chrome --kiosk --autoplay-policy=no-user-gesture-required "${this.address}"`
+			return `chrome --kiosk --autoplay-policy=no-user-gesture-required "${this.addressOf(this.form)}"`
 		},
 
 		sidebarName() {
@@ -180,12 +143,13 @@ export default {
 
 	methods: {
 		/**
-		 * Where a pantalla's TV opens, relative to this server.
+		 * Where a pantalla opens.
 		 *
-		 * @param slug
+		 * @param pantalla
+		 * @param pantalla.slug
 		 */
-		displayUrl(slug) {
-			return generateUrl(`/apps/totem/display/${slug}`)
+		addressOf({ slug }) {
+			return window.location.origin + generateUrl(`/apps/totem/display/${slug}`)
 		},
 
 		async remove() {
@@ -211,27 +175,6 @@ export default {
 			} catch (error) {
 				warnError('probar aviso', error)
 				this.error = 'No se pudo reproducir el aviso.'
-			}
-		},
-
-		async copyAddress() {
-			this.forgetOutcome()
-			try {
-				await window.navigator.clipboard.writeText(this.address)
-				this.notice = 'Dirección copiada.'
-			} catch {
-				this.error = 'No se pudo copiar. Selecciona la dirección y cópiala.'
-			}
-		},
-
-		/** `copied` keeps the command it is about, so the button of another pantalla does not say it. */
-		async copyCommand() {
-			const command = this.command
-			try {
-				await window.navigator.clipboard.writeText(command)
-				this.copied = { command, says: 'Copiado' }
-			} catch {
-				this.copied = { command, says: 'No se pudo copiar' }
 			}
 		},
 

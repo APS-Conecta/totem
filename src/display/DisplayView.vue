@@ -18,13 +18,13 @@
 import { loadState } from '@nextcloud/initial-state'
 import { onBeforeUnmount, ref } from 'vue'
 import DisplayScreen from './DisplayScreen.vue'
-import { readFeed, warnError } from '../api.js'
+import { warnError } from '../api.js'
 import { announce, warmUp } from '../lib/announce.js'
 import { audioReady, unlockAudio } from '../lib/chime.js'
+import { failureOf, feedReader } from '../lib/feed.js'
 import { poll } from '../lib/poll.js'
 
 const PULSE_MS = 6000
-const KEEP = 200
 
 const slug = loadState('totem', 'slug', '')
 const establishment = loadState('totem', 'establishment', '')
@@ -32,8 +32,6 @@ const calls = ref([]) // every llamado of the Día the feed last named, oldest f
 const failure = ref('') // why the last ask got no feed, as DisplayScreen takes it
 const pulse = ref(false)
 
-let cursor = 0
-let day = null
 let opened = false
 let warmed = null // the voice last warmed up, so an answer that keeps it loads nothing again
 let reconnected = false
@@ -44,10 +42,7 @@ let pulseTimer = null
  * @param data
  */
 function onData(data) {
-	cursor = data.cursor
-	const held = data.day === day ? calls.value : []
-	day = data.day
-	calls.value = [...held, ...data.llamados].slice(-KEEP)
+	calls.value = data.calls
 	// Every answer: the Pantalla's voice or volume can change after the page opened.
 	const { volume, voice } = data.pantalla
 	if (volume > 0 && voice !== warmed) {
@@ -75,11 +70,10 @@ function onData(data) {
 }
 
 const polling = poll({
-	load: () => readFeed(slug, cursor),
+	load: feedReader(slug),
 	onData,
-	// Only a 404 says that the address is of no pantalla; it can be created later, so the page keeps asking.
 	onError: (error) => {
-		failure.value = error.response?.status === 404 ? 'missing' : 'offline'
+		failure.value = failureOf(error)
 	},
 	onOnline: () => {
 		failure.value = ''
