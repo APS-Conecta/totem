@@ -14,7 +14,7 @@ describe('the staff sheet', () => {
 		expect(sheet).toMatch(/@media \(pointer: coarse\)\s*\{\s*\.totem-staff\s*\{\s*--default-clickable-area:\s*var\(--clickable-area-large\);/)
 	})
 
-	it('keeps the content clear of the navigation toggle Nextcloud floats over its top-left corner, at every width', () => {
+	it('keeps the content clear of the navigation toggle Nextcloud floats over its top-left corner', () => {
 		const pane = sheet.match(/\.totem-pane\s*\{[^}]*\}/)[0]
 
 		expect(pane).toMatch(/padding-inline-start:\s*calc\(var\(--default-clickable-area\)/)

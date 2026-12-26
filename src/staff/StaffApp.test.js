@@ -32,10 +32,17 @@ const link = (name) => item(name).find('a')
 
 const NOBODY = { servicios: [], boxes: [] }
 
+/** Gives the window a width: jsdom has none, and Nextcloud reads it here. */
+function resizeTo(width) {
+	Object.defineProperty(document.documentElement, 'clientWidth', { value: width, configurable: true })
+	window.dispatchEvent(new Event('resize'))
+}
+
 beforeEach(() => {
 	vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
 	vi.clearAllMocks()
 	box.boxes.mockReset().mockResolvedValue(NOBODY)
+	resizeTo(1366)
 })
 afterEach(() => {
 	vi.useRealTimers()
@@ -54,6 +61,23 @@ describe('the menu', () => {
 			['Atender', 'Estadísticas'],
 			['Unidades y ventanillas', 'Pantallas', 'Tótems'],
 		])
+	})
+
+	it('is a row with the same entries and the link to the totem on a phone, and Nextcloud\'s menu from 512px on', async () => {
+		Element.prototype.scrollIntoView = vi.fn()
+		resizeTo(511)
+		open()
+		const entries = () => wrapper.findAll('nav a').map((a) => a.text())
+		const all = ['Atender', 'Estadísticas', 'Unidades y ventanillas', 'Pantallas', 'Tótems', 'Abrir tótem']
+
+		expect(wrapper.find('nav.totem-menu').attributes('aria-label')).toBe('Tótem')
+		expect(entries()).toEqual(all)
+
+		resizeTo(512)
+		await wrapper.vm.$nextTick()
+		expect(wrapper.find('nav.totem-menu').exists()).toBe(false)
+		expect(wrapper.find('nav#app-navigation-vue').attributes('aria-label')).toBe('Tótem')
+		expect(entries()).toEqual(all)
 	})
 
 	it('is the same for everybody: configuration is there without any admin flag', () => {
