@@ -10,12 +10,13 @@ import SeatOutline from 'vue-material-design-icons/SeatOutline.vue'
 import TicketConfirmationOutline from 'vue-material-design-icons/TicketConfirmationOutline.vue'
 import WheelchairAccessibility from 'vue-material-design-icons/WheelchairAccessibility.vue'
 import ScreenHeader from './ScreenHeader.vue'
-import ServicioCard from './ServicioCard.vue'
+import TotemHome from './TotemHome.vue'
 import { issueTurno, messageFrom, publicServicios, warnError } from '../api.js'
 import { Spinner } from '../aps/spinner.js'
 import { readableOn } from '../lib/color.js'
 import { poll } from '../lib/poll.js'
 import { vFit } from './fit.js'
+import { pagesOf } from './pages.js'
 
 /** Who the preferente question is about: a drawing and its word each. */
 const REASONS = [[HumanCane, '60 años o más'], [WheelchairAccessibility, 'Discapacidad'], [HandHeart, 'Cuidas a alguien']]
@@ -58,12 +59,9 @@ const spoken = computed(() => step.value === 'ticket'
 	? [ticket.value.label, ticket.value.preferente && 'Atención preferente', advice.value].filter(Boolean).join('. ')
 	: '')
 
-const PAGE_SIZE = 6
 const page = ref(0)
-const pageCount = computed(() => Math.max(1, Math.ceil(servicios.value.length / PAGE_SIZE)))
 // A shrinking list must never leave the patient on a page that no longer exists.
-const currentPage = computed(() => Math.min(page.value, pageCount.value - 1))
-const shown = computed(() => servicios.value.slice(currentPage.value * PAGE_SIZE, (currentPage.value + 1) * PAGE_SIZE))
+const currentPage = computed(() => Math.min(page.value, pagesOf(servicios.value) - 1))
 
 // The servicios, kept fresh; the same poll tells whether the server can be reached.
 let polling = null
@@ -237,16 +235,8 @@ function turnPage(to) {
 	watchIdle()
 }
 
-const empty = computed(() => listed.value && servicios.value.length === 0)
-const title = computed(() => {
-	if (offline.value || step.value === 'ticket') {
-		return ''
-	}
-	if (step.value === 'question') {
-		return servicio.value.name
-	}
-	return empty.value ? 'Bienvenido' : 'Toca la unidad a la que vienes'
-})
+// The home screen, or the notice that takes the place of whichever screen was up.
+const atHome = computed(() => offline.value || step.value === 'home')
 
 const now = ref(new Date())
 const pad = (n) => String(n).padStart(2, '0')
@@ -276,11 +266,12 @@ onBeforeUnmount(() => {
 					{{ spoken }}
 				</div>
 				<ScreenHeader
+					v-if="!atHome"
 					:establishment="establishment"
-					:title="title"
-					:step="offline ? -1 : ['home', 'question', 'ticket'].indexOf(step)">
+					:title="step === 'question' ? servicio.name : ''"
+					:step="step === 'question' ? 1 : 2">
 					<NcButton
-						v-if="step === 'question' && !problem && !offline"
+						v-if="step === 'question' && !problem"
 						size="large"
 						variant="tertiary"
 						class="t-back"
@@ -289,44 +280,16 @@ onBeforeUnmount(() => {
 					</NcButton>
 					<time v-else>{{ clock }}</time>
 				</ScreenHeader>
-				<div v-if="offline" class="t-msg" role="alert">
-					<h2>Sin conexión</h2>
-					<p>Acércate a SOME.</p>
-					<p class="dot">
-						Reintentando…
-					</p>
-				</div>
-				<template v-else-if="step === 'home'">
-					<div v-if="empty" class="t-msg">
-						<h2>Aún no hay unidades</h2>
-						<p>Agrégalas en Tótem, Unidades y ventanillas.</p>
-					</div>
-					<div v-else class="t-cards">
-						<ServicioCard
-							v-for="s in shown"
-							:key="s.id"
-							:servicio="s"
-							:count="shown.length"
-							@click="choose(s, $event)" />
-					</div>
-					<div v-if="pageCount > 1" class="t-pager">
-						<NcButton
-							size="large"
-							class="t-btn"
-							:disabled="currentPage === 0"
-							@click="turnPage(currentPage - 1)">
-							Anterior
-						</NcButton>
-						<span>Página {{ currentPage + 1 }} de {{ pageCount }}</span>
-						<NcButton
-							size="large"
-							class="t-btn"
-							:disabled="currentPage >= pageCount - 1"
-							@click="turnPage(currentPage + 1)">
-							Siguiente
-						</NcButton>
-					</div>
-				</template>
+				<TotemHome
+					v-if="atHome"
+					:establishment="establishment"
+					:clock="clock"
+					:servicios="servicios"
+					:listed="listed"
+					:offline="offline"
+					:page="currentPage"
+					@choose="choose"
+					@page="turnPage" />
 				<div v-else-if="problem" class="t-msg" role="alert">
 					<p>{{ problem }}</p>
 					<NcButton size="large" class="t-btn" @click="goHome">
@@ -424,16 +387,11 @@ onBeforeUnmount(() => {
    ADR 0006). Every size is calc(N * var(--k)), one design pixel fitted to the container, so the screen
    fills any display; the layout switches on the container's aspect ratio, never on a pixel width. */
 html, body { margin: 0; }
-.t-page *, .t-page *::before, .t-page *::after { box-sizing: border-box; }
+.t-page .totem { --k: min(100cqw / 1080, 100cqh / 1920); }
 /* Fixed over everything: Nextcloud's base layout wraps the page in its own padded, themed container. */
 .t-page .t-root { position: fixed; inset: 0; z-index: 10000; container: scr / size; }
 .t-page .t-sr { position: absolute; width: calc(1 * var(--k)); height: calc(1 * var(--k)); overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.t-page .screen { width: 100%; height: 100%; }
-.t-page .totem { --k: min(100cqw / 1080, 100cqh / 1920); background: color-mix(in srgb, var(--color-primary-element-light) 25%, var(--color-main-background)); color: var(--color-main-text); display: flex; flex-direction: column; position: relative; overflow: hidden; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
-.t-page .t-cards { flex: 1; min-height: 0; display: grid; grid-auto-rows: minmax(0, 1fr); gap: calc(26 * var(--k)); padding: calc(40 * var(--k)) calc(48 * var(--k)); }
-.t-page .t-pager { flex: none; display: flex; align-items: center; justify-content: space-between; gap: calc(24 * var(--k)); padding: 0 calc(48 * var(--k)) calc(40 * var(--k)); color: var(--color-text-maxcontrast); font-size: calc(38 * var(--k)); font-weight: 700; }
-.t-page .totem .t-btn { min-height: calc(124 * var(--k)); padding: 0 calc(52 * var(--k)); background: var(--color-main-background); color: var(--color-main-text); border: calc(4 * var(--k)) solid var(--color-primary-element); border-radius: calc(24 * var(--k)); font: inherit; font-size: calc(44 * var(--k)); }
-.t-page .totem .t-btn .button-vue__text, .t-page .totem .t-back .button-vue__text { font-weight: 700; }
+.t-page .totem .t-back .button-vue__text { font-weight: 700; }
 .t-page .t-head .button-vue.t-back { flex: none; min-height: calc(110 * var(--k)); padding: 0 calc(52 * var(--k)); background: none; color: inherit; border: calc(4 * var(--k)) solid currentColor; border-radius: calc(24 * var(--k)); font: inherit; font-size: calc(44 * var(--k)); }
 /* The question: its text, the drawings and the answers in rows. The text takes at most --ask, and less when it is taller
    than the room the drawings leave it (fit.js). */
@@ -472,25 +430,16 @@ html, body { margin: 0; }
 .t-page .t-ticket .slip::before, .t-page .t-ticket .slip::after { content: ""; position: absolute; bottom: calc(var(--stub) - 36 * var(--k)); inset-inline-start: calc(-34 * var(--k)); width: calc(68 * var(--k)); height: calc(68 * var(--k)); border-radius: 50%; background: var(--color-primary-element-light); }
 .t-page .t-ticket .slip::after { inset-inline: auto calc(-34 * var(--k)); }
 .t-page .t-ticket .bad { color: var(--color-error-text); font-size: calc(64 * var(--k)); }
-.t-page .totem .t-end { width: auto; isolation: isolate; overflow: hidden; min-height: calc(150 * var(--k)); font-size: calc(54 * var(--k)); }
+.t-page .totem .t-end { width: auto; isolation: isolate; overflow: hidden; }
+@container scr (aspect-ratio <= 1) {
+	.t-page .totem .t-end { min-height: calc(150 * var(--k)); font-size: calc(54 * var(--k)); }
+}
 .t-page .t-end .left { position: absolute; inset: 0; z-index: -1; background: color-mix(in srgb, var(--color-primary-element) 24%, var(--color-main-background)); transform-origin: left; }
 @media (prefers-reduced-motion: no-preference) {
 	.t-page .t-end .left { transform: scaleX(var(--left)); transition: transform 1s linear; }
 }
-/* A notice in place of the screen: one sentence and what to do. */
-.t-page .t-msg { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(48 * var(--k)); padding: calc(60 * var(--k)); font-size: calc(68 * var(--k)); font-weight: 700; line-height: 1.15; text-align: center; overflow-wrap: anywhere; }
-.t-page .t-msg h2 { margin: 0; font-size: calc(120 * var(--k)); line-height: 1.05; }
-.t-page .t-msg p { margin: 0; }
-.t-page .t-msg .dot { color: var(--color-text-maxcontrast); font-size: calc(44 * var(--k)); }
 @container scr (aspect-ratio > 1) {
 	.t-page .totem { --k: min(100cqw / 1920, 100cqh / 1080); }
-	/* Six columns: three cards to a row, two when they are two or four, and the last two of five share theirs. */
-	.t-page .t-cards { grid-template-columns: repeat(6, minmax(0, 1fr)); padding: calc(36 * var(--k)) calc(56 * var(--k)); }
-	.t-page .t-card { grid-column: span 2; }
-	.t-page .t-card[data-count="1"] { grid-column: 1 / -1; }
-	.t-page .t-card:is([data-count="2"], [data-count="4"], [data-count="5"]:nth-child(n + 4)) { grid-column: span 3; }
-	.t-page .t-pager { padding: 0 calc(56 * var(--k)) calc(28 * var(--k)); font-size: calc(32 * var(--k)); }
-	.t-page .totem .t-btn { min-height: calc(100 * var(--k)); font-size: calc(38 * var(--k)); }
 	.t-page .t-head .button-vue.t-back { min-height: calc(96 * var(--k)); font-size: calc(36 * var(--k)); }
 	/* The answers stand beside the question and its drawings. */
 	.t-page .t-ask { --ask: 80; grid-template: minmax(0, 1fr) auto / minmax(0, 1.1fr) minmax(0, 1fr); gap: calc(32 * var(--k)) calc(48 * var(--k)); padding: calc(40 * var(--k)) calc(56 * var(--k)); }
