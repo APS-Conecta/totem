@@ -5,7 +5,7 @@
 // answer in the list without reading it again, and keeps what was typed when it fails.
 
 const { test, expect } = require('@playwright/test')
-const { call, login, world } = require('./helpers')
+const { call, login, nameField, sidebarOf, world } = require('./helpers')
 
 let w
 let totem
@@ -23,8 +23,6 @@ test.afterEach(async ({ page }) => {
 })
 
 const addressOf = (section) => new RegExp(`/apps/totem/${section}(/\\d+)?$`)
-const sidebarOf = (page) => page.getByRole('complementary')
-const nameField = (page) => sidebarOf(page).getByLabel('Nombre', { exact: true })
 const ventanillaField = (page) => sidebarOf(page).getByLabel('Nombre de la ventanilla')
 /** Found by its place in the form: a busy button's accessible name may start with its spinner's. */
 const saveButton = (page) => sidebarOf(page).locator('button[type="submit"]')

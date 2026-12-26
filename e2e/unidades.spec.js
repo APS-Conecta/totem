@@ -5,11 +5,31 @@
 // keeps «Guardar unidad» in view. On a wide window every configuration section opens its first item by itself.
 
 const { test, expect } = require('@playwright/test')
-const { call, login, world } = require('./helpers')
+const { call, login, nameField, sidebarOf, tileOf, world } = require('./helpers')
 
-const sidebarOf = (page) => page.getByRole('complementary')
-const tileOf = (page, w) => page.getByRole('article', { name: w.servicio.name, exact: true })
 const saveButton = (page) => sidebarOf(page).locator('button[type="submit"]')
+
+/**
+ * Every editor opened from here on stays on its way in: the function returned ends the slide of the one that is open.
+ * NcAppSidebar gives its title the focus at that moment.
+ *
+ * @param page
+ */
+async function holdSlide(page) {
+	await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => {
+		const style = document.createElement('style')
+		style.textContent = '.slide-right-enter-active { transition-duration: 600s !important; }'
+		document.head.append(style)
+	}))
+	return async () => {
+		await expect.poll(() => sidebarOf(page).evaluate((sidebar) => {
+			const slide = sidebar.getAnimations()
+			slide.forEach((animation) => animation.finish())
+			return slide.length
+		})).toBeGreaterThan(0)
+		await expect(sidebarOf(page)).not.toHaveClass(/slide-right-enter/)
+	}
+}
 
 test.describe('a unidad', () => {
 	let w
@@ -27,7 +47,7 @@ test.describe('a unidad', () => {
 	test('its tile is of its colour, with the name and the prefix in the text that reads on it', async ({ page }) => {
 		await page.goto('/apps/totem/admin#servicios')
 
-		const header = tileOf(page, w).locator('header')
+		const header = tileOf(page, w.servicio.name).locator('header')
 		await expect(header).toHaveCSS('background-color', 'rgb(11, 110, 105)')
 		await expect(header.getByRole('heading', { name: w.servicio.name })).toHaveCSS('color', 'rgb(255, 255, 255)')
 		await expect(header.getByText(w.prefix, { exact: true })).toHaveCSS('color', 'rgb(255, 255, 255)')
@@ -35,7 +55,7 @@ test.describe('a unidad', () => {
 
 	async function openEditor(page) {
 		await page.goto('/apps/totem/admin#servicios')
-		await tileOf(page, w).getByRole('button', { name: `Editar ${w.servicio.name}` }).click()
+		await tileOf(page, w.servicio.name).getByRole('button', { name: `Editar ${w.servicio.name}` }).click()
 	}
 
 	test('its editor shows the Tótem\'s card, which follows the name, the prefix, the colour and the hours before they are saved', async ({ page }) => {
@@ -46,7 +66,7 @@ test.describe('a unidad', () => {
 		await expect(block).toHaveText(w.prefix)
 		await expect(card).toContainText('Hasta las 23:59')
 
-		await sidebarOf(page).getByLabel('Nombre', { exact: true }).fill('Toma de Muestras de Niños')
+		await nameField(page).fill('Toma de Muestras de Niños')
 		await sidebarOf(page).getByLabel('Prefijo').fill('wwww')
 		await sidebarOf(page).getByRole('radio', { name: 'Amarillo' }).check()
 		await sidebarOf(page).getByLabel('Cierra').fill('13:45')
@@ -107,7 +127,7 @@ test.describe('a unidad', () => {
 	}
 })
 
-test.describe('the first item of a configuration section', () => {
+test.describe('the editor of a configuration section', () => {
 	const SECTIONS = { servicios: 'Unidades y ventanillas', pantallas: 'Pantallas', totems: 'Tótems' }
 	let w
 	let totem
@@ -138,8 +158,8 @@ test.describe('the first item of a configuration section', () => {
 			await expect(sidebarOf(page)).toHaveCount(0)
 			if (section === 'servicios') {
 				// The list changes under a closed editor.
-				await tileOf(page, w).getByRole('button', { name: `Agregar ventanilla a ${w.servicio.name}` }).click()
-				await expect(tileOf(page, w).getByRole('listitem')).toHaveCount(2)
+				await tileOf(page, w.servicio.name).getByRole('button', { name: `Agregar ventanilla a ${w.servicio.name}` }).click()
+				await expect(tileOf(page, w.servicio.name).getByRole('listitem')).toHaveCount(2)
 				const added = (await call(page, 'GET', '/apps/totem/boxes')).find((box) => box.servicioIds[0] === w.servicio.id && box.id !== w.box.id)
 				await call(page, 'DELETE', `/apps/totem/boxes/${added.id}`)
 			}
@@ -162,4 +182,58 @@ test.describe('the first item of a configuration section', () => {
 			await expect(sidebarOf(page)).toHaveCount(0)
 		})
 	}
+
+	const NAME = 'Toma de Muestras de Niños'
+	const editButton = (page, section) => page.locator('.totem-pane').getByRole('button', {
+		name: { servicios: `Editar ${w.servicio.name}`, pantallas: w.screen.name, totems: totem.name }[section],
+	})
+
+	/** Press «Editar» where no editor opens by itself, and hold the slide of the one it opens. */
+	async function openHeld(page, section) {
+		const endSlide = await holdSlide(page)
+		await page.setViewportSize({ width: 1180, height: 800 })
+		await page.goto(`/apps/totem/admin#${section}`)
+		await editButton(page, section).click()
+		return endSlide
+	}
+
+	for (const section of Object.keys(SECTIONS)) {
+		test(`${section}: what a person types while the editor slides in, and right after, all stays in the field`, async ({ page }) => {
+			const endSlide = await openHeld(page, section)
+			await nameField(page).selectText()
+			await page.keyboard.type('Toma de ')
+			await endSlide()
+			await page.keyboard.type('Muestras de Niños')
+
+			await expect(nameField(page)).toHaveValue(NAME)
+			await expect(nameField(page)).toBeFocused()
+		})
+	}
+
+	test('a name inserted over the selected one as the editor ends its slide is not cut', async ({ page }) => {
+		const endSlide = await openHeld(page, 'servicios')
+		await nameField(page).selectText()
+		await endSlide()
+		await page.keyboard.insertText(NAME)
+
+		await expect(nameField(page)).toHaveValue(NAME)
+	})
+
+	test('its title takes the focus when it has slid in and nobody is in a field', async ({ page }) => {
+		const endSlide = await openHeld(page, 'servicios')
+		await endSlide()
+
+		await expect(sidebarOf(page).getByRole('heading', { name: w.servicio.name })).toBeFocused()
+	})
+
+	test('the one that opens by itself leaves the focus in the field a person moved to', async ({ page }) => {
+		const endSlide = await holdSlide(page)
+		await page.setViewportSize({ width: 1181, height: 800 })
+		await page.goto('/apps/totem/admin#servicios')
+		await nameField(page).focus()
+		await sidebarOf(page).getByLabel('Prefijo').focus()
+		await endSlide()
+
+		await expect(sidebarOf(page).getByLabel('Prefijo')).toBeFocused()
+	})
 })

@@ -23,8 +23,9 @@
 		:key="sidebarKey"
 		:name="sidebarName"
 		:subname="sidebarSubname"
+		@opened="keepField"
 		@close="$emit('close')">
-		<div class="totem-side">
+		<div class="totem-side" @focusout="leaveField">
 			<slot name="form" />
 		</div>
 	</NcAppSidebar>
@@ -59,6 +60,7 @@ export default {
 
 	created() {
 		this.decided = false
+		this.left = {}
 	},
 
 	methods: {
@@ -74,6 +76,26 @@ export default {
 			this.decided = true
 			if (window.innerWidth > 1180 && !this.editing) {
 				first.click()
+			}
+		},
+
+		/**
+		 * Remember the field the focus left the form from, and where it went.
+		 *
+		 * @param event
+		 */
+		leaveField(event) {
+			const { currentTarget, target, relatedTarget } = event
+			this.left = currentTarget.contains(relatedTarget) ? {} : { field: target, to: relatedTarget }
+		},
+
+		/**
+		 * NcAppSidebar gives its title the focus once it has slid in, just before it says so: a person who is already in
+		 * a field gets it back, or the rest of what they type is lost.
+		 */
+		keepField() {
+			if (this.left.to === document.activeElement) {
+				this.left.field.focus()
 			}
 		},
 	},

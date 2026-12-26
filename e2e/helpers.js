@@ -313,4 +313,7 @@ async function callNew(page, w, preferente = false) {
 	return (await callNext(page, w, preferente)).label
 }
 
-module.exports = { FEED, LIST, answerQuestion, call, callNew, callNext, chimes, chooseVentanilla, freeServicio, issue, kiosk, launchSoundBlocked, login, nextPrefix, openDisplay, openQuestion, takeTurno, tileOf, world }
+const sidebarOf = (page) => page.getByRole('complementary')
+const nameField = (page) => sidebarOf(page).getByLabel('Nombre', { exact: true })
+
+module.exports = { FEED, LIST, answerQuestion, call, callNew, callNext, chimes, chooseVentanilla, freeServicio, issue, kiosk, launchSoundBlocked, login, nameField, nextPrefix, openDisplay, openQuestion, sidebarOf, takeTurno, tileOf, world }
