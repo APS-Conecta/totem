@@ -91,11 +91,25 @@
 						</NcButton>
 					</div>
 				</div>
-				<FormOutcome :error="error" :notice="notice" />
+				<template v-if="form.slug">
+					<h3 id="totem-pantalla-sound" class="totem-form__title">
+						Sonido desde el encendido
+					</h3>
+					<p class="totem-pane__note">
+						En el equipo del televisor, abre Chrome con este comando: la pantalla ocupa todo y suena sin tocarla.
+					</p>
+					<code class="totem-address" aria-labelledby="totem-pantalla-sound">{{ command }}</code>
+					<NcButton @click="copyCommand">
+						<span aria-live="polite">{{ copied.command === command ? copied.says : 'Copiar' }}</span>
+					</NcButton>
+				</template>
 				<NcButton type="button" variant="secondary" @click="tryAnnouncement">
 					Probar aviso
 				</NcButton>
-				<SaveButton label="Guardar pantalla" :saving="saving" :saved="isSaved" />
+				<div class="totem-form__foot">
+					<FormOutcome :error="error" :notice="notice" />
+					<SaveButton label="Guardar pantalla" :saving="saving" :saved="isSaved" />
+				</div>
 				<ConfirmDelete
 					v-if="form.id !== null"
 					:key="form.id"
@@ -136,7 +150,7 @@ export default {
 	components: { ConfigSection, ConfirmDelete, FormOutcome, ListNotice, NcButton, NcTextField, SaveButton, ServicioChecks },
 	mixins: [withSaving, withServicios],
 	data() {
-		return { VOICES, VOICE_SUMMARY, pantallas: [], form: blankForm(), editing: false, loaded: false, loadFailed: false }
+		return { VOICES, VOICE_SUMMARY, pantallas: [], form: blankForm(), editing: false, loaded: false, loadFailed: false, copied: {} }
 	},
 
 	computed: {
@@ -148,6 +162,11 @@ export default {
 		/** Where this pantalla's TV opens: absolute, so it can be pasted into a kiosk. */
 		address() {
 			return window.location.origin + this.displayUrl(this.form.slug)
+		},
+
+		/** Starts Chrome on this pantalla, which then sounds although nobody has touched it. */
+		command() {
+			return `chrome --kiosk --autoplay-policy=no-user-gesture-required "${this.address}"`
 		},
 
 		sidebarName() {
@@ -202,6 +221,17 @@ export default {
 				this.notice = 'Dirección copiada.'
 			} catch {
 				this.error = 'No se pudo copiar. Selecciona la dirección y cópiala.'
+			}
+		},
+
+		/** `copied` keeps the command it is about, so the button of another pantalla does not say it. */
+		async copyCommand() {
+			const command = this.command
+			try {
+				await window.navigator.clipboard.writeText(command)
+				this.copied = { command, says: 'Copiado' }
+			} catch {
+				this.copied = { command, says: 'No se pudo copiar' }
 			}
 		},
 
