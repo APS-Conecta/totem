@@ -200,6 +200,19 @@ describe('BoxesView saving', () => {
 		expect(admin.boxes.list).toHaveBeenCalledTimes(1)
 	})
 
+	it('keeps a saved box before another of the same name with a higher id', async () => {
+		admin.boxes.list.mockResolvedValue([BOX2, { id: 30, name: 'Box 2', servicioIds: [2] }])
+		admin.boxes.save.mockResolvedValue(BOX2)
+		const wrapper = await mountView()
+		await pick(wrapper, 'Box 2')
+
+		await submit(wrapper)
+
+		expect(admin.boxes.save).toHaveBeenCalledWith(20, { name: 'Box 2', servicioIds: [1] })
+		expect(wrapper.text()).toContain('Guardado.')
+		expect(wrapper.findAll('tbody td').map((cell) => cell.text())).toEqual(['Farmacia', 'Toma de Muestras'])
+	})
+
 	it('saves again under the new id after creating', async () => {
 		admin.boxes.save.mockResolvedValue({ id: 40, name: 'Box 4', servicioIds: [1] })
 		const wrapper = await mountView()

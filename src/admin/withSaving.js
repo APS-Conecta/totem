@@ -56,9 +56,9 @@ export default {
 			this.sending.push(sent)
 			try {
 				const stored = await admin[plural].save(id, body)
-				// By name, as the server lists them.
+				// By name, then id, as the server lists them.
 				this[plural] = [...this[plural].filter((record) => record.id !== stored.id), stored]
-					.sort((a, b) => a.name.localeCompare(b.name, 'es'))
+					.sort((a, b) => a.name.localeCompare(b.name, 'es') || a.id - b.id)
 				if (this.isOpen(sent)) {
 					this.form = this.formOf(stored)
 					this.isSaved = true
