@@ -293,6 +293,10 @@ export default {
 				// What is stored keeps its id in the form: after a refusal, saving again does not create it twice.
 				form.id = id
 				for (const box of boxes) {
+					// Deleted in the form since the save began.
+					if (!form.boxes.includes(box)) {
+						continue
+					}
 					const servicioIds = [id, ...box.helps]
 					const stored = this.boxes.find((candidate) => candidate.id === box.id)
 					if (stored?.name === box.name && String(stored.servicioIds) === String(servicioIds)) {
@@ -326,7 +330,8 @@ export default {
 			}
 			this.adding.push(id)
 			this.addFailure = {}
-			const proposed = this.form.id === id ? this.form.boxes : []
+			// A closed editor leaves its form in place.
+			const proposed = this.editing && this.form.id === id ? this.form.boxes : []
 			try {
 				const stored = await admin.boxes.save(null, { name: nextName([...this.boxesOf(id), ...proposed]), servicioIds: [id] })
 				this.putInList('boxes', stored)
