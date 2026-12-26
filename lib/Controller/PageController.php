@@ -7,6 +7,7 @@ declare(strict_types=1);
 namespace OCA\Totem\Controller;
 
 use OCA\Totem\AppInfo\Application;
+use OCA\Totem\Service\Establishment;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http\Attribute\AnonRateLimit;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
@@ -15,7 +16,6 @@ use OCP\AppFramework\Http\Attribute\PublicPage;
 use OCP\AppFramework\Http\ContentSecurityPolicy;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\AppFramework\Services\IInitialState;
-use OCP\Defaults;
 use OCP\IRequest;
 use OCP\Util;
 
@@ -32,7 +32,7 @@ class PageController extends Controller {
 	public function __construct(
 		IRequest $request,
 		private IInitialState $initialState,
-		private Defaults $defaults,
+		private Establishment $establishment,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
@@ -41,8 +41,7 @@ class PageController extends Controller {
 	#[NoCSRFRequired]
 	#[AnonRateLimit(limit: 60, period: 60)]
 	public function totem(): TemplateResponse {
-		// One establishment per instance: the instance name is the CESFAM's name.
-		$this->initialState->provideInitialState('establishment', $this->defaults->getName());
+		$this->initialState->provideInitialState('establishment', $this->establishment->name());
 
 		return $this->page('totem', TemplateResponse::RENDER_AS_BASE);
 	}
