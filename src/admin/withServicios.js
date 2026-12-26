@@ -2,7 +2,7 @@
 
 import { admin, warnError } from '../api.js'
 
-/** For the tabs that refer to servicios (Boxes, Pantallas): loads the list once and names ids from it. */
+/** For the tabs that refer to servicios (Pantallas, Tótems): loads the list once and names ids from it. */
 export default {
 	data() {
 		return { servicios: [] }

@@ -94,7 +94,7 @@
 	color: var(--color-text-maxcontrast);
 }
 
-/* ===== Lists and forms of the configuration sections (Unidades, Ventanillas, Pantallas) ===== */
+/* ===== Lists and forms of the configuration sections (Unidades y ventanillas, Pantallas, Tótems) ===== */
 
 .totem-sr {
 	position: absolute;
@@ -139,6 +139,19 @@
 	background: var(--color-primary-element-light);
 }
 
+/* The ventanillas of a unidad, in its row. */
+.totem-boxes {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.totem-boxes small {
+	display: block;
+	font-size: var(--font-size-small);
+	color: var(--color-text-maxcontrast);
+}
+
 .totem-empty {
 	margin: 0 0 calc(var(--default-grid-baseline) * 3);
 	color: var(--color-text-maxcontrast);
@@ -167,6 +180,21 @@
 	flex-direction: column;
 	gap: calc(var(--default-grid-baseline) * 4);
 	min-width: 0;
+}
+
+.totem-form__title {
+	margin: 0;
+	font-size: 1em;
+	font-weight: 700;
+}
+
+/* One ventanilla in the form of its unidad. */
+.totem-form__part {
+	display: flex;
+	flex-direction: column;
+	gap: calc(var(--default-grid-baseline) * 3);
+	padding-block-end: calc(var(--default-grid-baseline) * 4);
+	border-block-end: 1px solid var(--color-border);
 }
 
 .totem-row {

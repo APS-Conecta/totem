@@ -4,10 +4,11 @@ import { generateUrl } from '@nextcloud/router'
 
 // Where each section lives in the address bar. The three addresses are the ones the pages always had
 // (/box, /estadisticas, /admin), so old links keep working; the three configuration sections share /admin
-// and tell themselves apart by the # that follows. There is no router: switching sections is a state change,
+// and tell themselves apart by the # that follows (any other #, such as the #boxes the ventanillas had, opens
+// 'servicios', which holds the ventanillas too). There is no router: switching sections is a state change,
 // and this file keeps the address and the back button in step with it.
 
-const CONFIGURATION = ['servicios', 'boxes', 'pantallas', 'totems']
+const CONFIGURATION = ['servicios', 'pantallas', 'totems']
 
 /**
  * The address of a section.
@@ -48,16 +49,15 @@ export function sectionFrom({ pathname, hash }, fallback = 'box') {
 }
 
 /**
- * Put the section's address in the history, unless it is already the one showing.
+ * Put the section's address in the history, unless the one showing already opens it.
  *
  * @param section
  */
 export function navigate(section) {
-	const url = urlFor(section)
-	if (url === window.location.pathname + window.location.hash) {
+	if (sectionFrom(window.location, null) === section) {
 		return
 	}
-	window.history.pushState({ section }, '', url)
+	window.history.pushState({ section }, '', urlFor(section))
 }
 
 /**
