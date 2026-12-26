@@ -6,51 +6,107 @@
 //
 //   a sector (a servicio flagged as one) with 3 tickets: P1 served, G1 absent, G2 still waiting
 //   an ordinary servicio with 1 general ticket, still waiting
+//
+// The counts belong to one Día: a test whose Día changes under it starts over with a new sector and servicio.
 
 const { test, expect } = require('@playwright/test')
 const fs = require('node:fs')
-const { call, login, nextPrefix, world } = require('./helpers')
+const { call, callNext, issue, login, nextPrefix, world } = require('./helpers')
 
-function row(page, caption, name) {
-	return page
-		.locator('table', { has: page.locator('caption', { hasText: caption }) })
-		.locator('tbody tr', { has: page.locator('th', { hasText: name }) })
-}
+const table = (page, caption) => page.locator('table', { has: page.locator('caption', { hasText: caption }) })
+const row = (page, caption, name) => table(page, caption).locator('tbody tr', { has: page.locator('th', { hasText: name }) })
 const cells = (r) => r.locator('th, td').allInnerTexts().then((texts) => texts.map((t) => t.trim()))
 
-let w
-let other
+/** What a chart says of one bar to a screen reader. */
+const line = (name, total, atendidos, noShow, sinAtender) => `${name}. Tickets emitidos: ${total}. Atendidos: ${atendidos}. No se presentó: ${noShow}. Sin atender: ${sinAtender}.`
+
+/** The lines the charts give a screen reader: the unidades', or the days' in `chart` "Por día". */
+const spoken = (page, chart) => page.getByRole('region', { name: chart }).locator('li .totem-sr').allInnerTexts()
+
+/** The same lines, written from the rows of the table captioned `caption`; a day still to come has none. */
+async function spokenFrom(page, caption) {
+	const rows = await table(page, caption).locator('tbody tr', { has: page.locator('button') }).all()
+	return Promise.all(rows.map(async (r) => {
+		const [name, , , total, atendidos, noShow, sinAtender] = await cells(r)
+		return line(name.replace(/\s*desactivado$/, ''), total, atendidos, noShow, sinAtender)
+	}))
+}
+
+/** Chooses the period `kind` and waits for its counts. */
+async function choose(page, kind, query) {
+	await Promise.all([
+		page.waitForResponse((answer) => answer.url().includes(`/stats?kind=${query}`)),
+		page.getByRole('button', { name: kind, exact: true }).click(),
+	])
+}
+
+/** From here on the page gets the instance's counts as `change` leaves them. */
+async function changeBoard(page, change) {
+	await page.route(/\/stats\?/, async (route) => {
+		const answer = await route.fetch()
+		const board = await answer.json()
+		change(board)
+		await route.fulfill({ response: answer, json: board })
+	})
+}
+
+let undo = []
 let sectorName
 let otherName
 
-test.beforeEach(async ({ page }) => {
-	await login(page)
-	w = await world(page, { servicioName: (run) => `Sector ${run}` })
+/** This run's sector and servicio, with their tickets. */
+async function countTickets(page) {
+	const w = await world(page, { servicioName: (run) => `Sector ${run}` })
+	undo.push(w.cleanup)
 	sectorName = w.servicio.name
 	await call(page, 'PUT', `/apps/totem/servicios/${w.servicio.id}`, { ...w.servicio, isSector: true })
-	const run = sectorName.replace('Sector ', '')
-	otherName = `Vacunatorio ${run}`
-	other = await call(page, 'POST', '/apps/totem/servicios', { name: otherName, prefix: nextPrefix(), color: '#6b46c1', opens: '00:00', closes: '23:59', dailyQuota: null })
+	otherName = sectorName.replace('Sector', 'Vacunatorio')
+	const other = await call(page, 'POST', '/apps/totem/servicios', { name: otherName, prefix: nextPrefix(), color: '#6b46c1', opens: '00:00', closes: '23:59', dailyQuota: null })
+	undo.push(() => call(page, 'PUT', `/apps/totem/servicios/${other.id}`, { ...other, active: false }).catch(() => {}))
 
 	for (const [servicio, preferente] of [[w.servicio, true], [w.servicio, false], [w.servicio, false], [other, false]]) {
-		await call(page, 'POST', '/apps/totem/turnos', { servicioId: servicio.id, preferente })
+		await issue(page, { servicio }, preferente)
 	}
 	const box = `/apps/totem/console/${w.box.id}`
-	await call(page, 'POST', `${box}/call`) // the preferente goes first
+	await callNext(page, w, true) // the preferente goes first
 	await call(page, 'POST', `${box}/start`)
 	await call(page, 'POST', `${box}/finish`)
-	await call(page, 'POST', `${box}/call`) // the first general
+	await callNext(page, w, false) // the first general
 	await call(page, 'POST', `${box}/absent`)
-})
+}
 
-test.afterEach(async ({ page }) => {
-	if (other) {
-		await call(page, 'PUT', `/apps/totem/servicios/${other.id}`, { ...other, active: false }).catch(() => {})
+/**
+ * The test whose `steps` read the counts of countTickets on the Día they were made: when `steps` fail and the Día has
+ * changed meanwhile, it runs once more from the tickets on.
+ */
+function inOneDia(steps) {
+	return async ({ page }) => {
+		const today = async () => (await call(page, 'GET', '/apps/totem/stats?kind=day')).period.today
+		const run = async () => {
+			await countTickets(page)
+			await steps(page)
+		}
+		await login(page)
+		const dia = await today()
+		try {
+			await run()
+		} catch (error) {
+			if (await today() === dia) {
+				throw error
+			}
+			await run()
+		}
 	}
-	await w.cleanup()
+}
+
+test.afterEach(async () => {
+	for (const step of undo) {
+		await step()
+	}
+	undo = []
 })
 
-test('the board counts the tickets of the day, the week and the month by sector, servicio and preferente', async ({ page }) => {
+test('the board counts the tickets of the day, the week and the month by sector, servicio and preferente', inOneDia(async (page) => {
 	await page.goto('/apps/totem/estadisticas')
 
 	// Semana is the opening view. Columns: Preferente, General, Total, Atendidos, No se presentó, Sin atender.
@@ -73,9 +129,107 @@ test('the board counts the tickets of the day, the week and the month by sector,
 	await expect(page.getByRole('button', { name: 'Período siguiente' })).toBeEnabled()
 	await expect(row(page, 'Tickets por sector', sectorName)).toBeVisible()
 	expect(await cells(row(page, 'Tickets por sector', sectorName))).toEqual([sectorName, '0', '0', '0', '0', '0', '0'])
+}))
+
+test('the charts show the counts of the tables, each bar split into its three parts', inOneDia(async (page) => {
+	await page.goto('/apps/totem/estadisticas')
+	const chart = page.getByRole('region', { name: 'Por unidad' })
+	const bar = (name) => chart.getByRole('listitem').filter({ hasText: `${name}.` })
+	await expect(bar(sectorName)).toContainText(line(sectorName, 3, 1, 1, 1))
+	await expect(bar(otherName)).toContainText(line(otherName, 1, 0, 0, 1))
+
+	// Every number of a chart is in a table too, sectores before the other unidades.
+	expect(await spoken(page, 'Por unidad')).toEqual([...await spokenFrom(page, 'Tickets por sector'), ...await spokenFrom(page, 'Tickets por unidad')])
+	expect(await spoken(page, 'Por día')).toEqual(await spokenFrom(page, 'Tickets por día'))
+	await expect(chart.getByRole('heading', { level: 4 })).toHaveText(['Sectores', 'Otras unidades'])
+
+	// The parts, told apart by the legend and by their order, in Nextcloud's own colours.
+	const parts = ['Atendidos', 'No se presentó', 'Sin atender']
+	await expect(chart.getByRole('list', { name: 'Partes de cada barra' }).getByRole('listitem')).toHaveText(parts)
+	const drawn = (name) => bar(name).locator('[title]').evaluateAll((elements) => elements.map((e) => ({
+		title: e.title,
+		color: getComputedStyle(e).backgroundColor,
+		left: e.getBoundingClientRect().left,
+		width: e.getBoundingClientRect().width,
+	})))
+	const sector = await drawn(sectorName)
+	expect(sector.map((p) => p.title)).toEqual(parts.map((part) => `${part}: 1`))
+	expect(sector.map((p) => p.color)).toEqual(await page.evaluate(() => ['primary-element', 'element-warning', 'element-info'].map((name) => {
+		const probe = document.body.appendChild(document.createElement('i'))
+		probe.style.backgroundColor = `var(--color-${name})`
+		const color = getComputedStyle(probe).backgroundColor
+		probe.remove()
+		return color
+	})))
+	expect(new Set(sector.map((p) => p.color)).size).toBe(3)
+	expect(sector[0].left).toBeLessThan(sector[1].left)
+	expect(sector[1].left).toBeLessThan(sector[2].left)
+
+	// One ticket each: three parts of one size. A part with no ticket is not drawn.
+	expect(sector[0].width).toBeGreaterThan(0)
+	expect(sector[1].width).toBeCloseTo(sector[0].width, 0)
+	expect(sector[2].width).toBeCloseTo(sector[0].width, 0)
+	expect((await drawn(otherName)).map((p) => p.title)).toEqual(['Sin atender: 1'])
+
+	// Beside a unidad with thousands, one ticket still shows.
+	await changeBoard(page, (board) => {
+		const { total } = board.servicios.rows.find((unidad) => unidad.name === otherName)
+		total.emitidos = total.sinAtender = 5000
+	})
+	await page.getByRole('button', { name: 'Actualizar' }).click()
+	await expect(bar(otherName)).toContainText(line(otherName, '5.000', 0, 0, '5.000'))
+	expect(Math.min(...(await drawn(sectorName)).map((p) => p.width))).toBeGreaterThanOrEqual(2)
+}))
+
+test('a week and a month have a column per day, and a day has none', inOneDia(async (page) => {
+	await page.goto('/apps/totem/estadisticas')
+	const chart = page.getByRole('region', { name: 'Por día' })
+	const visible = async (part) => (await chart.locator(`.totem-chart__${part}`).allInnerTexts()).map((text) => text.trim())
+	const totals = async () => (await spoken(page, 'Por día')).map((text) => text.match(/Tickets emitidos: ([\d.]+)\./)[1])
+	const days = table(page, 'Tickets por día').locator('tbody tr')
+	await expect(chart).toBeVisible()
+
+	// A week names each day, and writes the total over each column that has tickets.
+	expect((await visible('name')).map((name) => name.replace(/ \d+$/, ''))).toEqual(['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'])
+	expect((await visible('n')).filter(Boolean)).toEqual((await totals()).filter((n) => n !== '0'))
+
+	// Each column stands on the baseline.
+	const gaps = await chart.locator('.totem-chart__track').evaluateAll((tracks) => tracks.map((track) => {
+		const bar = track.querySelector('.totem-chart__bar')
+		return track.getBoundingClientRect().top + track.clientHeight - bar.getBoundingClientRect().bottom
+	}))
+	expect(gaps).toHaveLength(7)
+	expect(Math.max(...gaps.map(Math.abs))).toBeLessThan(1)
+
+	// A month names every fifth day, and writes the total over its tallest column alone.
+	await choose(page, 'Mes', 'month')
+	await expect(days.first()).toContainText(', 1 ')
+	const month = await visible('name')
+	expect(month).toHaveLength(await days.count())
+	expect(month.filter(Boolean)).toEqual(['1', '6', '11', '16', '21', '26', '31'].filter((day) => Number(day) <= month.length))
+	const counts = (await totals()).map((n) => Number(n.replace('.', '')))
+	const written = (await visible('n')).filter(Boolean).map((n) => Number(n.replace('.', '')))
+	expect(written).toEqual(counts.filter((n) => n === Math.max(...counts)))
+
+	await choose(page, 'Día', 'day')
+	await expect(page.getByText('Por día')).toHaveCount(0)
+	await expect(page.getByRole('region', { name: 'Por unidad' })).toBeVisible()
+}))
+
+test('a centre with no unidades yet has no chart of them', async ({ page }) => {
+	await login(page)
+	await changeBoard(page, (board) => {
+		board.sectores.rows = []
+		board.servicios.rows = []
+	})
+	await page.goto('/apps/totem/estadisticas')
+
+	await expect(page.getByText('No hay otras unidades.')).toBeVisible()
+	await expect(page.getByRole('region', { name: 'Por día' })).toBeVisible()
+	await expect(page.getByRole('region', { name: 'Por unidad' })).toHaveCount(0)
 })
 
-test('the CSV carries the day-by-day detail of the period and nothing that identifies anybody', async ({ page }) => {
+test('the CSV carries the day-by-day detail of the period and nothing that identifies anybody', inOneDia(async (page) => {
 	await page.goto('/apps/totem/estadisticas')
 	await expect(row(page, 'Tickets por sector', sectorName)).toBeVisible()
 
@@ -88,7 +242,7 @@ test('the CSV carries the day-by-day detail of the period and nothing that ident
 	expect(csv).toMatch(line('Sector', sectorName, 'Preferente', '1;1;0;0'))
 	expect(csv).toMatch(line('Sector', sectorName, 'General', '2;0;1;1'))
 	expect(csv).toMatch(line('Unidad', otherName, 'General', '1;0;0;1'))
-})
+}))
 
 test('only a logged-in user can read the board', async ({ browser }) => {
 	const anonymous = await browser.newContext()
@@ -104,11 +258,26 @@ test('only a logged-in user can read the board', async ({ browser }) => {
 	await anonymous.close()
 })
 
-test('the board fits a phone', async ({ page }) => {
+test('the board fits a phone', inOneDia(async (page) => {
 	await page.setViewportSize({ width: 390, height: 844 })
 	await page.goto('/apps/totem/estadisticas')
 	await expect(row(page, 'Tickets por sector', sectorName)).toBeVisible()
 
-	const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
-	expect(overflow).toBeLessThanOrEqual(0)
-})
+	const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+	expect(await overflow()).toBeLessThanOrEqual(0)
+
+	// The names under the columns of a week do not touch, and each fits its place.
+	const names = await page.getByRole('region', { name: 'Por día' }).locator('.totem-chart__name').evaluateAll((elements) => elements.map((e) => {
+		const { left, right } = e.getBoundingClientRect()
+		return { left, right, cut: e.scrollHeight - e.clientHeight }
+	}))
+	expect(names).toHaveLength(7)
+	expect(names.map((name) => name.cut)).toEqual([0, 0, 0, 0, 0, 0, 0])
+	for (const [i, name] of names.slice(1).entries()) {
+		expect(name.left).toBeGreaterThan(names[i].right)
+	}
+
+	await choose(page, 'Mes', 'month')
+	await expect(page.getByRole('region', { name: 'Por día' }).locator('.totem-chart__name').filter({ hasText: /^26$/ })).toBeVisible()
+	expect(await overflow()).toBeLessThanOrEqual(0)
+}))
