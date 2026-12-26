@@ -11,8 +11,10 @@ vi.mock('../api.js', async (importActual) => ({
 	},
 }))
 
+import ServicioCard from '../totem/ServicioCard.vue'
 import ServiciosView from './ServiciosView.vue'
 import { admin } from '../api.js'
+import { stubLayout } from '../totem/test-helpers.js'
 import { field } from './test-helpers.js'
 
 const FARMACIA = { id: 1, name: 'Farmacia', prefix: 'FAR', color: '#0b6e4f', opens: '07:30', closes: '16:30', dailyQuota: null, active: true, isSector: false }
@@ -28,9 +30,12 @@ async function mountView() {
 	return wrapper
 }
 
+const tiles = (wrapper) => wrapper.findAll('article')
+const pick = (wrapper, name) => wrapper.find(`button[aria-label="Editar ${name}"]`).trigger('click')
 const openNew = (wrapper) => wrapper.findAll('button').find((button) => button.text() === 'Nueva unidad').trigger('click')
 
 beforeEach(() => {
+	stubLayout()
 	vi.clearAllMocks()
 	document.body.innerHTML = ''
 	admin.servicios.list.mockResolvedValue([FARMACIA, MUESTRAS])
@@ -38,14 +43,15 @@ beforeEach(() => {
 })
 
 describe('ServiciosView list', () => {
-	it('lists each servicio with prefix, hours, daily quota and state', async () => {
+	it('shows each servicio as a tile in its color, with prefix, hours, daily quota and state', async () => {
 		const wrapper = await mountView()
 
-		const rows = wrapper.findAll('tbody tr')
-		expect(rows.map((row) => row.findAll('th, td').map((cell) => cell.text()))).toEqual([
-			['Farmacia', 'Ventanilla', 'FAR', '07:30–16:30', 'Sin límite', 'Activa', 'Unidad'],
-			['Toma de Muestras', 'Ventanilla', 'MUE', '07:30–10:30', '80', 'Inactiva', 'Unidad'],
+		expect(tiles(wrapper).map((tile) => [tile.find('h3').text(), ...tile.findAll('header span, dd').map((fact) => fact.text())])).toEqual([
+			['Farmacia', 'FAR', '07:30 a 16:30', 'Sin límite', 'Activa'],
+			['Toma de Muestras', 'MUE', '07:30 a 10:30', '80', 'Inactiva'],
 		])
+		const { backgroundColor, color } = window.getComputedStyle(tiles(wrapper)[0].find('header').element)
+		expect([backgroundColor, color]).toEqual(['rgb(11, 110, 79)', 'rgb(255, 255, 255)'])
 	})
 
 	it('says which servicios are sectors', async () => {
@@ -53,7 +59,16 @@ describe('ServiciosView list', () => {
 
 		const wrapper = await mountView()
 
-		expect(wrapper.findAll('tbody tr').map((row) => row.findAll('td').at(-1).text())).toEqual(['Unidad', 'Sector'])
+		expect(tiles(wrapper).map((tile) => tile.find('dl').text().includes('Sector'))).toEqual([false, true])
+	})
+
+	it('marks the tile that is open in the editor', async () => {
+		const wrapper = await mountView()
+
+		await pick(wrapper, 'Toma de Muestras')
+
+		expect(tiles(wrapper).map((tile) => tile.classes('totem-tile--selected'))).toEqual([false, true])
+		expect(wrapper.findAll('[aria-pressed]').map((button) => button.attributes('aria-pressed'))).toEqual(['false', 'true'])
 	})
 })
 
@@ -65,7 +80,7 @@ describe('ServiciosView loading', () => {
 		const wrapper = await mountView()
 
 		expect(wrapper.find('[role="alert"]').text()).toBe('No se pudo cargar la lista de unidades.')
-		expect(wrapper.findAll('tbody tr')).toHaveLength(0)
+		expect(tiles(wrapper)).toHaveLength(0)
 	})
 
 	it('tells the admin when the list could not be loaded', async () => {
@@ -107,7 +122,7 @@ describe('ServiciosView section', () => {
 	it('opens the picked unidad in the sidebar, named for it', async () => {
 		const wrapper = await mountView()
 
-		await wrapper.findAll('tbody button').find((button) => button.text() === 'Farmacia').trigger('click')
+		await pick(wrapper, 'Farmacia')
 
 		expect(wrapper.find('aside h2').text()).toBe('Farmacia')
 		expect(wrapper.find('aside').text()).toContain('Editar unidad')
@@ -133,7 +148,7 @@ describe('ServiciosView form', () => {
 		expect(field(wrapper, 'Cupo diario').type).toBe('number')
 		expect(field(wrapper, 'Abre').type).toBe('time')
 		expect(field(wrapper, 'Cierra').type).toBe('time')
-		expect(field(wrapper, 'Color').type).toBe('color')
+		expect(field(wrapper, 'Otro color').type).toBe('color')
 		expect(wrapper.find('button[type="submit"]').text()).toBe('Guardar unidad')
 	})
 
@@ -145,20 +160,40 @@ describe('ServiciosView form', () => {
 	})
 })
 
-describe('ServiciosView live color preview', () => {
-	it('previews the prefix on the chosen color with readable text and reports a legible contrast', async () => {
+describe('ServiciosView live card', () => {
+	it('shows the totem\'s card of what the form holds, open, and reports a legible contrast', async () => {
 		const wrapper = await mountView()
 		await openNew(wrapper)
 
 		await wrapper.find('input[type="color"]').setValue('#1d5a8a')
-		await wrapper.find('input[maxlength="4"]').setValue('far')
+		await wrapper.find('input[maxlength="28"]').setValue('Vacunatorio')
+		await wrapper.find('input[maxlength="4"]').setValue('vac')
+		await wrapper.findAll('input[type="time"]').at(1).setValue('13:45')
 
-		const chip = wrapper.find('.totem-chip')
-		expect(chip.text()).toBe('FAR')
-		expect(window.getComputedStyle(chip.element).backgroundColor).toBe('rgb(29, 90, 138)')
-		expect(window.getComputedStyle(chip.element).color).toBe('rgb(255, 255, 255)')
+		const { servicio } = wrapper.findComponent(ServicioCard).props()
+		expect(servicio).toMatchObject({ name: 'Vacunatorio', prefix: 'VAC', color: '#1d5a8a', closes: '13:45', isOpen: true })
 		expect(wrapper.find('[role="status"]').text()).toBe('Contraste 7,3:1')
 		expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+	})
+
+	it('cannot be pressed nor read twice: it is out of reach of the keyboard and of screen readers', async () => {
+		const wrapper = await mountView()
+		await openNew(wrapper)
+
+		expect(wrapper.findComponent(ServicioCard).element.closest('[inert]')).not.toBeNull()
+	})
+
+	it('picks one of the tested colors, and none of them is picked for any other color', async () => {
+		const wrapper = await mountView()
+		await openNew(wrapper)
+		const picked = () => wrapper.findAll('input[type="radio"]').filter((radio) => radio.element.checked).map((radio) => radio.attributes('aria-label'))
+
+		await wrapper.find('input[aria-label="Morado"]').setValue()
+		expect(field(wrapper, 'Otro color').value).toBe('#6b3fa0')
+		expect(picked()).toEqual(['Morado'])
+
+		await wrapper.find('input[type="color"]').setValue('#1d5a8a')
+		expect(picked()).toEqual([])
 	})
 
 	it('says so, and how to fix it, when the best text color is not legible on the chosen color', async () => {
@@ -172,10 +207,6 @@ describe('ServiciosView live color preview', () => {
 })
 
 describe('ServiciosView picking', () => {
-	async function pick(wrapper, name) {
-		await wrapper.findAll('tbody button').find((button) => button.text() === name).trigger('click')
-	}
-
 	it('loads a picked servicio into the form, state included', async () => {
 		const wrapper = await mountView()
 
@@ -186,7 +217,7 @@ describe('ServiciosView picking', () => {
 		expect(field(wrapper, 'Cupo diario').value).toBe('80')
 		expect(field(wrapper, 'Abre').value).toBe('07:30')
 		expect(field(wrapper, 'Cierra').value).toBe('10:30')
-		expect(field(wrapper, 'Color').value).toBe('#7a3e9d')
+		expect(field(wrapper, 'Otro color').value).toBe('#7a3e9d')
 		expect(field(wrapper, 'Activa').checked).toBe(false)
 		expect(field(wrapper, 'Es un sector').checked).toBe(false)
 	})
@@ -229,7 +260,7 @@ describe('ServiciosView saving', () => {
 		await wrapper.find('input[maxlength="4"]').setValue('vac')
 		await wrapper.find('input[type="color"]').setValue('#1d5a8a')
 		admin.servicios.list.mockClear()
-		const before = wrapper.findAll('tbody tr').length
+		const before = tiles(wrapper).length
 
 		await submit(wrapper)
 
@@ -244,7 +275,7 @@ describe('ServiciosView saving', () => {
 			isSector: false,
 		})
 		expect(admin.servicios.list).not.toHaveBeenCalled()
-		expect(wrapper.findAll('tbody tr')).toHaveLength(before + 1)
+		expect(tiles(wrapper)).toHaveLength(before + 1)
 		expect(wrapper.text()).toContain('Guardado.')
 	})
 
@@ -264,7 +295,7 @@ describe('ServiciosView saving', () => {
 	it('updates a picked servicio under its id, sending the quota as a number', async () => {
 		admin.servicios.save.mockResolvedValue(MUESTRAS)
 		const wrapper = await mountView()
-		await wrapper.findAll('tbody button').find((button) => button.text() === 'Toma de Muestras').trigger('click')
+		await pick(wrapper, 'Toma de Muestras')
 		await wrapper.find('input[type="number"]').setValue('90')
 
 		await submit(wrapper)
@@ -298,7 +329,7 @@ describe('ServiciosView saving', () => {
 	it('says the servicio no longer exists on a 404, and refreshes the list', async () => {
 		admin.servicios.save.mockRejectedValue({ response: { status: 404 } })
 		const wrapper = await mountView()
-		await wrapper.findAll('tbody button').find((button) => button.text() === 'Farmacia').trigger('click')
+		await pick(wrapper, 'Farmacia')
 		admin.servicios.list.mockClear()
 
 		await submit(wrapper)
@@ -314,7 +345,7 @@ describe('ServiciosView saving', () => {
 		await submit(wrapper)
 		expect(wrapper.text()).toContain('Guardado.')
 
-		await wrapper.findAll('tbody button').find((button) => button.text() === 'Toma de Muestras').trigger('click')
+		await pick(wrapper, 'Toma de Muestras')
 
 		expect(wrapper.text()).not.toContain('Guardado.')
 	})
@@ -324,13 +355,11 @@ describe('ServiciosView ventanillas', () => {
 	const button = (wrapper, text) => wrapper.findAll('button').find((candidate) => candidate.text() === text)
 	const group = (wrapper, name) => wrapper.find(`aside [role="group"][aria-label="${name}"]`)
 	const groups = (wrapper) => wrapper.findAll('aside [role="group"][aria-label]').map((candidate) => candidate.attributes('aria-label'))
-	const listed = (wrapper) => wrapper.findAll('tbody tr').map((row) => row.findAll('li').map((item) => item.text().replace(/\s+/g, ' ')))
+	const listed = (wrapper) => tiles(wrapper).map((tile) => tile.findAll('li').map((item) => item.text().replace(/\s+/g, ' ')))
 	const nameOf = (wrapper, name) => group(wrapper, name).find('input[maxlength="14"]')
 	const refusal = (status, message) => ({ response: { status, data: { message } } })
 
-	async function open(wrapper, name = 'Farmacia') {
-		await button(wrapper, name).trigger('click')
-	}
+	const open = (wrapper, name = 'Farmacia') => pick(wrapper, name)
 
 	async function submit(wrapper) {
 		await wrapper.find('form').trigger('submit')

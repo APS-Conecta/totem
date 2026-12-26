@@ -139,17 +139,105 @@
 	background: var(--color-primary-element-light);
 }
 
-/* The ventanillas of a unidad, in its row. */
-.totem-boxes {
+/* One tile per unidad: its colour and prefix, its facts, its ventanillas and what can be done with it. */
+.totem-tiles {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 18em), 1fr));
+	gap: calc(var(--default-grid-baseline) * 4);
+}
+
+.totem-tile {
+	display: flex;
+	flex-direction: column;
+	gap: calc(var(--default-grid-baseline) * 3);
+	min-width: 0;
+	overflow: hidden;
+	background: var(--color-main-background);
+	border: 1px solid var(--color-border-dark);
+	border-radius: var(--border-radius-container);
+}
+
+.totem-tile--selected {
+	border-color: var(--color-primary-element);
+	outline: 2px solid var(--color-primary-element);
+}
+
+.totem-tile > * {
 	margin: 0;
+	margin-inline: calc(var(--default-grid-baseline) * 4);
+}
+
+.totem-tile > header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: calc(var(--default-grid-baseline) * 3);
+	margin-inline: 0;
+	padding: calc(var(--default-grid-baseline) * 3) calc(var(--default-grid-baseline) * 4);
+	font-weight: 700;
+}
+
+.totem-tile h3 {
+	min-width: 0;
+	margin: 0;
+	font-size: 1.15em;
+	font-weight: inherit;
+	line-height: 1.25;
+	color: inherit;
+	overflow-wrap: anywhere;
+}
+
+.totem-tile dl {
+	display: grid;
+	grid-template-columns: auto 1fr;
+	gap: var(--default-grid-baseline) calc(var(--default-grid-baseline) * 3);
+}
+
+/* Nextcloud pads every dt and dd, and aligns every dt to the end. */
+.totem-tile :is(dt, dd) {
+	padding: 0;
+}
+
+.totem-tile dt {
+	text-align: start;
+	color: var(--color-text-maxcontrast);
+}
+
+.totem-tile dd {
+	margin: 0;
+	font-weight: 600;
+	text-align: end;
+}
+
+.totem-tile .totem-tile__good {
+	color: var(--color-success-text);
+}
+
+/* Every tile of a row is as high as the highest: the ventanillas take the room, the actions stay at the end. */
+.totem-boxes {
+	flex: 1;
 	padding: 0;
 	list-style: none;
+}
+
+.totem-boxes li {
+	padding-block: calc(var(--default-grid-baseline) * 2);
+	border-block-start: 1px solid var(--color-border);
+	font-weight: 600;
 }
 
 .totem-boxes small {
 	display: block;
 	font-size: var(--font-size-small);
+	font-weight: normal;
 	color: var(--color-text-maxcontrast);
+}
+
+.totem-tile > footer {
+	display: flex;
+	flex-wrap: wrap;
+	gap: calc(var(--default-grid-baseline) * 2);
+	padding-block-end: calc(var(--default-grid-baseline) * 4);
 }
 
 .totem-empty {
@@ -165,21 +253,36 @@
 	color: var(--color-primary-element);
 }
 
-.totem-dot {
-	display: inline-block;
-	flex: none;
-	width: 0.75em;
-	height: 0.75em;
-	border-radius: 50%;
-	border: 1px solid var(--color-border-maxcontrast);
-}
-
 /* The form in the sidebar. */
 .totem-form {
 	display: flex;
 	flex-direction: column;
 	gap: calc(var(--default-grid-baseline) * 4);
 	min-width: 0;
+}
+
+/* What the last action did and the save button, in view wherever the form is scrolled. */
+.totem-form__foot {
+	position: sticky;
+	inset-block-end: 0;
+	z-index: 1;
+	display: flex;
+	flex-direction: column;
+	gap: calc(var(--default-grid-baseline) * 2);
+	padding-block: calc(var(--default-grid-baseline) * 3);
+	background: var(--color-main-background);
+	border-block-start: 1px solid var(--color-border);
+}
+
+/* The totem's own card (src/totem/ServicioCard.vue), drawn as on a screen the width of one card. */
+.totem-preview {
+	container: scr / size;
+	display: grid;
+	aspect-ratio: 984 / 230;
+}
+
+.totem-preview > .t-card {
+	--k: calc(100cqw / 984);
 }
 
 .totem-form__title {
@@ -241,18 +344,35 @@
 
 .totem-color {
 	display: flex;
-	flex-wrap: wrap;
 	align-items: center;
-	gap: calc(var(--default-grid-baseline) * 3);
+	gap: calc(var(--default-grid-baseline) * 2);
 }
 
-.totem-chip {
-	padding: var(--default-grid-baseline) calc(var(--default-grid-baseline) * 3);
+.totem-colors {
+	display: grid;
+	grid-template-columns: repeat(4, 1fr);
+	gap: calc(var(--default-grid-baseline) * 2);
+	margin-block: calc(var(--default-grid-baseline) * 2) calc(var(--default-grid-baseline) * 3);
+}
+
+.totem-form input.totem-swatch {
+	appearance: none;
+	width: auto;
+	height: var(--default-clickable-area);
+	margin: 0;
 	border: 1px solid var(--color-border-maxcontrast);
 	border-radius: var(--border-radius-element);
-	font-weight: 700;
-	letter-spacing: 0.06em;
-	font-variant-numeric: tabular-nums;
+	cursor: pointer;
+}
+
+.totem-form input.totem-swatch:checked {
+	outline: 3px solid var(--color-main-text);
+	outline-offset: 2px;
+}
+
+.totem-form input.totem-swatch:focus-visible {
+	outline: 3px solid var(--color-primary-element);
+	outline-offset: 2px;
 }
 
 .totem-ratio {
@@ -295,7 +415,6 @@
 }
 
 .totem-address {
-	flex: 1 1 12em;
 	min-width: 0;
 	padding: calc(var(--default-grid-baseline) * 2) calc(var(--default-grid-baseline) * 3);
 	font-size: var(--font-size-small);
