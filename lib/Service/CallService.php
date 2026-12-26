@@ -33,6 +33,9 @@ class CallService {
 	/** How many of a servicio's next turnos the overview lists. */
 	private const NEXT_SHOWN = 5;
 
+	/** How many of the turnos a box has closed today its state lists. */
+	private const LAST_SHOWN = 3;
+
 	private const STILL_HOLDS = 'Finaliza la atención del turno actual o marca “No se presentó” antes de llamar otro.';
 
 	public function __construct(
@@ -112,8 +115,8 @@ class CallService {
 	}
 
 	/**
-	 * The box console's whole picture: who is held, who waits (oldest first)
-	 * and, when nobody is held, who is next and why.
+	 * The box console's whole picture: who is held, who waits (oldest first),
+	 * when nobody is held, who is next and why, and what the box closed today.
 	 *
 	 * @return array<string, mixed>
 	 * @throws DoesNotExistException
@@ -122,9 +125,12 @@ class CallService {
 		$box = $this->boxes->find($boxId);
 		$servicioIds = $this->links->ids(ServicioLinks::BOX, $boxId);
 		$held = $this->turnos->findActiveForBox($boxId);
+		$closed = $this->turnos->findClosedByBox($boxId, $this->today->day());
 
+		$servicios = [];
 		$waiting = [];
 		foreach ($servicioIds as $servicioId) {
+			$servicios[$servicioId] = $this->servicios->find($servicioId);
 			foreach ($this->turnos->findWaiting($servicioId, $this->today->day()) as $t) {
 				$waiting[] = $t;
 			}
@@ -138,8 +144,8 @@ class CallService {
 			if ($pick === null) {
 				$why = 'No hay turnos en espera en las unidades de esta ventanilla.';
 			} else {
-				$next = $this->present($pick['turno']);
-				$why = sprintf('Siguiente: %s (%s): %s.', $next['label'], $next['servicio'], NextCall::why($pick['queued'], $pick['generalDue']));
+				$next = $this->presentWaiting($pick['turno'], $servicios[$pick['queued']->servicioId]);
+				$why = NextCall::why($pick['queued'], $pick['generalDue']) . '.';
 				if ($pick['competed']) {
 					$why .= ' Entre las unidades de la ventanilla, es el que más espera.';
 				}
@@ -150,15 +156,21 @@ class CallService {
 			'box' => [
 				'id' => $boxId,
 				'name' => $box->getName(),
-				'servicios' => array_map(fn (int $id) => $this->servicios->find($id)->getName(), $servicioIds),
+				'servicios' => array_values(array_map(static fn (Servicio $s) => $s->getName(), $servicios)),
 			],
-			'current' => $held === null ? null : $this->present($held) + [
+			'current' => $held === null ? null : $this->present($held, $servicios[$held->getServicioId()] ?? null) + [
 				'estado' => $held->getEstado(),
 				'since' => $held->getEstado() === Estado::InService->value ? $held->getServedAt() : $held->getCalledAt(),
 			],
-			'waiting' => array_map(fn (Turno $t) => $this->presentWaiting($t), $waiting),
+			'waiting' => array_map(fn (Turno $t) => $this->presentWaiting($t, $servicios[$t->getServicioId()]), $waiting),
 			'next' => $next,
 			'why' => $why,
+			'atendidos' => count(array_filter($closed, static fn (Turno $t) => $t->getEstado() === Estado::Completed->value)),
+			'noShow' => count(array_filter($closed, static fn (Turno $t) => $t->getEstado() === Estado::NoShow->value)),
+			'last' => array_map(
+				fn (Turno $t) => $this->present($t, $servicios[$t->getServicioId()] ?? null) + ['estado' => $t->getEstado()],
+				array_slice($closed, 0, self::LAST_SHOWN),
+			),
 		];
 	}
 

@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <template>
-	<div class="totem-waiting totem-side">
+	<div class="totem-waiting">
 		<ul v-if="waiting.length" class="totem-waiting__rows">
 			<li
 				v-for="turno in waiting"
@@ -42,23 +42,28 @@ export default {
 	display: flex;
 	flex-direction: column;
 	gap: calc(var(--default-grid-baseline) * 3);
+	min-height: 0;
 }
 
+/* Where the list has less height than its rows, they scroll and the legend stays. */
 .totem-waiting__rows {
 	margin: 0;
 	padding: 0;
+	overflow-y: auto;
 	list-style: none;
 }
 
 .totem-waiting__row {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
-	gap: calc(var(--default-grid-baseline) * 3);
+	gap: 0 calc(var(--default-grid-baseline) * 2);
 	min-height: var(--default-clickable-area);
-	padding-inline: calc(var(--default-grid-baseline) * 2);
+	padding-inline: var(--default-grid-baseline);
 	border-top: 1px solid var(--color-border);
 	font-weight: 600;
 	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
 }
 
 .totem-waiting__row--next {
