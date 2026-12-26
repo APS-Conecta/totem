@@ -38,6 +38,22 @@ describe('poll', () => {
 		stop()
 	})
 
+	it('hands on the error of every failure, so a caller can tell a new cause from the last', async () => {
+		const [missing, down] = [new Error('404'), new Error('down')]
+		const load = vi.fn().mockRejectedValueOnce(missing).mockRejectedValueOnce(down).mockResolvedValue('ok')
+		const onError = vi.fn()
+		const { stop } = poll({ load, onData: vi.fn(), onError, every: 2000 })
+
+		await vi.advanceTimersByTimeAsync(0)
+		expect(onError.mock.calls).toEqual([[missing]])
+		await vi.advanceTimersByTimeAsync(4000)
+		expect(onError.mock.calls).toEqual([[missing], [down]])
+		await vi.advanceTimersByTimeAsync(8000) // the third ask succeeds
+		expect(load).toHaveBeenCalledTimes(3)
+		expect(onError).toHaveBeenCalledTimes(2)
+		stop()
+	})
+
 	it('says online once on recovery and goes back to the normal interval', async () => {
 		const load = vi.fn().mockRejectedValueOnce(new Error('down')).mockResolvedValue('ok')
 		const onOnline = vi.fn()
