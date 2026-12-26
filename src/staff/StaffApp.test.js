@@ -204,6 +204,23 @@ describe('the overview of the queues', () => {
 		expect(box.boxes).toHaveBeenCalledTimes(2)
 	})
 
+	it.each([
+		['its menu link', () => link('Atender').trigger('click')],
+		['the back button', () => window.history.back()],
+	])('is asked for at once when Atender opens from another section by %s', async (_, goBack) => {
+		const created = { servicios: [], boxes: [{ id: 9, name: 'Ventanilla 2', servicioIds: [1] }] }
+		box.boxes.mockResolvedValueOnce(NOBODY).mockResolvedValueOnce(created)
+		open()
+		await settle()
+		await link('Unidades y ventanillas').trigger('click')
+
+		await goBack()
+		await vi.waitFor(() => expect(showing()).toBe('box'))
+		await settle()
+
+		expect(boxView().props('overview')).toEqual(created)
+	})
+
 	it('goes to Atender, with the lost connection and its return', async () => {
 		box.boxes.mockResolvedValueOnce(waiting(1)).mockRejectedValueOnce(new Error('Network Error'))
 		open()
