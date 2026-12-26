@@ -6,7 +6,7 @@
 // kiosk page as a patient or a Pantalla that counts its chimes, make a llamado, and take a turno at the
 // Tótem past its double-tap windows.
 
-const { chromium } = require('@playwright/test')
+const { chromium, expect } = require('@playwright/test')
 const { channel, contextOptions, soundBlockedOptions } = require('./browser')
 
 /**
@@ -187,8 +187,29 @@ async function takeTurno(page, servicioName, answer) {
 /** The list of unidades, the one a Tótem polls. */
 const LIST = /\/apps\/totem\/public\/servicios/
 
+/** Every request that takes a turno. */
+const TURNOS = /\/apps\/totem\/turnos/
+
 /** Any Pantalla's feed request, the one the display polls. */
 const FEED = /\/apps\/totem\/display\/[^/]+\/feed/
+
+/**
+ * A fresh Tótem with its world's servicio on it, on a paused clock that only the test moves: `card` is the servicio's.
+ *
+ * @param browser
+ * @param page the admin's page, not logged in yet
+ */
+async function pausedTotem(browser, page) {
+	await login(page)
+	const w = await world(page)
+	const { patient, screen: totem } = await kiosk(browser, '/apps/totem/totem')
+	await patient.clock.install()
+	await totem.reload() // the page's timers now run on the installed clock
+	const card = totem.getByRole('button', { name: new RegExp(w.servicio.name) })
+	await expect(card).toBeVisible()
+	await patient.clock.pauseAt(await totem.evaluate(() => Date.now() + 1000))
+	return { w, patient, totem, card }
+}
 
 /**
  * A browser that blocks the sound of a page until someone touches it: the test that launches it closes it.
@@ -294,4 +315,4 @@ async function callNew(page, w, preferente = false) {
 	return (await callNext(page, w, preferente)).label
 }
 
-module.exports = { FEED, LIST, answerQuestion, call, callNew, callNext, chimes, freeServicio, issue, kiosk, launchSoundBlocked, login, nextPrefix, openDisplay, openQuestion, takeTurno, world }
+module.exports = { FEED, LIST, TURNOS, answerQuestion, call, callNew, callNext, chimes, freeServicio, issue, kiosk, launchSoundBlocked, login, nextPrefix, openDisplay, openQuestion, pausedTotem, takeTurno, world }
