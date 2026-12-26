@@ -9,6 +9,7 @@ namespace OCA\Totem\Tests\Integration;
 use OCA\Totem\Db\Totem;
 use OCA\Totem\Db\TotemMapper;
 use OCA\Totem\Db\TurnoMapper;
+use OCA\Totem\Service\ServicioService;
 use OCA\Totem\Service\TurnoService;
 use OCP\IAppConfig;
 use OCP\Server;
@@ -74,6 +75,26 @@ final class IssueAndPrintTest extends IntegrationTestCase {
 		$saved = Server::get(TotemMapper::class)->find($totem->getId());
 		$this->assertTrue($saved->getPrinterOk());
 		$this->assertNotNull($saved->getPrinterCheckedAt());
+	}
+
+	/** @return array<string, array{string, string}> a name of 60 characters, and its lines on the paper's 48 columns */
+	public static function longNames(): array {
+		return [
+			'of several words' => ['Atencion Odontologica de Ninos y Adolescentes del Sector Sur', "Atencion Odontologica de Ninos y Adolescentes\ndel Sector Sur\n"],
+			'of one word' => [str_repeat('Abcdef', 10), str_repeat('Abcdef', 8) . "\nAbcdefAbcdef\n"],
+		];
+	}
+
+	#[DataProvider('longNames')]
+	public function testTheTicketShowsTheWholeOfALongName(string $name, string $lines): void {
+		$this->listen(9104);
+		$servicio = Server::get(ServicioService::class)->create(['name' => $name, 'prefix' => 'ODO', 'color' => '#0b6e69', 'opens' => '00:00', 'closes' => '23:59']);
+		$this->totemWithPrinter($this->address, 9104);
+
+		$issued = Server::get(TurnoService::class)->issue($servicio['id'], false, 'sala');
+
+		$this->assertTrue($issued['printed']);
+		$this->assertStringContainsString("\n" . $lines, $this->received());
 	}
 
 	/** @return array<string, array{?string, string}> what the suite's setting holds, null for none, and the name printed */

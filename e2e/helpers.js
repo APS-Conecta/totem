@@ -184,6 +184,11 @@ async function takeTurno(page, servicioName, answer) {
 	await answerQuestion(page, answer)
 }
 
+// The longest names a unidad may have (ServicioService), of the widest letters: of several words, and of one that no
+// space breaks.
+const LONG_NAME = 'Atención Odontológica de Niños y Adolescentes del Sector WMW'
+const LONG_WORD = 'WM'.repeat(30)
+
 /** The list of unidades, the one a Tótem polls. */
 const LIST = /\/apps\/totem\/public\/servicios/
 
@@ -318,4 +323,4 @@ async function callNew(page, w, preferente = false) {
 const sidebarOf = (page) => page.getByRole('complementary')
 const nameField = (page) => sidebarOf(page).getByLabel('Nombre', { exact: true })
 
-module.exports = { FEED, LIST, TURNOS, answerQuestion, call, callNew, callNext, chimes, freeServicio, issue, kiosk, launchSoundBlocked, login, nameField, nextPrefix, openDisplay, openQuestion, pausedTotem, sidebarOf, takeTurno, world }
+module.exports = { FEED, LIST, LONG_NAME, LONG_WORD, TURNOS, answerQuestion, call, callNew, callNext, chimes, freeServicio, issue, kiosk, launchSoundBlocked, login, nameField, nextPrefix, openDisplay, openQuestion, pausedTotem, sidebarOf, takeTurno, world }

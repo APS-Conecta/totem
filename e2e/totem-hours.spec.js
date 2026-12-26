@@ -5,7 +5,7 @@
 // by itself with the list the totem asks for once a minute; the server's clock decides, never the tablet's.
 
 const { test, expect } = require('@playwright/test')
-const { LIST, call, kiosk, login, nextPrefix, openQuestion, world } = require('./helpers')
+const { LIST, LONG_NAME, LONG_WORD, call, kiosk, login, nextPrefix, openQuestion, world } = require('./helpers')
 
 const ALL_DAY = { opens: '00:00', closes: '23:59' }
 /** Two hours that are hours away from now, in UTC and in Chile's time zone alike. */
@@ -26,7 +26,6 @@ test.beforeEach(async ({ page }) => {
 		run = id
 		return `Farmacia ${id}`
 	} })
-	// 28 characters, the longest a servicio name may be.
 	other = await call(page, 'POST', '/apps/totem/servicios', {
 		name: 'Atención Odontológica ' + run.slice(-6),
 		prefix: nextPrefix(),
@@ -83,8 +82,8 @@ test('a closed unidad is grey with a lock and its hours, and a tap on it does no
 test('on a full page of closed unidades each name, prefix, lock and hours fit their card at every size', async ({ browser }) => {
 	const { patient, screen } = await atTotem(browser)
 	try {
-		// Nine, so the pager is there too; the widest prefix and a servicio name of 28 characters, the longest.
-		await screen.route(LIST, (route) => route.fulfill({ json: Array.from({ length: 9 }, (_, i) => ({ id: i + 1, name: `Atención Odontológica WMWM ${i}`, prefix: 'WWWW', color: '#0b6e69', ...NOT_NOW, isOpen: false })) }))
+		// Nine, so the pager is there too; the widest prefix and the longest names.
+		await screen.route(LIST, (route) => route.fulfill({ json: Array.from({ length: 9 }, (_, i) => ({ id: i + 1, name: i % 2 ? LONG_WORD : LONG_NAME, prefix: 'WWWW', color: '#0b6e69', ...NOT_NOW, isOpen: false })) }))
 		await screen.reload()
 		await expect(screen.locator('.t-card .hours')).toHaveText(Array(6).fill(HOURS))
 		for (const [width, height] of [[1080, 1920], [720, 1280], [768, 1024], [800, 1280], [1920, 1080], [1366, 768], [1280, 800], [1024, 1024]]) {

@@ -5,7 +5,7 @@
 // keeps «Guardar unidad» in view. On a wide window every configuration section opens its first item by itself.
 
 const { test, expect } = require('@playwright/test')
-const { call, login, nameField, sidebarOf, world } = require('./helpers')
+const { LONG_NAME, call, login, nameField, sidebarOf, world } = require('./helpers')
 
 const tileOf = (page, w) => page.getByRole('article', { name: w.servicio.name, exact: true })
 const saveButton = (page) => sidebarOf(page).locator('button[type="submit"]')
@@ -103,6 +103,19 @@ test.describe('a unidad', () => {
 		await saveButton(page).click()
 		await expect(sidebarOf(page).getByText('Guardado.')).toBeVisible()
 		expect((await call(page, 'GET', '/apps/totem/servicios')).find(({ id }) => id === w.servicio.id).color).toBe('#6b3fa0')
+	})
+
+	test('its editor takes a name of 60 characters and no more', async ({ page }) => {
+		await openEditor(page)
+		const name = `${LONG_NAME.slice(0, 54)}${w.servicio.name.slice(-6)}`
+
+		await nameField(page).fill('')
+		await nameField(page).pressSequentially(name + 'x')
+		await expect(nameField(page)).toHaveValue(name)
+		await saveButton(page).click()
+
+		await expect(sidebarOf(page).getByText('Guardado.')).toBeVisible()
+		expect((await call(page, 'GET', '/apps/totem/servicios')).find(({ id }) => id === w.servicio.id).name).toBe(name)
 	})
 
 	for (const [width, height] of [[1366, 768], [360, 740]]) {
