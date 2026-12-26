@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest'
-import { count, dayLabel, periodLabel } from './format.js'
+import { count, dayLabel, dayTick, periodLabel } from './format.js'
 
 describe('count', () => {
 	it('writes whole numbers with a dot between thousands, the way es-CL does', () => {
@@ -18,6 +18,14 @@ describe('dayLabel', () => {
 		expect(dayLabel('2026-10-21')).toBe('mié, 21 oct')
 		expect(dayLabel('2026-10-25')).toBe('dom, 25 oct')
 		expect(dayLabel('2027-01-01')).toBe('vie, 1 ene')
+	})
+})
+
+describe('dayTick', () => {
+	it('names each day of a week, and every fifth day of a month', () => {
+		expect(dayTick('2026-10-21', 'week')).toBe('mié 21')
+		expect(dayTick('2026-10-31', 'month')).toBe('31')
+		expect(dayTick('2026-10-30', 'month')).toBe('')
 	})
 })
 

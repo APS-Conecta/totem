@@ -2,7 +2,7 @@
 
 **Status:** accepted
 
-The Estadísticas page (`/apps/totem/estadisticas`) shows, for a day, a Monday-to-Sunday week or a calendar month in the instance's time zone: how many turnos were issued, split by servicio, by sector and by preferente or general, and how each one ended (atendidos, no se presentó, sin atender). Whole numbers only: no averages, waiting times, percentages or charts.
+The Estadísticas page (`/apps/totem/estadisticas`) shows, for a day, a Monday-to-Sunday week or a calendar month in the instance's time zone: how many turnos were issued, split by servicio, by sector and by preferente or general, and how each one ended (atendidos, no se presentó, sin atender). Whole numbers only: no averages, waiting times or percentages. Charts draw the same counts, a column per day (for a week or a month) and a bar per unidad, each split into its three outcomes; every number they show is also in a table.
 
 - **Turnos, not people.** A turno carries no identity (ADR-0004), so one person who takes two turnos counts twice. The board says so on screen. The owner asked for the word "ticket" on this board and its CSV ("Tickets emitidos"); everywhere else the term stays Turno (`CONTEXT.md`).
 - **A sector is a servicio.** A servicio has an "Es un sector" flag (set by hand by the admin); the board counts sectors in one block and the other servicios in another. The patient is never asked for a sector, so the totem still takes two taps. Sectors are not read from `territorio` or from the installer's `sector-*` groups: their ids are install-local, and Totem seeds no clinic names.

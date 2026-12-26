@@ -2,10 +2,9 @@
 <template>
 	<div class="totem-stats__figures" role="group" aria-label="Totales del período">
 		<div
-			v-for="(figure, index) in figures"
+			v-for="figure in figures"
 			:key="figure.label"
-			class="totem-stats__figure"
-			:class="{ 'totem-stats__figure--main': index === 0 }">
+			class="totem-stats__figure">
 			<div class="totem-stats__figure-n">
 				{{ figure.n }}
 			</div>
@@ -19,7 +18,7 @@
 <script>
 import { count } from './format.js'
 
-/** The six numbers of a period, the first one the headline. `total` is the board's whole-period figure. */
+/** The six numbers of a period. `total` is the board's whole-period figure. */
 export default {
 	name: 'StatsFigures',
 	props: {
@@ -45,76 +44,29 @@ export default {
 <style scoped>
 .totem-stats__figures {
 	display: grid;
-	grid-template-columns: repeat(6, minmax(0, 1fr));
-	border-top: 3px solid var(--color-main-text);
+	grid-template-columns: repeat(auto-fit, minmax(8.5em, 1fr));
+	border: 1px solid var(--color-border);
+	border-radius: var(--border-radius-container);
+	overflow: hidden;
 }
 
 .totem-stats__figure {
-	display: flex;
-	flex-direction: column;
-	gap: calc(var(--default-grid-baseline) * 0.5);
 	min-width: 0;
-	padding: calc(var(--default-grid-baseline) * 3) calc(var(--default-grid-baseline) * 3) var(--default-grid-baseline);
+	padding: calc(var(--default-grid-baseline) * 3) calc(var(--default-grid-baseline) * 4);
+	/* The line left of the first figure of each row falls outside the box. */
+	margin-inline-start: -1px;
 	border-inline-start: 1px solid var(--color-border);
 }
 
-.totem-stats__figure:first-child {
-	padding-inline-start: 0;
-	border-inline-start: 0;
-}
-
 .totem-stats__figure-n {
-	font-size: 2.5em;
+	font-size: 2em;
 	font-weight: 700;
-	line-height: 1.05;
+	line-height: 1.1;
 	font-variant-numeric: tabular-nums;
-}
-
-.totem-stats__figure--main .totem-stats__figure-n {
-	font-size: 3.5em;
 }
 
 .totem-stats__figure-label {
 	font-size: var(--font-size-small);
 	color: var(--color-text-maxcontrast);
-}
-
-@container (max-width: 900px) {
-	.totem-stats__figures {
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-	}
-
-	.totem-stats__figure:nth-child(4) {
-		padding-inline-start: 0;
-		border-inline-start: 0;
-	}
-
-	.totem-stats__figure:nth-child(n + 4) {
-		margin-top: calc(var(--default-grid-baseline) * 2);
-		padding-top: calc(var(--default-grid-baseline) * 3);
-		border-top: 1px solid var(--color-border);
-	}
-}
-
-@container (max-width: 560px) {
-	.totem-stats__figures {
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-	}
-
-	.totem-stats__figure:nth-child(n) {
-		padding-inline-start: calc(var(--default-grid-baseline) * 3);
-		border-inline-start: 1px solid var(--color-border);
-	}
-
-	.totem-stats__figure:nth-child(odd) {
-		padding-inline-start: 0;
-		border-inline-start: 0;
-	}
-
-	.totem-stats__figure:nth-child(n + 3) {
-		margin-top: calc(var(--default-grid-baseline) * 2);
-		padding-top: calc(var(--default-grid-baseline) * 3);
-		border-top: 1px solid var(--color-border);
-	}
 }
 </style>

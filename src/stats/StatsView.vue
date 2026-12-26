@@ -4,37 +4,37 @@
 		<div class="totem-pane totem-stats">
 			<PaneHeader title="Estadísticas">
 				<template #actions>
-					<NcButton @click="reload">
-						Actualizar
-					</NcButton>
-					<NcButton v-if="board" variant="primary" :href="csvUrl">
-						Descargar CSV
-					</NcButton>
+					<div class="totem-stats__buttons" role="group" aria-label="Período">
+						<NcButton
+							v-for="option in KINDS"
+							:key="option.value"
+							:pressed="kind === option.value"
+							:variant="kind === option.value ? 'primary' : 'secondary'"
+							@click="choose(option.value)">
+							{{ option.label }}
+						</NcButton>
+					</div>
+
+					<div class="totem-stats__when">
+						<NcButton aria-label="Período anterior" :disabled="!board" @click="go(board.period.previous)">
+							‹
+						</NcButton>
+						<span class="totem-stats__label" aria-live="polite">{{ board ? label : '' }}</span>
+						<NcButton aria-label="Período siguiente" :disabled="!board || board.period.next === null" @click="go(board.period.next)">
+							›
+						</NcButton>
+					</div>
+
+					<div class="totem-stats__buttons">
+						<NcButton @click="reload">
+							Actualizar
+						</NcButton>
+						<NcButton v-if="board" variant="primary" :href="csvUrl">
+							Descargar CSV
+						</NcButton>
+					</div>
 				</template>
 			</PaneHeader>
-
-			<div class="totem-stats__bar">
-				<div class="totem-stats__seg" role="group" aria-label="Período">
-					<NcButton
-						v-for="option in KINDS"
-						:key="option.value"
-						:pressed="kind === option.value"
-						:variant="kind === option.value ? 'primary' : 'secondary'"
-						@click="choose(option.value)">
-						{{ option.label }}
-					</NcButton>
-				</div>
-
-				<div class="totem-stats__when">
-					<NcButton aria-label="Período anterior" :disabled="!board" @click="go(board.period.previous)">
-						‹
-					</NcButton>
-					<span class="totem-stats__label" aria-live="polite">{{ board ? label : '' }}</span>
-					<NcButton aria-label="Período siguiente" :disabled="!board || board.period.next === null" @click="go(board.period.next)">
-						›
-					</NcButton>
-				</div>
-			</div>
 
 			<NcNoteCard v-if="error" type="error">
 				{{ error }}
@@ -50,46 +50,58 @@
 
 				<StatsFigures :total="board.total" />
 
-				<section>
-					<h3>Sectores <small>Unidades marcadas como sector</small></h3>
-					<StatsTable
-						v-if="sectorRows.length"
-						caption="Tickets por sector"
-						firstHeading="Sector"
-						:rows="sectorRows"
-						:foot="{ label: 'Total sectores', figure: board.sectores.total }"
-						:selectedKey="selectedKey"
-						@select="selectedKey = $event" />
-					<p v-else class="totem-pane__state">
-						Ninguna unidad está marcada como sector. Márcala en Configuración, en Unidades.
-					</p>
+				<section v-if="board.period.kind !== 'day'" class="totem-stats__box" aria-label="Por día">
+					<h3>Por día <small>Tickets emitidos</small></h3>
+					<StatsChart :groups="[{ rows: dayRows }]" columns />
 				</section>
 
-				<section>
-					<h3>Otras unidades</h3>
-					<StatsTable
-						v-if="unidadRows.length"
-						caption="Tickets por unidad"
-						firstHeading="Unidad"
-						:rows="unidadRows"
-						:foot="{ label: 'Total otras unidades', figure: board.servicios.total }"
-						:selectedKey="selectedKey"
-						@select="selectedKey = $event" />
-					<p v-else class="totem-pane__state">
-						No hay otras unidades.
-					</p>
-				</section>
+				<div class="totem-stats__cols">
+					<section v-if="unidadGroups.length" class="totem-stats__box" aria-label="Por unidad">
+						<h3>Por unidad <small>Tickets emitidos</small></h3>
+						<StatsChart :groups="unidadGroups" />
+					</section>
 
-				<section v-if="board.period.kind !== 'day'">
-					<h3>Por día</h3>
-					<StatsTable
-						caption="Tickets por día"
-						firstHeading="Día"
-						:rows="dayRows"
-						:foot="{ label: 'Total del período', figure: board.total }"
-						:selectedKey="selectedKey"
-						@select="selectedKey = $event" />
-				</section>
+					<section class="totem-stats__box" aria-label="Detalle">
+						<h3>Detalle</h3>
+
+						<h4>Sectores <small>Unidades marcadas como sector</small></h4>
+						<StatsTable
+							v-if="sectorRows.length"
+							caption="Tickets por sector"
+							firstHeading="Sector"
+							:rows="sectorRows"
+							:foot="{ label: 'Total sectores', figure: board.sectores.total }"
+							:selectedKey="selectedKey"
+							@select="selectedKey = $event" />
+						<p v-else class="totem-pane__state">
+							Ninguna unidad está marcada como sector. Márcala en Configuración, en Unidades.
+						</p>
+
+						<h4>Otras unidades</h4>
+						<StatsTable
+							v-if="unidadRows.length"
+							caption="Tickets por unidad"
+							firstHeading="Unidad"
+							:rows="unidadRows"
+							:foot="{ label: 'Total otras unidades', figure: board.servicios.total }"
+							:selectedKey="selectedKey"
+							@select="selectedKey = $event" />
+						<p v-else class="totem-pane__state">
+							No hay otras unidades.
+						</p>
+
+						<template v-if="board.period.kind !== 'day'">
+							<h4>Días</h4>
+							<StatsTable
+								caption="Tickets por día"
+								firstHeading="Día"
+								:rows="dayRows"
+								:foot="{ label: 'Total del período', figure: board.total }"
+								:selectedKey="selectedKey"
+								@select="selectedKey = $event" />
+						</template>
+					</section>
+				</div>
 			</template>
 
 			<p class="totem-pane__note">
@@ -115,11 +127,12 @@ import NcAppSidebar from '@nextcloud/vue/components/NcAppSidebar'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import PaneHeader from '../staff/PaneHeader.vue'
+import StatsChart from './StatsChart.vue'
 import StatsDetail from './StatsDetail.vue'
 import StatsFigures from './StatsFigures.vue'
 import StatsTable from './StatsTable.vue'
 import { messageFrom, stats, warnError } from '../api.js'
-import { dayLabel, periodLabel } from './format.js'
+import { dayLabel, dayTick, periodLabel } from './format.js'
 
 const KINDS = [
 	{ value: 'day', label: 'Día' },
@@ -129,7 +142,7 @@ const KINDS = [
 
 export default {
 	name: 'StatsView',
-	components: { NcAppContent, NcAppSidebar, NcButton, NcNoteCard, PaneHeader, StatsDetail, StatsFigures, StatsTable },
+	components: { NcAppContent, NcAppSidebar, NcButton, NcNoteCard, PaneHeader, StatsChart, StatsDetail, StatsFigures, StatsTable },
 	data() {
 		return { KINDS, kind: 'week', board: null, error: '', selectedKey: null }
 	},
@@ -155,9 +168,14 @@ export default {
 			return this.unidadRowsOf(this.board.servicios)
 		},
 
+		/** The bars of the unidades, the sectores apart. */
+		unidadGroups() {
+			return [{ label: 'Sectores', rows: this.sectorRows }, { label: 'Otras unidades', rows: this.unidadRows }].filter((group) => group.rows.length)
+		},
+
 		dayRows() {
 			const { days, period } = this.board
-			return days.map((d) => ({ key: `d-${d.day}`, label: dayLabel(d.day), future: d.day > period.today, figure: d }))
+			return days.map((d) => ({ key: `d-${d.day}`, label: dayLabel(d.day), tick: dayTick(d.day, period.kind), future: d.day > period.today, figure: d }))
 		},
 
 		/** The row whose detail is open: still shown when the new period has it, gone when it has not (a day). */
@@ -220,15 +238,7 @@ export default {
 </script>
 
 <style scoped>
-.totem-stats__bar {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	justify-content: space-between;
-	gap: calc(var(--default-grid-baseline) * 3) calc(var(--default-grid-baseline) * 5);
-}
-
-.totem-stats__seg,
+.totem-stats__buttons,
 .totem-stats__when {
 	display: inline-flex;
 	align-items: center;
@@ -238,12 +248,28 @@ export default {
 
 .totem-stats__label {
 	padding-inline: calc(var(--default-grid-baseline) * 2);
-	font-size: 1.125em;
 	font-weight: 700;
 	text-wrap: balance;
 }
 
-.totem-stats h3 {
+.totem-stats__box {
+	box-sizing: border-box;
+	min-width: 0;
+	padding: calc(var(--default-grid-baseline) * 4);
+	border: 1px solid var(--color-border);
+	border-radius: var(--border-radius-container);
+}
+
+/* The unidades beside the tables where both fit, else one over the other. */
+.totem-stats__cols {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 44em), 1fr));
+	align-items: start;
+	gap: calc(var(--default-grid-baseline) * 6);
+}
+
+.totem-stats h3,
+.totem-stats h4 {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: baseline;
@@ -252,19 +278,28 @@ export default {
 	font-size: 1.125em;
 }
 
-.totem-stats h3 small {
+.totem-stats h4 {
+	margin-block-start: calc(var(--default-grid-baseline) * 5);
+	font-size: 1em;
+}
+
+.totem-stats h3 + h4 {
+	margin-block-start: 0;
+}
+
+.totem-stats small {
 	font-size: var(--font-size-small);
 	font-weight: normal;
 	color: var(--color-text-maxcontrast);
 }
 
 @container (max-width: 560px) {
-	.totem-stats__seg,
+	.totem-stats__buttons,
 	.totem-stats__when {
 		width: 100%;
 	}
 
-	.totem-stats__seg > * {
+	.totem-stats__buttons > * {
 		flex: 1;
 	}
 
@@ -275,7 +310,6 @@ export default {
 	.totem-stats__label {
 		flex: 1;
 		text-align: center;
-		font-size: 1em;
 	}
 }
 </style>
