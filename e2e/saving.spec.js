@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 APS Conecta
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Saving a unidad, a ventanilla, a pantalla or a tótem says that it is working, cannot be sent twice, puts the
@@ -34,10 +35,15 @@ const nameField = (page) => sidebarOf(page).getByLabel('Nombre')
 /** Found by its place in the form: a busy button's accessible name may start with its spinner's. */
 const saveButton = (page) => sidebarOf(page).locator('button[type="submit"]')
 const rowOf = (page, name) => page.getByRole('rowheader', { name, exact: true })
+/** Only these two rows' relative places: other rows may stand around them. */
+const expectOrder = (page, first, second) => expect(rowOf(page, first).or(rowOf(page, second))).toHaveText([first, second])
 const pick = (page, name) => rowOf(page, name).getByRole('button').click()
 
-/** Every save the section sends from now on waits for `release()`; `sent` and `reads` list its saves and list reads. */
-async function holdSaves(page, section) {
+/**
+ * Every save the section sends from now on waits for `release()`, then `answer` settles it (the server, unless given);
+ * `sent` and `reads` list its saves and list reads.
+ */
+async function holdSaves(page, section, answer = (route) => route.continue()) {
 	const sent = []
 	const reads = []
 	let release
@@ -47,11 +53,12 @@ async function holdSaves(page, section) {
 	await page.route(addressOf(section), async (route) => {
 		if (route.request().method() === 'GET') {
 			reads.push(route.request().url())
+			await route.continue()
 		} else {
 			sent.push(route.request().postDataJSON())
 			await released
+			await answer(route)
 		}
-		await route.continue()
 	})
 	return { sent, reads, release }
 }
@@ -152,21 +159,38 @@ test('a new ventanilla joins the list from the answer', async ({ page }) => {
 	try {
 		await expect(rowOf(page, name)).toBeVisible()
 		await expect(page.getByRole('row').filter({ has: rowOf(page, name) })).toContainText(w.servicio.name)
+		await expectOrder(page, name, w.box.name)
 		expect(saves.reads).toEqual([])
 	} finally {
 		await call(page, 'DELETE', `/apps/totem/boxes/${created.id}`)
 	}
 })
 
-test('an answer that arrives after another ventanilla was opened updates the list and leaves the open form alone', async ({ page }) => {
-	const other = await call(page, 'POST', '/apps/totem/boxes', { name: `Otra ${w.prefix}`, servicioIds: [w.servicio.id] })
-	try {
+test.describe('with another ventanilla to open', () => {
+	let other
+
+	test.beforeEach(async ({ page }) => {
+		other = await call(page, 'POST', '/apps/totem/boxes', { name: `Otra ${w.prefix}`, servicioIds: [w.servicio.id] })
+	})
+
+	test.afterEach(async ({ page }) => {
+		await page.unrouteAll({ behavior: 'ignoreErrors' })
+		await call(page, 'DELETE', `/apps/totem/boxes/${other.id}`)
+	})
+
+	/** Renames the world's ventanilla in the form and sends it, held as in `holdSaves`. */
+	async function sendRenamed(page, name, answer) {
 		await page.goto('/apps/totem/admin#boxes')
 		await pick(page, w.box.name)
-		const name = `Nuevo ${w.prefix}`
 		await nameField(page).fill(name)
-		const saves = await holdSaves(page, 'boxes')
+		const saves = await holdSaves(page, 'boxes', answer)
 		await pressTwice(saveButton(page))
+		return saves
+	}
+
+	test('an answer that arrives after another ventanilla was opened updates the list and leaves the open form alone', async ({ page }) => {
+		const name = `Nuevo ${w.prefix}`
+		const saves = await sendRenamed(page, name)
 
 		await pick(page, other.name)
 		await expect(saveButton(page)).toBeEnabled()
@@ -177,10 +201,26 @@ test('an answer that arrives after another ventanilla was opened updates the lis
 		saves.release()
 
 		await expect(rowOf(page, name)).toBeVisible()
+		await expectOrder(page, name, other.name)
 		await expect(nameField(page)).toHaveValue('A medio editar')
 		await expect(sidebarOf(page).getByText('Guardado.')).toHaveCount(0)
 		expect(saves.sent).toHaveLength(1)
-	} finally {
-		await call(page, 'DELETE', `/apps/totem/boxes/${other.id}`)
-	}
+	})
+
+	test('a refusal that arrives after another ventanilla was opened leaves the open form alone', async ({ page }) => {
+		const saves = await sendRenamed(page, `Nuevo ${w.prefix}`, (route) => route.fulfill({ status: 404 }))
+
+		await pick(page, other.name)
+		await nameField(page).fill('A medio editar')
+		// After a 404 the form sets its sentence, then reads the list: that read says the refusal is settled.
+		const settled = page.waitForResponse((response) => addressOf('boxes').test(response.url()) && response.request().method() === 'GET')
+		saves.release()
+		await settled
+
+		await expect(sidebarOf(page).getByRole('alert')).toHaveCount(0)
+		await expect(nameField(page)).toHaveValue('A medio editar')
+		await pick(page, w.box.name)
+		await expect(nameField(page)).toHaveValue(w.box.name)
+		await expect(saveButton(page)).toBeEnabled()
+	})
 })
