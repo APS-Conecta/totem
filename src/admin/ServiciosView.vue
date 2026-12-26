@@ -1,8 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <template>
 	<ConfigSection
-		title="Unidades"
-		subtitle="Las unidades del CESFAM a las que un paciente puede ir, como Farmacia o un sector. Una unidad marcada como sector se cuenta aparte en Estadísticas."
+		title="Unidades y ventanillas"
+		subtitle="Cada unidad tiene su color, su horario y sus propias ventanillas. Una unidad marcada como sector se cuenta aparte en Estadísticas."
 		newLabel="Nueva unidad"
 		:editing="editing"
 		:sidebarName="sidebarName"
@@ -15,11 +15,12 @@
 			<div class="totem-scroll">
 				<table class="totem-table">
 					<caption class="totem-sr">
-						Unidades
+						Unidades y ventanillas
 					</caption>
 					<thead>
 						<tr>
 							<th>Unidad</th>
+							<th>Ventanillas</th>
 							<th>Prefijo</th>
 							<th>Horario</th>
 							<th>Cupo</th>
@@ -44,6 +45,28 @@
 									{{ servicio.name }}
 								</NcButton>
 							</th>
+							<td>
+								<ul class="totem-boxes">
+									<li v-for="box in boxesOf(servicio.id)" :key="box.id">
+										{{ box.name }}
+										<small v-if="box.servicioIds.length > 1">También {{ helpedBy(box) }}</small>
+									</li>
+								</ul>
+								<NcButton
+									variant="tertiary"
+									:disabled="adding.includes(servicio.id)"
+									:aria-label="`Agregar ventanilla a ${servicio.name}`"
+									@click="addBox(servicio)">
+									<template #icon>
+										<NcLoadingIcon v-if="adding.includes(servicio.id)" />
+										<Plus v-else :size="20" />
+									</template>
+									Ventanilla
+								</NcButton>
+								<NcNoteCard v-if="addFailure.servicioId === servicio.id" type="error">
+									{{ addFailure.reason }}
+								</NcNoteCard>
+							</td>
 							<td>{{ servicio.prefix }}</td>
 							<td>{{ servicio.opens }}–{{ servicio.closes }}</td>
 							<td>{{ servicio.dailyQuota ?? 'Sin límite' }}</td>
@@ -99,6 +122,32 @@
 				<NcCheckboxRadioSwitch v-model="form.isSector">
 					Es un sector
 				</NcCheckboxRadioSwitch>
+				<h3 class="totem-form__title">
+					Ventanillas
+				</h3>
+				<div
+					v-for="box in form.boxes"
+					:key="box.key"
+					class="totem-form__part"
+					role="group"
+					:aria-label="savedName(box)">
+					<NcTextField v-model="box.name" label="Nombre de la ventanilla" maxlength="14" />
+					<ServicioChecks
+						v-if="others.length"
+						v-model="box.helps"
+						legend="También atiende"
+						:servicios="others" />
+					<ConfirmDelete
+						label="Eliminar ventanilla"
+						:question="`¿Eliminar ${savedName(box)}?`"
+						@confirm="removeBox(box)" />
+				</div>
+				<NcButton @click="proposeBox">
+					<template #icon>
+						<Plus :size="20" />
+					</template>
+					Agregar ventanilla
+				</NcButton>
 				<FormOutcome :error="error" :notice="notice" />
 				<SaveButton label="Guardar unidad" :saving="saving" :saved="isSaved" />
 			</form>
@@ -109,29 +158,72 @@
 <script>
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
+import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
+import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
+import Plus from 'vue-material-design-icons/Plus.vue'
 import ConfigSection from './ConfigSection.vue'
+import ConfirmDelete from './ConfirmDelete.vue'
 import FormOutcome from './FormOutcome.vue'
 import ListNotice from './ListNotice.vue'
 import SaveButton from './SaveButton.vue'
-import { admin, warnError } from '../api.js'
+import ServicioChecks from './ServicioChecks.vue'
+import { admin, messageFrom, warnError } from '../api.js'
 import { contrastRatio, hasLegibleText, readableOn } from '../lib/color.js'
+import { isGone, reasonFor } from './reason.js'
 import withSaving from './withSaving.js'
 
-const blankForm = () => ({ id: null, name: '', prefix: '', dailyQuota: '', opens: '08:00', closes: '17:00', color: '#0b6e4f', active: true, isSector: false })
+const blankForm = () => ({ id: null, name: '', prefix: '', dailyQuota: '', opens: '08:00', closes: '17:00', color: '#0b6e4f', active: true, isSector: false, boxes: [] })
+
+let drafts = 0
+/**
+ * A box as the form holds it: `helps` are the servicios after its own, `key` names it until it has an id.
+ *
+ * @param box
+ */
+const boxForm = ({ id, name, servicioIds }) => ({ key: id ?? `new-${++drafts}`, id, name, helps: servicioIds.slice(1) })
+
+/**
+ * "Ventanilla" and the lowest number no name of `boxes` holds.
+ *
+ * @param boxes
+ */
+function nextName(boxes) {
+	const held = boxes.flatMap(({ name }) => name.match(/\b\d+\b/g) ?? []).map(Number)
+	let number = 1
+	while (held.includes(number)) {
+		number++
+	}
+	return `Ventanilla ${number}`
+}
 
 export default {
 	name: 'ServiciosView',
-	components: { ConfigSection, FormOutcome, ListNotice, NcButton, NcCheckboxRadioSwitch, NcTextField, SaveButton },
+	components: { ConfigSection, ConfirmDelete, FormOutcome, ListNotice, NcButton, NcCheckboxRadioSwitch, NcLoadingIcon, NcNoteCard, NcTextField, Plus, SaveButton, ServicioChecks },
 	mixins: [withSaving],
 	data() {
-		return { servicios: [], form: blankForm(), editing: false, loaded: false, loadFailed: false }
+		return {
+			servicios: [],
+			boxes: [],
+			form: blankForm(),
+			editing: false,
+			loaded: false,
+			loadFailed: false,
+			/** The ids of the servicios whose «+ Ventanilla» has no answer yet, and why the last one failed. */
+			adding: [],
+			addFailure: {},
+		}
 	},
 
 	computed: {
 		/** The name the unidad has on the server, so the title does not follow what is half-typed. */
 		sidebarName() {
 			return this.form.id === null ? 'Nueva unidad' : (this.servicios.find((s) => s.id === this.form.id)?.name ?? this.form.name)
+		},
+
+		/** The servicios a ventanilla of the open one may help. */
+		others() {
+			return this.servicios.filter((servicio) => servicio.id !== this.form.id)
 		},
 
 		legible() {
@@ -150,8 +242,30 @@ export default {
 
 	methods: {
 		readableOn,
+		/**
+		 * The boxes that belong to a servicio: the first of their servicioIds.
+		 *
+		 * @param servicioId
+		 */
+		boxesOf(servicioId) {
+			return this.boxes.filter((box) => box.servicioIds[0] === servicioId)
+		},
+
+		helpedBy(box) {
+			return this.servicios.filter((servicio) => box.servicioIds.indexOf(servicio.id) > 0).map((servicio) => servicio.name).join(', ')
+		},
+
+		/**
+		 * The name the box has on the server: neither its group nor the question follows what is half-typed.
+		 *
+		 * @param box
+		 */
+		savedName(box) {
+			return this.boxes.find(({ id }) => id === box.id)?.name ?? box.name
+		},
+
 		formOf(servicio) {
-			return { ...servicio, dailyQuota: servicio.dailyQuota ?? '' }
+			return { ...servicio, dailyQuota: servicio.dailyQuota ?? '', boxes: this.boxesOf(servicio.id).map(boxForm) }
 		},
 
 		pick(servicio) {
@@ -172,13 +286,102 @@ export default {
 		},
 
 		save() {
-			const { dailyQuota } = this.form
-			return this.saveForm('servicios', { ...this.form, dailyQuota: dailyQuota === '' ? null : Number(dailyQuota) }, { gone: 'Esta unidad ya no existe.', fallback: 'No se pudo guardar la unidad.' })
+			const form = this.form
+			const { boxes, dailyQuota, ...servicio } = form
+			const sentences = { gone: 'Esta unidad ya no existe.', fallback: 'No se pudo guardar la unidad.' }
+			return this.saveForm('servicios', { ...servicio, dailyQuota: dailyQuota === '' ? null : Number(dailyQuota) }, sentences, async ({ id }) => {
+				// What is stored keeps its id in the form: after a refusal, saving again does not create it twice.
+				form.id = id
+				for (const box of boxes) {
+					// Deleted in the form since the save began.
+					if (!form.boxes.includes(box)) {
+						continue
+					}
+					const servicioIds = [id, ...box.helps]
+					const stored = this.boxes.find((candidate) => candidate.id === box.id)
+					if (stored?.name === box.name && String(stored.servicioIds) === String(servicioIds)) {
+						continue
+					}
+					// From here a failure is this ventanilla's.
+					sentences.gone = `${this.savedName(box)} ya no existe.`
+					sentences.fallback = `No se pudo guardar ${this.savedName(box)}.`
+					const saved = await admin.boxes.save(box.id, { name: box.name, servicioIds })
+					box.id = saved.id
+					this.putInList('boxes', saved)
+				}
+			})
+		},
+
+		/** «Agregar ventanilla» in the editor: nothing is stored until the unidad is saved. */
+		proposeBox() {
+			this.form.boxes.push(boxForm({ id: null, name: nextName(this.form.boxes), servicioIds: [] }))
+		},
+
+		/**
+		 * «+ Ventanilla» in the list: stored at once, and shown in the editor when its servicio is open there.
+		 *
+		 * @param servicio
+		 * @param servicio.id
+		 */
+		async addBox({ id }) {
+			// The disabled button stops a second press only once the page has redrawn.
+			if (this.adding.includes(id)) {
+				return
+			}
+			this.adding.push(id)
+			this.addFailure = {}
+			// A closed editor leaves its form in place.
+			const proposed = this.editing && this.form.id === id ? this.form.boxes : []
+			try {
+				const stored = await admin.boxes.save(null, { name: nextName([...this.boxesOf(id), ...proposed]), servicioIds: [id] })
+				this.putInList('boxes', stored)
+				if (this.form.id === id) {
+					this.form.boxes.push(boxForm(stored))
+				}
+			} catch (error) {
+				this.addFailure = { servicioId: id, reason: await messageFrom(error, 'No se pudo agregar la ventanilla.') }
+				if (error.response) {
+					// Somebody else may have taken the number: the next press needs the list as it is.
+					await this.load()
+				}
+			} finally {
+				this.adding = this.adding.filter((servicioId) => servicioId !== id)
+			}
+		},
+
+		/**
+		 * Take a box out of the open form; the server is asked first when it holds it.
+		 *
+		 * @param box
+		 */
+		async removeBox(box) {
+			const asked = this.form
+			this.forgetOutcome()
+			let reason = ''
+			if (box.id !== null) {
+				try {
+					await admin.boxes.remove(box.id)
+				} catch (error) {
+					reason = await reasonFor(error, { gone: 'Esta ventanilla ya no existe.', fallback: 'No se pudo eliminar la ventanilla.' })
+					if (!isGone(error)) {
+						if (this.isOpen(asked)) {
+							this.error = reason
+						}
+						return
+					}
+				}
+				this.boxes = this.boxes.filter(({ id }) => id !== box.id)
+			}
+			if (this.isOpen(asked)) {
+				this.form.boxes = this.form.boxes.filter(({ key }) => key !== box.key)
+				this.error = reason
+				this.notice = reason ? '' : 'Ventanilla eliminada.'
+			}
 		},
 
 		async load() {
 			try {
-				this.servicios = await admin.servicios.list()
+				[this.servicios, this.boxes] = await Promise.all([admin.servicios.list(), admin.boxes.list()])
 				this.loadFailed = false
 			} catch (error) {
 				warnError('servicios list', error)

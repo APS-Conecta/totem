@@ -56,12 +56,10 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import NcContent from '@nextcloud/vue/components/NcContent'
 import ChartBar from 'vue-material-design-icons/ChartBar.vue'
 import Desk from 'vue-material-design-icons/Desk.vue'
-import FormatListBulleted from 'vue-material-design-icons/FormatListBulleted.vue'
 import Monitor from 'vue-material-design-icons/Monitor.vue'
 import Printer from 'vue-material-design-icons/Printer.vue'
 import TabletCellphone from 'vue-material-design-icons/TabletCellphone.vue'
 import ViewGridOutline from 'vue-material-design-icons/ViewGridOutline.vue'
-import BoxesView from '../admin/BoxesView.vue'
 import PantallasView from '../admin/PantallasView.vue'
 import ServiciosView from '../admin/ServiciosView.vue'
 import TotemsView from '../admin/TotemsView.vue'
@@ -73,8 +71,7 @@ import { GROUPS, SECTIONS } from './sections.js'
 const ICONS = {
 	box: markRaw(Desk),
 	estadisticas: markRaw(ChartBar),
-	servicios: markRaw(FormatListBulleted),
-	boxes: markRaw(ViewGridOutline),
+	servicios: markRaw(ViewGridOutline),
 	pantallas: markRaw(Monitor),
 	totems: markRaw(Printer),
 }
@@ -82,14 +79,13 @@ const VIEWS = {
 	box: markRaw(BoxView),
 	estadisticas: markRaw(StatsView),
 	servicios: markRaw(ServiciosView),
-	boxes: markRaw(BoxesView),
 	pantallas: markRaw(PantallasView),
 	totems: markRaw(TotemsView),
 }
 
 /**
  * The section the page was opened at: the one the server's route said, refined by the # when that is
- * the configuration (/admin#boxes). If the server said nothing, the address does.
+ * the configuration (/admin#pantallas). If the server said nothing, the address does.
  */
 function initialSection() {
 	let told = null

@@ -10,7 +10,7 @@ vi.mock('@nextcloud/router', () => ({ generateUrl: (path) => '/index.php' + path
 
 // The sections have their own tests; here they only say which one is showing.
 const stub = (id) => ({ template: `<div data-section="${id}" />` })
-const STUBS = { BoxView: stub('box'), StatsView: stub('estadisticas'), ServiciosView: stub('servicios'), BoxesView: stub('boxes'), PantallasView: stub('pantallas'), TotemsView: stub('totems') }
+const STUBS = { BoxView: stub('box'), StatsView: stub('estadisticas'), ServiciosView: stub('servicios'), PantallasView: stub('pantallas'), TotemsView: stub('totems') }
 
 let wrapper
 
@@ -42,13 +42,13 @@ describe('the menu', () => {
 		expect(groups.map((g) => document.getElementById(g.attributes('aria-labelledby')).textContent.trim())).toEqual(['Operación', 'Configuración'])
 		expect(groups.map((g) => g.findAll('.app-navigation-entry').map((e) => e.text()))).toEqual([
 			['Ventanilla', 'Estadísticas'],
-			['Unidades', 'Ventanillas', 'Pantallas', 'Tótems'],
+			['Unidades y ventanillas', 'Pantallas', 'Tótems'],
 		])
 	})
 
 	it('is the same for everybody: configuration is there without any admin flag', () => {
 		open()
-		expect(item('Unidades')).toBeDefined()
+		expect(item('Unidades y ventanillas')).toBeDefined()
 		expect(item('Pantallas')).toBeDefined()
 	})
 
@@ -66,11 +66,10 @@ describe('the menu entries', () => {
 	it('are real links to the address of their section, so they can be opened in a new tab', () => {
 		open()
 
-		expect(['Ventanilla', 'Estadísticas', 'Unidades', 'Ventanillas', 'Pantallas', 'Tótems'].map((name) => link(name).attributes('href'))).toEqual([
+		expect(['Ventanilla', 'Estadísticas', 'Unidades y ventanillas', 'Pantallas', 'Tótems'].map((name) => link(name).attributes('href'))).toEqual([
 			'/index.php/apps/totem/box',
 			'/index.php/apps/totem/estadisticas',
 			'/index.php/apps/totem/admin#servicios',
-			'/index.php/apps/totem/admin#boxes',
 			'/index.php/apps/totem/admin#pantallas',
 			'/index.php/apps/totem/admin#totems',
 		])
@@ -96,7 +95,7 @@ describe('the menu entries', () => {
 })
 
 describe('the section showing', () => {
-	it.each(['box', 'estadisticas', 'servicios', 'boxes', 'pantallas', 'totems'])('opens %s when the server says so', (section) => {
+	it.each(['box', 'estadisticas', 'servicios', 'pantallas', 'totems'])('opens %s when the server says so', (section) => {
 		open(section)
 		expect(showing()).toBe(section)
 		expect(wrapper.findAll('[data-section]')).toHaveLength(1)
@@ -112,6 +111,11 @@ describe('the section showing', () => {
 	it('opens the configuration section the address names after the #', () => {
 		open('servicios', '/index.php/apps/totem/admin#pantallas')
 		expect(showing()).toBe('pantallas')
+	})
+
+	it('opens Unidades y ventanillas at the address Ventanillas had', () => {
+		open('servicios', '/index.php/apps/totem/admin#boxes')
+		expect(showing()).toBe('servicios')
 	})
 
 	it('opens Box when the server gave nothing to go on', () => {
@@ -141,16 +145,16 @@ describe('moving between sections', () => {
 	it('gives each configuration section its own # on the shared address', async () => {
 		open()
 
-		await link('Ventanillas').trigger('click')
+		await link('Tótems').trigger('click')
 
-		expect(window.location.pathname + window.location.hash).toBe('/index.php/apps/totem/admin#boxes')
-		expect(showing()).toBe('boxes')
+		expect(window.location.pathname + window.location.hash).toBe('/index.php/apps/totem/admin#totems')
+		expect(showing()).toBe('totems')
 	})
 
 	it('follows the back button to the section before', async () => {
 		open()
 		await link('Estadísticas').trigger('click')
-		await link('Unidades').trigger('click')
+		await link('Unidades y ventanillas').trigger('click')
 
 		window.history.back()
 		await vi.waitFor(() => expect(showing()).toBe('estadisticas'))

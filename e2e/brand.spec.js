@@ -5,7 +5,8 @@
 // unidad's colour is data and stays the unidad's. THEME stands in for the suite's theme with values no Nextcloud
 // default has, so a colour or font the page sets itself shows up as a mismatch.
 //
-// The kiosk and its paper also say whose they are: the centre's short name the suite keeps, else the instance's name.
+// The kiosk, its paper and the display also say whose they are: the centre's short name the suite keeps, else the
+// instance's name.
 //
 // Both are light on any device (docs/adr/0006-fluid-screens.md): Nextcloud's dark media theme, which a page of its base
 // layout takes from the device, does not reach them.
@@ -100,7 +101,7 @@ for (const [where, setting, name] of [
 	['in the suite, the centre\'s short name', ' CESFAM Ejemplo ', 'CESFAM Ejemplo'],
 	['without the suite, that Nextcloud\'s name', null, 'Nextcloud'],
 ]) {
-	test(`the kiosk and the paper it prints say, ${where}`, async ({ browser, page }) => {
+	test(`the kiosk, the paper it prints and the display say, ${where}`, async ({ browser, page }) => {
 		if (setting !== null) {
 			await call(page, 'POST', ESTABLISHMENT, { value: setting })
 		}
@@ -113,6 +114,9 @@ for (const [where, setting, name] of [
 
 				await takeTurno(screen, w.servicio.name, 'No')
 				await expect(screen.locator('.paper .est')).toHaveText(name)
+
+				await screen.goto(`/apps/totem/display/${w.screen.slug}`)
+				await expect(screen.locator('.d-top').getByText(name, { exact: true })).toBeVisible()
 			} finally {
 				await patient.close()
 			}
@@ -131,10 +135,11 @@ test('the display calls a turno in the theme\'s colours and fonts, on the unidad
 		await expect(card).toContainText(label, { timeout: 8_000 })
 
 		const viewport = room.viewportSize()
-		expect(await backgroundAt(room, viewport.width - 5, 5)).toBe(MAIN_BACKGROUND)
+		expect(await backgroundAt(room, viewport.width - 5, 5)).toBe(PRIMARY)
+		expect(await backgroundAt(room, viewport.width - 5, viewport.height - 5)).toBe(MAIN_BACKGROUND)
 		await expect(room.getByRole('heading', { name: 'Últimos llamados' })).toHaveCSS('font-family', /Probe Display/)
 		await expect(card).toHaveCSS('font-family', /Probe Body/)
-		await expect(card).toHaveCSS('background-color', UNIDAD)
+		await expect(card.locator('.d-unidad')).toHaveCSS('background-color', UNIDAD)
 	} finally {
 		await room.context().close()
 	}
@@ -187,7 +192,7 @@ async function look(browser, path, colorScheme) {
 		const before = await coloursAt(page)
 
 		release()
-		await expect(page.locator('.t-head, .d-foot')).toBeVisible()
+		await expect(page.locator('.t-head, .d-top')).toBeVisible()
 		await expect(page.locator('#header, body > header, body > footer, nav')).toHaveCount(0)
 		return { before, after: await coloursAt(page) }
 	} finally {
@@ -197,16 +202,16 @@ async function look(browser, path, colorScheme) {
 
 const WHITE = 'rgb(255, 255, 255)'
 
-// The kiosk is the theme's colour at the top, its header, and near white at the bottom; the display is white at the top.
-for (const [name, path, corner, least] of [
-	['the default kiosk', () => '/apps/totem/totem', 'bottom', 240],
-	['a kiosk with an address', () => `/apps/totem/totem/${totem.slug}`, 'bottom', 240],
-	['the display', () => `/apps/totem/display/${w.screen.slug}`, 'top', 255],
+// Each is the theme's colour at the top, its header, and near white at the bottom.
+for (const [name, path] of [
+	['the default kiosk', () => '/apps/totem/totem'],
+	['a kiosk with an address', () => `/apps/totem/totem/${totem.slug}`],
+	['the display', () => `/apps/totem/display/${w.screen.slug}`],
 ]) {
 	test(`${name} is as light on a device in dark mode as on one in light mode`, async ({ browser, page }) => {
 		const dark = await look(browser, path(), 'dark')
 		expect(dark.after.canvas).toBe(WHITE)
-		expect(await darkest(page, dark.after[corner])).toBeGreaterThanOrEqual(least)
+		expect(await darkest(page, dark.after.bottom)).toBeGreaterThanOrEqual(240)
 		expect(dark.before).toMatchObject({ canvas: WHITE, top: WHITE, bottom: WHITE })
 
 		expect(dark).toEqual(await look(browser, path(), 'light'))
