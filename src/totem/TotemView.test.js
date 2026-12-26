@@ -14,8 +14,9 @@ vi.mock('../api.js', async (importOriginal) => ({
 	issueTurno: vi.fn(),
 }))
 
-const FARMACIA = { id: 1, name: 'Farmacia', prefix: 'FAR', color: '#1b6ec2' }
-const VACUNAS = { id: 2, name: 'Vacunatorio', prefix: 'VAC', color: '#f2b134' }
+const OPEN = { opens: '08:00', closes: '20:00', isOpen: true }
+const FARMACIA = { id: 1, name: 'Farmacia', prefix: 'FAR', color: '#1b6ec2', ...OPEN }
+const VACUNAS = { id: 2, name: 'Vacunatorio', prefix: 'VAC', color: '#f2b134', ...OPEN }
 
 /** What the Nextcloud server puts in the page for loadState to read. */
 function provideState(key, value) {
@@ -104,6 +105,20 @@ describe('home screen', () => {
 		expect(vacunas.element.style.backgroundColor).toBe('rgb(242, 177, 52)')
 		expect(vacunas.element.style.color).toBe('rgb(19, 32, 43)') // ink on gold
 	})
+
+	it('says a closed servicio\'s hours on a bar without its color that opens no question', async () => {
+		publicServicios.mockResolvedValue([FARMACIA, { ...VACUNAS, isOpen: false }])
+		const wrapper = await mountTotem()
+		const [farmacia, vacunas] = wrapper.findAll('button')
+
+		expect(farmacia.text()).not.toContain('Cerrada')
+		expect(vacunas.text()).toContain('Cerrada. Atiende de 08:00 a 20:00')
+		expect(vacunas.element.disabled).toBe(true)
+		expect(vacunas.element.style.backgroundColor).toBe('')
+
+		await vacunas.trigger('click')
+		expect(wrapper.find('.t-q').exists()).toBe(false)
+	})
 })
 
 describe('keeping the servicios fresh', () => {
@@ -157,7 +172,7 @@ describe('home footer', () => {
 })
 
 describe('paging many servicios', () => {
-	const many = (n) => Array.from({ length: n }, (_, i) => ({ id: i + 1, name: `Servicio ${i + 1}`, prefix: `S${String(i + 1).padStart(2, '0')}`, color: '#1b6ec2' }))
+	const many = (n) => Array.from({ length: n }, (_, i) => ({ id: i + 1, name: `Servicio ${i + 1}`, prefix: `S${String(i + 1).padStart(2, '0')}`, color: '#1b6ec2', ...OPEN }))
 	const names = (wrapper) => wrapper.findAll('button').map((b) => b.text()).filter((t) => t.startsWith('Servicio'))
 
 	it('shows up to seven servicios and no pager when they fit', async () => {

@@ -155,8 +155,8 @@ class ServicioServiceTest extends TestCase {
 		$mapper->method('findAll')->willReturn([$open, $closed]);
 
 		$this->assertSame(
-			[['id' => 1, 'name' => 'Farmacia', 'prefix' => 'FAR', 'color' => '#4a4f57']],
-			(new ServicioService($mapper))->forTotem(),
+			[['id' => 1, 'name' => 'Farmacia', 'prefix' => 'FAR', 'color' => '#4a4f57', 'opens' => '08:00', 'closes' => '17:00', 'isOpen' => true]],
+			(new ServicioService($mapper))->forTotem('10:00'),
 		);
 	}
 
@@ -167,7 +167,7 @@ class ServicioServiceTest extends TestCase {
 		$mapper = $this->createMock(ServicioMapper::class);
 		$mapper->method('findAll')->willReturn([$farmacia, $muestras, $vacunas]);
 
-		$offered = (new ServicioService($mapper))->forTotem([1, 3]);
+		$offered = (new ServicioService($mapper))->forTotem('10:00', [1, 3]);
 
 		$this->assertSame(['Farmacia', 'Vacunatorio'], array_column($offered, 'name'));
 	}
@@ -178,6 +178,6 @@ class ServicioServiceTest extends TestCase {
 		$mapper = $this->createMock(ServicioMapper::class);
 		$mapper->method('findAll')->willReturn([$farmacia]);
 
-		$this->assertSame([], (new ServicioService($mapper))->forTotem([1]));
+		$this->assertSame([], (new ServicioService($mapper))->forTotem('10:00', [1]));
 	}
 }
