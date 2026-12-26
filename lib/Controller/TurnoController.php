@@ -55,6 +55,6 @@ class TurnoController extends Controller {
 			return $this->missing('Este tótem ya no existe.');
 		}
 
-		return new JSONResponse($this->servicios->forTotem($this->today->time(), $only));
+		return new JSONResponse($this->servicios->forTotem($this->today->day(), $this->today->time(), $only));
 	}
 }

@@ -3,6 +3,7 @@
 
 import { flushPromises } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { stubLayout } from './test-helpers.js'
 
 vi.mock('../api.js', async (importOriginal) => ({
 	...(await importOriginal()),
@@ -13,6 +14,7 @@ vi.mock('../lib/public-path.js', () => ({}))
 
 describe('the totem entry', () => {
 	beforeEach(() => {
+		stubLayout()
 		document.body.innerHTML = '<div id="totem-totem"></div>'
 	})
 
@@ -23,7 +25,7 @@ describe('the totem entry', () => {
 		await import('./main.js')
 		await flushPromises()
 
-		expect(mount.textContent).toContain('Selecciona la unidad a la que acudes.')
+		expect(mount.textContent).toContain('Toca la unidad a la que vienes')
 		expect(mount.textContent).toContain('Farmacia')
 	})
 })

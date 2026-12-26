@@ -3,7 +3,8 @@
 import { loadState } from '@nextcloud/initial-state'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
-import Lock from 'vue-material-design-icons/Lock.vue'
+import ScreenHeader from './ScreenHeader.vue'
+import ServicioCard from './ServicioCard.vue'
 import { issueTurno, messageFrom, publicServicios, warnError } from '../api.js'
 import { readableOn } from '../lib/color.js'
 import { poll } from '../lib/poll.js'
@@ -26,7 +27,7 @@ let idle = null
 /** True when this ticket is for the browser to print: the totem has no network printer (`printed` is null). */
 const browserPrints = computed(() => ticket.value !== null && (ticket.value.printed ?? null) === null)
 
-const PAGE_SIZE = 7
+const PAGE_SIZE = 6
 const page = ref(0)
 const pageCount = computed(() => Math.max(1, Math.ceil(servicios.value.length / PAGE_SIZE)))
 // A shrinking list must never leave the patient on a page that no longer exists.
@@ -69,7 +70,7 @@ function watchIdle() {
 let departures = 0
 
 // A double tap (or a touch frame's emulated double-click) lands its second tap on the screen the first one opened:
-// on Sí or No after a servicio bar, on a servicio bar after a way home. Taps on them are ignored this long after
+// on Sí or No after a servicio card, on a servicio card after a way home. Taps on them are ignored this long after
 // the tap that opened their screen. Both ends are click events' own time stamps: the time each tap happened on the
 // page's monotonic performance timeline, however late its handler runs and whatever the wall clock does.
 const DOUBLE_TAP_MS = 500
@@ -136,6 +137,8 @@ async function answer(preferente, event) {
 	issuing.value = true
 	const chosen = servicio.value // the patient may leave the question before the answer arrives
 	const asked = departures
+	// Its card in the list on screen: a list that arrives before the answer brings the server's own count.
+	const listed = servicios.value.find(({ id }) => id === chosen.id)
 	try {
 		ticket.value = await issueTurno(chosen.id, preferente, slug)
 	} catch (e) {
@@ -154,6 +157,9 @@ async function answer(preferente, event) {
 		return
 	} finally {
 		issuing.value = false
+	}
+	if (listed) {
+		listed.waiting += 1
 	}
 	clearTimeout(idle) // the ticket screen has its own countdown
 	issuedAt.value = new Date()
@@ -208,22 +214,18 @@ onBeforeUnmount(() => {
 		<div class="t-root">
 			<div class="screen totem">
 				<template v-if="step === 'home'">
-					<h1 class="t-head">
-						Selecciona la unidad a la que acudes.
-					</h1>
-					<div class="t-bars">
-						<NcButton
+					<ScreenHeader
+						:establishment="establishment"
+						:clock="clock"
+						title="Toca la unidad a la que vienes"
+						:step="0" />
+					<div class="t-cards">
+						<ServicioCard
 							v-for="s in shown"
 							:key="s.id"
-							size="large"
-							alignment="start"
-							class="t-bar"
-							:style="s.isOpen ? { background: s.color, color: readableOn(s.color) } : null"
-							:disabled="!s.isOpen"
-							@click="choose(s, $event)">
-							<span class="name">{{ s.name }}</span><span class="pre">{{ s.prefix }}</span>
-							<span v-if="!s.isOpen" class="hours"><Lock />Cerrada. Atiende de {{ s.opens }} a {{ s.closes }}</span>
-						</NcButton>
+							:servicio="s"
+							:count="shown.length"
+							@click="choose(s, $event)" />
 					</div>
 					<div v-if="pageCount > 1" class="t-pager">
 						<NcButton
@@ -233,6 +235,7 @@ onBeforeUnmount(() => {
 							@click="turnPage(currentPage - 1)">
 							Anterior
 						</NcButton>
+						<span>Página {{ currentPage + 1 }} de {{ pageCount }}</span>
 						<NcButton
 							size="large"
 							class="t-pagebtn"
@@ -240,9 +243,6 @@ onBeforeUnmount(() => {
 							@click="turnPage(currentPage + 1)">
 							Siguiente
 						</NcButton>
-					</div>
-					<div class="t-foot">
-						<span>{{ establishment }}</span><span>{{ clock }}</span>
 					</div>
 				</template>
 				<template v-else-if="step === 'question'">
@@ -343,9 +343,9 @@ onBeforeUnmount(() => {
 
 <style>
 /* The totem page takes its colours from Nextcloud's variables and its fonts from the theme: body text through
-   --font-face, headings through the theme's heading font. A unidad's colour is data, set on its bar, band and ticket.
-   A button is an NcButton; its rules sit under .t-page .totem, so they win over NcButton's own sizes.
-   The totem page: portrait is designed at 1080x1920 and landscape at 1920x1080 (docs/mockups/index.html,
+   --font-face, headings through the theme's heading font. A unidad's colour is data, set on its card's block, its band
+   and its ticket. A button is an NcButton; its rules sit under .t-page .totem, so they win over NcButton's own sizes.
+   The totem page: portrait is designed at 1080x1920 and landscape at 1920x1080 (docs/mockups/redesign.html,
    ADR 0006). Every size is calc(N * var(--k)), one design pixel fitted to the container, so the screen
    fills any display; the layout switches on the container's aspect ratio, never on a pixel width. */
 html, body { margin: 0; }
@@ -353,22 +353,11 @@ html, body { margin: 0; }
 /* Fixed over everything: Nextcloud's base layout wraps the page in its own padded, themed container. */
 .t-page .t-root { position: fixed; inset: 0; z-index: 10000; container: scr / size; }
 .t-page .screen { width: 100%; height: 100%; }
-.t-page .totem { --k: min(100cqw / 1080, 100cqh / 1920); background: var(--color-main-background); color: var(--color-main-text); display: flex; flex-direction: column; position: relative; overflow: hidden; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
-.t-page .t-head { margin: 0; padding: calc(64 * var(--k)) calc(72 * var(--k)) calc(36 * var(--k)); font-size: calc(72 * var(--k)); font-weight: 700; line-height: 1.1; }
-.t-page .t-bars { flex: 1; display: flex; flex-direction: column; gap: calc(14 * var(--k)); padding: 0 calc(40 * var(--k)); min-height: 0; }
-.t-page .totem .t-bar { flex: 1; width: auto; line-height: 1.05; border: 0; padding: 0 calc(56 * var(--k)); font: inherit; font-size: calc(72 * var(--k)); font-weight: 700; }
-.t-page .totem .t-bar .button-vue__text { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: calc(24 * var(--k)); margin: 0; padding: 0; white-space: normal; text-wrap: balance; text-align: start; }
-.t-page .t-bar .pre { font-size: calc(52 * var(--k)); font-weight: 400; letter-spacing: .06em; font-variant-numeric: tabular-nums; }
-/* A closed unidad: grey instead of its colour, at full strength (NcButton fades a disabled button), its hours on a row
-   of their own. The smaller name keeps that row inside the bar on a page of seven. */
-.t-page .totem .t-bar:disabled { background: var(--color-background-dark); color: var(--color-main-text); opacity: 1; font-size: calc(48 * var(--k)); }
-.t-page .totem .t-bar:disabled .button-vue__text { flex-wrap: wrap; row-gap: 0; line-height: 1.05; }
-.t-page .t-bar:disabled .name { flex: 1; }
-.t-page .t-bar .hours { flex: 0 0 100%; display: flex; align-items: center; gap: calc(12 * var(--k)); font-size: calc(36 * var(--k)); font-weight: 400; }
-.t-page .t-bar .lock-icon svg { width: 1.2em; height: 1.2em; }
-.t-page .t-pager { display: flex; gap: calc(14 * var(--k)); padding: calc(14 * var(--k)) calc(40 * var(--k)) 0; }
-.t-page .totem .t-pagebtn { flex: 1; font: inherit; font-size: calc(44 * var(--k)); font-weight: 700; min-height: calc(120 * var(--k)); }
-.t-page .t-foot { padding: calc(28 * var(--k)) calc(72 * var(--k)) calc(44 * var(--k)); font-size: calc(34 * var(--k)); color: var(--color-text-maxcontrast); display: flex; justify-content: space-between; }
+.t-page .totem { --k: min(100cqw / 1080, 100cqh / 1920); background: color-mix(in srgb, var(--color-primary-element-light) 25%, var(--color-main-background)); color: var(--color-main-text); display: flex; flex-direction: column; position: relative; overflow: hidden; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.t-page .t-cards { flex: 1; min-height: 0; display: grid; grid-auto-rows: minmax(0, 1fr); gap: calc(26 * var(--k)); padding: calc(40 * var(--k)) calc(48 * var(--k)); }
+.t-page .t-pager { flex: none; display: flex; align-items: center; justify-content: space-between; gap: calc(24 * var(--k)); padding: 0 calc(48 * var(--k)) calc(40 * var(--k)); color: var(--color-text-maxcontrast); font-size: calc(38 * var(--k)); font-weight: 700; }
+.t-page .totem .t-pagebtn { min-height: calc(124 * var(--k)); padding: 0 calc(52 * var(--k)); background: var(--color-main-background); color: var(--color-main-text); border: calc(4 * var(--k)) solid var(--color-primary-element); border-radius: calc(24 * var(--k)); font: inherit; font-size: calc(44 * var(--k)); }
+.t-page .totem .t-pagebtn .button-vue__text { font-weight: 700; }
 .t-page .t-band { padding: calc(36 * var(--k)) calc(72 * var(--k)); display: flex; align-items: center; justify-content: space-between; gap: calc(24 * var(--k)); font-size: calc(64 * var(--k)); font-weight: 700; }
 .t-page .totem .t-back { font: inherit; font-size: calc(44 * var(--k)); font-weight: 700; border: calc(4 * var(--k)) solid currentColor; color: inherit; padding: calc(18 * var(--k)) calc(36 * var(--k)); min-height: calc(120 * var(--k)); }
 .t-page .t-q { padding: calc(56 * var(--k)) calc(72 * var(--k)) calc(40 * var(--k)); font-size: calc(68 * var(--k)); font-weight: 700; line-height: 1.15; }
@@ -392,14 +381,13 @@ html, body { margin: 0; }
 .t-page .t-offline .dot { font-size: calc(44 * var(--k)); color: var(--color-text-maxcontrast); }
 @container scr (aspect-ratio > 1) {
 	.t-page .totem { --k: min(100cqw / 1920, 100cqh / 1080); }
-	.t-page .t-head { padding: calc(32 * var(--k)) calc(64 * var(--k)) calc(8 * var(--k)); font-size: calc(60 * var(--k)); }
-	.t-page .t-bars { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: calc(16 * var(--k)); padding: 0 calc(40 * var(--k)); }
-	.t-page .totem .t-bar { font-size: calc(54 * var(--k)); padding: 0 calc(40 * var(--k)); }
-	.t-page .t-bar:last-child:nth-child(odd) { grid-column: 1 / -1; }
-	.t-page .t-bar .pre { font-size: calc(40 * var(--k)); }
-	.t-page .t-pager { padding: calc(10 * var(--k)) calc(40 * var(--k)) 0; }
-	.t-page .totem .t-pagebtn { font-size: calc(36 * var(--k)); min-height: calc(96 * var(--k)); }
-	.t-page .t-foot { padding: calc(14 * var(--k)) calc(64 * var(--k)) calc(22 * var(--k)); font-size: calc(28 * var(--k)); }
+	/* Six columns: three cards to a row, two when they are two or four, and the last two of five share theirs. */
+	.t-page .t-cards { grid-template-columns: repeat(6, minmax(0, 1fr)); padding: calc(36 * var(--k)) calc(56 * var(--k)); }
+	.t-page .t-card { grid-column: span 2; }
+	.t-page .t-card[data-count="1"] { grid-column: 1 / -1; }
+	.t-page .t-card:is([data-count="2"], [data-count="4"], [data-count="5"]:nth-child(n + 4)) { grid-column: span 3; }
+	.t-page .t-pager { padding: 0 calc(56 * var(--k)) calc(28 * var(--k)); font-size: calc(32 * var(--k)); }
+	.t-page .totem .t-pagebtn { min-height: calc(100 * var(--k)); font-size: calc(38 * var(--k)); }
 	.t-page .t-band { padding: calc(20 * var(--k)) calc(64 * var(--k)); font-size: calc(52 * var(--k)); }
 	.t-page .totem .t-back { font-size: calc(36 * var(--k)); min-height: calc(96 * var(--k)); padding: calc(10 * var(--k)) calc(28 * var(--k)); }
 	.t-page .t-q { padding: calc(32 * var(--k)) calc(64 * var(--k)) calc(24 * var(--k)); font-size: calc(54 * var(--k)); }

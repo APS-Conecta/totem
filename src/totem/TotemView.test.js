@@ -5,6 +5,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import TotemView from './TotemView.vue'
 import { issueTurno, publicServicios } from '../api.js'
+import { stubLayout } from './test-helpers.js'
 import source from './TotemView.vue?raw'
 
 // Only the network boundary is replaced; the error-shape helpers stay real.
@@ -14,7 +15,7 @@ vi.mock('../api.js', async (importOriginal) => ({
 	issueTurno: vi.fn(),
 }))
 
-const OPEN = { opens: '08:00', closes: '20:00', isOpen: true }
+const OPEN = { opens: '08:00', closes: '20:00', isOpen: true, waiting: 3 }
 const FARMACIA = { id: 1, name: 'Farmacia', prefix: 'FAR', color: '#1b6ec2', ...OPEN }
 const VACUNAS = { id: 2, name: 'Vacunatorio', prefix: 'VAC', color: '#f2b134', ...OPEN }
 
@@ -44,18 +45,20 @@ async function mountTotem() {
 	return wrapper
 }
 
-const buttons = (wrapper) => wrapper.findAll('button').map((b) => b.text())
-const button = (wrapper, text) => wrapper.findAll('button').find((b) => b.text() === text)
+/** What a button is called here: a servicio card by its name, any other by its text. */
+const called = (b) => (b.find('.name').exists() ? b.find('.name') : b).text()
+const buttons = (wrapper) => wrapper.findAll('button').map(called)
+const button = (wrapper, text) => wrapper.findAll('button').find((b) => called(b) === text)
 const pastDoubleTap = () => vi.advanceTimersByTimeAsync(500)
 
 /** A fresh Tótem, on the question for Farmacia. */
 async function openQuestion() {
 	const wrapper = await mountTotem()
-	await button(wrapper, 'FarmaciaFAR').trigger('click')
+	await button(wrapper, 'Farmacia').trigger('click')
 	return wrapper
 }
 
-/** Taps `text` ("Sí", "No", or the next patient's servicio bar after a way home) once the double-tap window is over. */
+/** Taps `text` ("Sí", "No", or the next patient's servicio card after a way home) once the double-tap window is over. */
 async function answerQuestion(wrapper, text) {
 	await pastDoubleTap()
 	await button(wrapper, text).trigger('click')
@@ -75,8 +78,10 @@ beforeEach(() => {
 	vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })
 	vi.setSystemTime(new Date(2026, 9, 18, 14, 30, 0))
 	vi.clearAllMocks()
+	stubLayout()
 	provideEstablishment(undefined)
-	publicServicios.mockResolvedValue([FARMACIA, VACUNAS])
+	// Fresh objects each time, as the server's answer is: the view counts a turno taken here into its own list.
+	publicServicios.mockImplementation(async () => [{ ...FARMACIA }, { ...VACUNAS }])
 	window.print = vi.fn()
 	vi.spyOn(console, 'warn').mockImplementation(() => {})
 })
@@ -87,18 +92,20 @@ afterEach(() => {
 })
 
 describe('home screen', () => {
-	it('offers one bar per servicio, with its name and prefix, under the question', async () => {
+	it('offers one card per servicio, with its prefix, name, turnos waiting and closing hour, under the instruction', async () => {
+		publicServicios.mockResolvedValue([FARMACIA, { ...VACUNAS, waiting: 0, closes: '16:30' }])
 		const wrapper = await mountTotem()
 
-		expect(wrapper.text()).toContain('Selecciona la unidad a la que acudes.')
-		expect(wrapper.find('.t-sub').exists()).toBe(false)
-		expect(wrapper.text()).not.toContain('Toca')
-		expect(buttons(wrapper)).toEqual(['FarmaciaFAR', 'VacunatorioVAC'])
+		expect(wrapper.find('h1').text()).toBe('Toca la unidad a la que vienes')
+		expect(wrapper.findAll('.t-card').map((card) => card.findAll('.pre, .name, .facts > span').map((part) => part.text()))).toEqual([
+			['FAR', 'Farmacia', '3 en espera', 'Hasta las 20:00'],
+			['VAC', 'Vacunatorio', '0 en espera', 'Hasta las 16:30'],
+		])
 	})
 
-	it('paints each bar in its servicio color with a text color that can be read on it', async () => {
+	it('paints the prefix\'s block in its servicio color with a text color that can be read on it', async () => {
 		const wrapper = await mountTotem()
-		const [farmacia, vacunas] = wrapper.findAll('button')
+		const [farmacia, vacunas] = wrapper.findAll('.t-card .pre')
 
 		expect(farmacia.element.style.backgroundColor).toBe('rgb(27, 110, 194)')
 		expect(farmacia.element.style.color).toBe('rgb(255, 255, 255)') // white on blue
@@ -106,18 +113,89 @@ describe('home screen', () => {
 		expect(vacunas.element.style.color).toBe('rgb(19, 32, 43)') // ink on gold
 	})
 
-	it('says a closed servicio\'s hours on a bar without its color that opens no question', async () => {
+	it('says a closed servicio\'s hours on a card without its color or its queue, that opens no question', async () => {
 		publicServicios.mockResolvedValue([FARMACIA, { ...VACUNAS, isOpen: false }])
 		const wrapper = await mountTotem()
-		const [farmacia, vacunas] = wrapper.findAll('button')
+		const [farmacia, vacunas] = wrapper.findAll('.t-card')
 
 		expect(farmacia.text()).not.toContain('Cerrada')
-		expect(vacunas.text()).toContain('Cerrada. Atiende de 08:00 a 20:00')
+		expect(vacunas.find('.facts').text()).toBe('Cerrada. Atiende de 08:00 a 20:00')
 		expect(vacunas.element.disabled).toBe(true)
-		expect(vacunas.element.style.backgroundColor).toBe('')
+		expect(vacunas.find('.pre').element.style.backgroundColor).toBe('')
 
 		await vacunas.trigger('click')
 		expect(wrapper.find('.t-q').exists()).toBe(false)
+	})
+
+	it('shows the three steps with the first one lit', async () => {
+		const wrapper = await mountTotem()
+		const steps = wrapper.findAll('.t-head li')
+
+		expect(steps.map((step) => step.text())).toEqual(['Elige tu unidad', 'Responde', 'Retira tu ticket'])
+		expect(steps.map((step) => step.classes('on'))).toEqual([true, false, false])
+		expect(steps.map((step) => step.attributes('aria-current'))).toEqual(['step', undefined, undefined])
+	})
+})
+
+describe('the turnos waiting', () => {
+	const waiting = (wrapper) => wrapper.findAll('.t-card').map((card) => card.find('.facts > span').text())
+	const TURNO = { id: 41, label: 'FAR-G-001', servicio: 'Farmacia', preferente: false }
+
+	it('go up by one in the unidad of a turno taken here, with no other list asked for', async () => {
+		issueTurno.mockResolvedValue(TURNO)
+		const wrapper = await openQuestion()
+		await answerQuestion(wrapper, 'No')
+		await flushPromises()
+		await vi.advanceTimersByTimeAsync(8000)
+
+		expect(waiting(wrapper)).toEqual(['4 en espera', '3 en espera'])
+		expect(publicServicios).toHaveBeenCalledTimes(1)
+	})
+
+	it('go up in the list that arrived while the patient was on the question', async () => {
+		issueTurno.mockResolvedValue(TURNO)
+		const wrapper = await mountTotem()
+		await vi.advanceTimersByTimeAsync(50000)
+		await button(wrapper, 'Farmacia').trigger('click')
+		publicServicios.mockResolvedValue([{ ...FARMACIA, waiting: 6 }, VACUNAS])
+		await vi.advanceTimersByTimeAsync(10000)
+		await button(wrapper, 'No').trigger('click')
+		await flushPromises()
+		await vi.advanceTimersByTimeAsync(8000)
+
+		expect(waiting(wrapper)).toEqual(['7 en espera', '3 en espera'])
+	})
+
+	it('are the server\'s when its list arrives while the turno is being issued', async () => {
+		let arrive
+		issueTurno.mockReturnValue(new Promise((resolve) => (arrive = resolve)))
+		const wrapper = await mountTotem()
+		await vi.advanceTimersByTimeAsync(50000)
+		await button(wrapper, 'Farmacia').trigger('click')
+		await vi.advanceTimersByTimeAsync(8000)
+		await button(wrapper, 'No').trigger('click')
+		publicServicios.mockResolvedValue([{ ...FARMACIA, waiting: 4 }, VACUNAS])
+		await vi.advanceTimersByTimeAsync(2000)
+		arrive(TURNO)
+		await flushPromises()
+		await vi.advanceTimersByTimeAsync(8000)
+
+		expect(waiting(wrapper)).toEqual(['4 en espera', '3 en espera'])
+	})
+
+	it('leave the ticket alone when the unidad left the list before the answer', async () => {
+		issueTurno.mockResolvedValue(TURNO)
+		const wrapper = await mountTotem()
+		await vi.advanceTimersByTimeAsync(50000)
+		await button(wrapper, 'Farmacia').trigger('click')
+		publicServicios.mockResolvedValue([VACUNAS])
+		await vi.advanceTimersByTimeAsync(10000)
+		await button(wrapper, 'No').trigger('click')
+		await flushPromises()
+
+		expect(wrapper.find('main').text()).toContain('FAR-G-001')
+		await vi.advanceTimersByTimeAsync(8000)
+		expect(waiting(wrapper)).toEqual(['3 en espera'])
 	})
 })
 
@@ -131,7 +209,7 @@ describe('keeping the servicios fresh', () => {
 		expect(publicServicios).toHaveBeenCalledTimes(1)
 		await vi.advanceTimersByTimeAsync(1)
 		expect(publicServicios).toHaveBeenCalledTimes(2)
-		expect(buttons(wrapper)).toEqual(['VacunatorioVAC'])
+		expect(buttons(wrapper)).toEqual(['Vacunatorio'])
 	})
 
 	it('stops asking once the page is gone', async () => {
@@ -143,8 +221,8 @@ describe('keeping the servicios fresh', () => {
 	})
 })
 
-describe('home footer', () => {
-	it('is a plain div: Nextcloud\'s core CSS pins every <footer> element to the bottom of the window, out of the layout', async () => {
+describe('home header', () => {
+	it('uses no <footer> element: Nextcloud\'s core CSS pins every one to the bottom of the window, out of the layout', async () => {
 		const wrapper = await mountTotem()
 		expect(wrapper.element.querySelector('footer')).toBeNull()
 	})
@@ -153,50 +231,52 @@ describe('home footer', () => {
 		provideEstablishment('CESFAM Ejemplo')
 		const wrapper = await mountTotem()
 
-		expect(wrapper.find('.t-foot').text()).toContain('CESFAM Ejemplo')
+		expect(wrapper.find('.t-head').text()).toContain('CESFAM Ejemplo')
 	})
 
 	it('falls back to "CESFAM" when the server provides no name', async () => {
 		const wrapper = await mountTotem()
 
-		expect(wrapper.find('.t-foot').text()).toContain('CESFAM')
+		expect(wrapper.find('.t-head').text()).toContain('CESFAM')
 	})
 
 	it('shows a clock that follows the time of day', async () => {
 		const wrapper = await mountTotem()
-		expect(wrapper.find('.t-foot').text()).toContain('14:30')
+		expect(wrapper.find('.t-head').text()).toContain('14:30')
 
 		await vi.advanceTimersByTimeAsync(60000)
-		expect(wrapper.find('.t-foot').text()).toContain('14:31')
+		expect(wrapper.find('.t-head').text()).toContain('14:31')
 	})
 })
 
 describe('paging many servicios', () => {
-	const many = (n) => Array.from({ length: n }, (_, i) => ({ id: i + 1, name: `Servicio ${i + 1}`, prefix: `S${String(i + 1).padStart(2, '0')}`, color: '#1b6ec2', ...OPEN }))
-	const names = (wrapper) => wrapper.findAll('button').map((b) => b.text()).filter((t) => t.startsWith('Servicio'))
+	const many = (n) => Array.from({ length: n }, (_, i) => ({ id: i + 1, name: `Servicio ${i + 1}`, prefix: `S0${i + 1}`, color: '#1b6ec2', ...OPEN }))
+	const names = (wrapper) => wrapper.findAll('.t-card .name').map((name) => name.text())
 
-	it('shows up to seven servicios and no pager when they fit', async () => {
-		publicServicios.mockResolvedValue(many(7))
+	it('shows up to six servicios and no pager when they fit', async () => {
+		publicServicios.mockResolvedValue(many(6))
 		const wrapper = await mountTotem()
 
-		expect(names(wrapper)).toHaveLength(7)
+		expect(names(wrapper)).toHaveLength(6)
 		expect(button(wrapper, 'Siguiente')).toBeUndefined()
 		expect(button(wrapper, 'Anterior')).toBeUndefined()
 	})
 
-	it('pages by seven with Anterior and Siguiente', async () => {
+	it('pages by six with Anterior, the page and Siguiente', async () => {
 		publicServicios.mockResolvedValue(many(9))
 		const wrapper = await mountTotem()
 
-		expect(names(wrapper)).toHaveLength(7)
+		expect(names(wrapper)).toHaveLength(6)
+		expect(wrapper.find('.t-pager').text()).toContain('Página 1 de 2')
 		expect(button(wrapper, 'Anterior').attributes('disabled')).toBeDefined()
 		await button(wrapper, 'Siguiente').trigger('click')
 
-		expect(names(wrapper)).toEqual(['Servicio 8S08', 'Servicio 9S09'])
+		expect(names(wrapper)).toEqual(['Servicio 7', 'Servicio 8', 'Servicio 9'])
+		expect(wrapper.find('.t-pager').text()).toContain('Página 2 de 2')
 		expect(button(wrapper, 'Siguiente').attributes('disabled')).toBeDefined()
 		await button(wrapper, 'Anterior').trigger('click')
-		expect(names(wrapper)).toHaveLength(7)
-		expect(names(wrapper)[0]).toBe('Servicio 1S01')
+		expect(names(wrapper)).toHaveLength(6)
+		expect(names(wrapper)[0]).toBe('Servicio 1')
 	})
 
 	it('never shows an empty page when the list shrinks under the patient', async () => {
@@ -215,12 +295,12 @@ describe('paging many servicios', () => {
 		issueTurno.mockResolvedValue({ id: 41, label: 'S08-G-001', servicio: 'Servicio 8', preferente: false })
 		const wrapper = await mountTotem()
 		await button(wrapper, 'Siguiente').trigger('click')
-		await button(wrapper, 'Servicio 8S08').trigger('click')
+		await button(wrapper, 'Servicio 8').trigger('click')
 		await answerQuestion(wrapper, 'No')
 		await flushPromises()
 		await vi.advanceTimersByTimeAsync(8000)
 
-		expect(names(wrapper)[0]).toBe('Servicio 1S01')
+		expect(names(wrapper)[0]).toBe('Servicio 1')
 		expect(button(wrapper, 'Anterior').attributes('disabled')).toBeDefined()
 	})
 
@@ -228,10 +308,10 @@ describe('paging many servicios', () => {
 		publicServicios.mockResolvedValue(many(9))
 		const wrapper = await mountTotem()
 		await button(wrapper, 'Siguiente').trigger('click')
-		await button(wrapper, 'Servicio 9S09').trigger('click')
+		await button(wrapper, 'Servicio 9').trigger('click')
 		await button(wrapper, '‹ Volver').trigger('click')
 
-		expect(names(wrapper)[0]).toBe('Servicio 1S01')
+		expect(names(wrapper)[0]).toBe('Servicio 1')
 	})
 
 	it('goes back to the first page after 30 seconds without a tap on a later page', async () => {
@@ -241,10 +321,10 @@ describe('paging many servicios', () => {
 		await button(wrapper, 'Siguiente').trigger('click')
 
 		await vi.advanceTimersByTimeAsync(29999)
-		expect(names(wrapper)[0]).toBe('Servicio 8S08')
+		expect(names(wrapper)[0]).toBe('Servicio 7')
 		await vi.advanceTimersByTimeAsync(1)
 
-		expect(names(wrapper)[0]).toBe('Servicio 1S01')
+		expect(names(wrapper)[0]).toBe('Servicio 1')
 	})
 
 	it('waits another 30 seconds after each tap on a later page', async () => {
@@ -256,10 +336,10 @@ describe('paging many servicios', () => {
 		await wrapper.find('h1').trigger('pointerdown')
 
 		await vi.advanceTimersByTimeAsync(29999)
-		expect(names(wrapper)[0]).toBe('Servicio 8S08')
+		expect(names(wrapper)[0]).toBe('Servicio 7')
 		await vi.advanceTimersByTimeAsync(1)
 
-		expect(names(wrapper)[0]).toBe('Servicio 1S01')
+		expect(names(wrapper)[0]).toBe('Servicio 1')
 	})
 })
 
@@ -270,7 +350,7 @@ describe('question screen', () => {
 		expect(wrapper.text()).toContain('Farmacia')
 		expect(wrapper.text()).toContain('¿Tienes 60 años o más, una discapacidad o cuidas a una persona con discapacidad?')
 		expect(buttons(wrapper)).toEqual(['‹ Volver', 'Sí', 'No'])
-		expect(wrapper.text()).not.toContain('Selecciona la unidad a la que acudes.')
+		expect(wrapper.text()).not.toContain('Toca la unidad a la que vienes')
 		expect(issueTurno).not.toHaveBeenCalled()
 	})
 
@@ -286,16 +366,16 @@ describe('question screen', () => {
 		const wrapper = await openQuestion()
 		await button(wrapper, '‹ Volver').trigger('click')
 
-		expect(wrapper.text()).toContain('Selecciona la unidad a la que acudes.')
+		expect(wrapper.text()).toContain('Toca la unidad a la que vienes')
 		expect(issueTurno).not.toHaveBeenCalled()
 	})
 })
 
-describe('a double tap on a servicio bar', () => {
+describe('a double tap on a servicio card', () => {
 	it.each(['Sí', 'No'])('ignores "%s" tapped before the double-tap window ends', async (choice) => {
 		issueTurno.mockResolvedValue({ id: 41, label: 'FAR-G-007', servicio: 'Farmacia', preferente: false })
 		const wrapper = await mountTotem()
-		await button(wrapper, 'FarmaciaFAR').trigger('click')
+		await button(wrapper, 'Farmacia').trigger('click')
 		await button(wrapper, choice).trigger('click')
 		await flushPromises()
 
@@ -309,7 +389,7 @@ describe('a double tap on a servicio bar', () => {
 	it('answers on a tap after the window, even after a tap inside it was ignored', async () => {
 		issueTurno.mockResolvedValue({ id: 41, label: 'FAR-P-014', servicio: 'Farmacia', preferente: true })
 		const wrapper = await mountTotem()
-		await button(wrapper, 'FarmaciaFAR').trigger('click')
+		await button(wrapper, 'Farmacia').trigger('click')
 		await vi.advanceTimersByTimeAsync(499)
 		await button(wrapper, 'Sí').trigger('click')
 		await flushPromises()
@@ -327,11 +407,11 @@ describe('a double tap on a servicio bar', () => {
 	it('starts the window again for a servicio chosen after "‹ Volver"', async () => {
 		issueTurno.mockResolvedValue({ id: 42, label: 'VAC-P-001', servicio: 'Vacunatorio', preferente: true })
 		const wrapper = await mountTotem()
-		await button(wrapper, 'FarmaciaFAR').trigger('click')
+		await button(wrapper, 'Farmacia').trigger('click')
 		await pastDoubleTap()
 		await button(wrapper, '‹ Volver').trigger('click')
 		await pastDoubleTap()
-		await button(wrapper, 'VacunatorioVAC').trigger('click')
+		await button(wrapper, 'Vacunatorio').trigger('click')
 		await button(wrapper, 'Sí').trigger('click')
 		await flushPromises()
 		expect(issueTurno).not.toHaveBeenCalled()
@@ -345,7 +425,7 @@ describe('a double tap on a servicio bar', () => {
 })
 
 describe('a double tap on a way home', () => {
-	const home = 'Selecciona la unidad a la que acudes.'
+	const home = 'Toca la unidad a la que vienes'
 
 	const refusedFarmacia = () => refused(refusal(422, 'Esta unidad no está disponible.'))
 
@@ -358,28 +438,28 @@ describe('a double tap on a way home', () => {
 	it.each([
 		['Volver al inicio', refusedFarmacia],
 		['‹ Volver', backFromFarmacia],
-	])('ignores a servicio bar tapped at once after "%s"', async (way, reach) => {
+	])('ignores a servicio card tapped at once after "%s"', async (way, reach) => {
 		const wrapper = await reach()
 		await button(wrapper, way).trigger('click')
 		expect(wrapper.text()).toContain(home) // the way home acts on its first tap
 
-		await button(wrapper, 'VacunatorioVAC').trigger('click')
+		await button(wrapper, 'Vacunatorio').trigger('click')
 
 		expect(wrapper.text()).toContain(home)
 		expect(wrapper.text()).not.toContain('¿Tienes 60 años o más')
-		expect(wrapper.find('header').exists()).toBe(false)
+		expect(wrapper.find('.t-band').exists()).toBe(false)
 	})
 
 	it.each([
 		['Volver al inicio', refusedFarmacia],
 		['‹ Volver', backFromFarmacia],
-	])('opens the question for a servicio bar tapped after the window that follows "%s"', async (way, reach) => {
+	])('opens the question for a servicio card tapped after the window that follows "%s"', async (way, reach) => {
 		const wrapper = await reach()
 		await button(wrapper, way).trigger('click')
-		await button(wrapper, 'VacunatorioVAC').trigger('click')
+		await button(wrapper, 'Vacunatorio').trigger('click')
 
 		await pastDoubleTap()
-		await button(wrapper, 'VacunatorioVAC').trigger('click')
+		await button(wrapper, 'Vacunatorio').trigger('click')
 
 		expect(wrapper.text()).toContain('¿Tienes 60 años o más')
 		expect(wrapper.find('header').text()).toContain('Vacunatorio')
@@ -452,7 +532,7 @@ describe('issuing a turno', () => {
 		expect(wrapper.text()).toContain('Volviendo al inicio en 1 s')
 		await vi.advanceTimersByTimeAsync(1000)
 
-		expect(wrapper.text()).toContain('Selecciona la unidad a la que acudes.')
+		expect(wrapper.text()).toContain('Toca la unidad a la que vienes')
 		expect(wrapper.text()).not.toContain('FAR-G-007')
 	})
 
@@ -478,7 +558,7 @@ describe('a totem with its own address', () => {
 		const wrapper = await mountTotem()
 
 		expect(publicServicios).toHaveBeenCalledWith('sala-sur')
-		await button(wrapper, 'FarmaciaFAR').trigger('click')
+		await button(wrapper, 'Farmacia').trigger('click')
 		await answerQuestion(wrapper, 'No')
 		await flushPromises()
 
@@ -542,7 +622,7 @@ describe('printing the ticket', () => {
 
 		await vi.advanceTimersByTimeAsync(8000)
 
-		expect(wrapper.text()).toContain('Selecciona la unidad a la que acudes.')
+		expect(wrapper.text()).toContain('Toca la unidad a la que vienes')
 	})
 
 	it('prepares the paper ticket with the establishment, the label, the servicio, the date and the instruction', async () => {
@@ -576,7 +656,7 @@ describe('when the server refuses the turno', () => {
 		expect(wrapper.text()).not.toContain('Sin conexión')
 
 		await button(wrapper, 'Volver al inicio').trigger('click')
-		expect(wrapper.text()).toContain('Selecciona la unidad a la que acudes.')
+		expect(wrapper.text()).toContain('Toca la unidad a la que vienes')
 		expect(wrapper.find('[role="alert"]').exists()).toBe(false)
 	})
 
@@ -600,7 +680,7 @@ describe('when the server refuses the turno', () => {
 		await button(wrapper, '‹ Volver').trigger('click')
 		fail(refusal(422, 'Hoy ya no quedan turnos para Farmacia.'))
 		await flushPromises()
-		await answerQuestion(wrapper, 'VacunatorioVAC')
+		await answerQuestion(wrapper, 'Vacunatorio')
 
 		expect(wrapper.text()).toContain('¿Tienes 60 años o más')
 		expect(wrapper.find('[role="alert"]').exists()).toBe(false)
@@ -623,9 +703,9 @@ describe('when the server refuses the turno', () => {
 	const byIdleTimeout = () => vi.advanceTimersByTimeAsync(30000)
 
 	it.each([
-		['leaves by "‹ Volver" and the next patient chooses another unidad', byVolver, 'VacunatorioVAC', 'Vacunatorio'],
-		['leaves by "‹ Volver" and the next patient chooses the same unidad', byVolver, 'FarmaciaFAR', 'Farmacia'],
-		['walks away and the next patient chooses another unidad', byIdleTimeout, 'VacunatorioVAC', 'Vacunatorio'],
+		['leaves by "‹ Volver" and the next patient chooses another unidad', byVolver, 'Vacunatorio', 'Vacunatorio'],
+		['leaves by "‹ Volver" and the next patient chooses the same unidad', byVolver, 'Farmacia', 'Farmacia'],
+		['walks away and the next patient chooses another unidad', byIdleTimeout, 'Vacunatorio', 'Vacunatorio'],
 	])('does not show a refusal that arrives after the patient %s', async (_, leave, next, band) => {
 		const wrapper = await refusedAfterNextChoice(leave, next)
 
@@ -638,7 +718,7 @@ describe('when the server refuses the turno', () => {
 	it('does not carry the error into the next patient', async () => {
 		const wrapper = await refused(refusal(422, 'Hoy ya no quedan turnos para Farmacia.'))
 		await button(wrapper, 'Volver al inicio').trigger('click')
-		await answerQuestion(wrapper, 'FarmaciaFAR')
+		await answerQuestion(wrapper, 'Farmacia')
 
 		expect(wrapper.find('[role="alert"]').exists()).toBe(false)
 		expect(button(wrapper, 'No').attributes('disabled')).toBeUndefined()
@@ -667,7 +747,7 @@ describe('when the network is down', () => {
 		await vi.advanceTimersByTimeAsync(30000)
 
 		expect(overlay(wrapper).exists()).toBe(false)
-		expect(buttons(wrapper)).toEqual(['VacunatorioVAC'])
+		expect(buttons(wrapper)).toEqual(['Vacunatorio'])
 	})
 
 	it('shows the notice, not a refusal, when taking the turno fails without an answer', async () => {
@@ -701,7 +781,7 @@ describe('a patient who walks away', () => {
 		expect(wrapper.text()).toContain('¿Tienes 60 años o más')
 		await vi.advanceTimersByTimeAsync(1)
 
-		expect(wrapper.text()).toContain('Selecciona la unidad a la que acudes.')
+		expect(wrapper.text()).toContain('Toca la unidad a la que vienes')
 		expect(issueTurno).not.toHaveBeenCalled()
 	})
 
@@ -714,7 +794,7 @@ describe('a patient who walks away', () => {
 		expect(wrapper.text()).toContain('¿Tienes 60 años o más')
 		await vi.advanceTimersByTimeAsync(10000)
 
-		expect(wrapper.text()).toContain('Selecciona la unidad a la que acudes.')
+		expect(wrapper.text()).toContain('Toca la unidad a la que vienes')
 	})
 
 	it('does not cut the ticket screen short when the answer was slow to arrive', async () => {
@@ -737,7 +817,7 @@ describe('a patient who walks away', () => {
 		const wrapper = await openQuestion()
 		await vi.advanceTimersByTimeAsync(25000)
 		await button(wrapper, '‹ Volver').trigger('click')
-		await answerQuestion(wrapper, 'VacunatorioVAC')
+		await answerQuestion(wrapper, 'Vacunatorio')
 
 		await vi.advanceTimersByTimeAsync(10000) // 35.5 s after the first patient arrived, 10 s after this one
 		expect(wrapper.text()).toContain('¿Tienes 60 años o más')
@@ -771,7 +851,7 @@ describe('stylesheet contract', () => {
 		expect(loose).toEqual([])
 	})
 
-	it('has no fixed-pixel sizes', () => {
-		expect(flat).not.toMatch(/\d\s?px/)
+	it.each(Object.entries(import.meta.glob('./*.vue', { query: '?raw', import: 'default', eager: true })))('has no fixed-pixel sizes in %s', (_, file) => {
+		expect(file.slice(file.indexOf('<style'))).not.toMatch(/\d\s?px/)
 	})
 })

@@ -9,6 +9,7 @@ namespace OCA\Totem\Service;
 use APS\Common\Text;
 use OCA\Totem\Db\Servicio;
 use OCA\Totem\Db\ServicioMapper;
+use OCA\Totem\Db\TurnoMapper;
 use OCA\Totem\Exception\Refused;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\DB\Exception as DbException;
@@ -19,6 +20,7 @@ class ServicioService {
 
 	public function __construct(
 		private ServicioMapper $servicios,
+		private TurnoMapper $turnos,
 	) {
 	}
 
@@ -28,14 +30,16 @@ class ServicioService {
 	}
 
 	/**
-	 * What the totem shows a patient: the active servicios, and only what a button needs. A totem that
+	 * What the totem shows a patient: the active servicios, and only what a card needs. A totem that
 	 * lists unidades offers just those (`$onlyIds`); none listed means all.
 	 *
+	 * @param string $day the Día whose waiting turnos `waiting` counts ({@see Today::day()})
 	 * @param string $time HH:MM on the server's clock ({@see Today::time()}), which decides `isOpen`
 	 * @param list<int> $onlyIds
-	 * @return list<array{id: int, name: string, prefix: string, color: string, opens: string, closes: string, isOpen: bool}>
+	 * @return list<array{id: int, name: string, prefix: string, color: string, opens: string, closes: string, isOpen: bool, waiting: int}>
 	 */
-	public function forTotem(string $time, array $onlyIds = []): array {
+	public function forTotem(string $day, string $time, array $onlyIds = []): array {
+		$waiting = $this->turnos->waitingByServicio($day);
 		$offered = [];
 		foreach ($this->servicios->findAll() as $s) {
 			if ($s->getActive() && ($onlyIds === [] || in_array((int)$s->getId(), $onlyIds, true))) {
@@ -47,6 +51,7 @@ class ServicioService {
 					'opens' => $s->getOpens(),
 					'closes' => $s->getCloses(),
 					'isOpen' => $s->isOpenAt($time),
+					'waiting' => $waiting[(int)$s->getId()] ?? 0,
 				];
 			}
 		}

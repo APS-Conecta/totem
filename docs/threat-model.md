@@ -7,6 +7,7 @@ Nothing about a patient: a turno is a servicio, a preferente flag, a sequence an
 | Surface | Who | Guard |
 |---|---|---|
 | Totem page and `POST /turnos` | anyone on the clinic network (the kiosk) | opening hours, daily quota, generous `#[AnonRateLimit]` |
+| The kiosk's list of unidades, `GET /public/servicios` | anyone on the clinic network (the kiosk) | read-only, no personal data; `#[AnonRateLimit]` |
 | Display page and `GET /display/{slug}/feed` | anyone (the room's screen) | read-only, no personal data; `#[AnonRateLimit]` |
 | Box page and call/transition endpoints | logged-in Nextcloud users | session, CSRF token, `UserRateLimit` |
 | Staff app (`/box`, `/estadisticas`, `/admin`), the console and `GET /stats`, `GET /stats/csv` | logged-in Nextcloud users | session, `UserRateLimit`; the CSV link carries no CSRF token and changes nothing |
@@ -25,6 +26,7 @@ A totem's printer is an address and a port that any logged-in user can set (conf
 It is never verified and no reason is stored, by design (Ley 20.584 / 21.168 intent; verification at a self-service totem would defeat it). Abuse shows up in the Estadísticas counts (a high preferente share), not in code.
 
 ## Other
+- The kiosk's list carries, for each unidad it offers, its `id`, `name`, `prefix`, `color`, its hours (`opens`, `closes`), whether it is open at that moment (`isOpen`) and how many turnos wait in it today (`waiting`), and nothing else. So anyone who can reach the kiosk learns how busy each unidad is; the number names nobody (ADR-0004).
 - The display feed carries `pantalla` (its `name`, `volume` and `voice`), the `day`, the `llamados` (each with its `id`, `label`, `spoken`, `servicio`, `color`, `preferente`, `box`, `boxServicio` (the name of the ventanilla's own unidad when it calls for one it helps, else null) and `calledAt`) and the `cursor`, and nothing else; none of them is patient data.
 - The statistics answer carries servicio names, colors and whole-number counts only (ADR-0007); a CSV cell that could run as a spreadsheet formula is defused.
 - The bundled voice model runs in the browser; no text leaves the machine.
