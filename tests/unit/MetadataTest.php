@@ -39,7 +39,7 @@ class MetadataTest extends TestCase {
 			$this->assertSame('totem', $app);
 			$this->assertContains("$controller#$action", $names);
 		}
-		$this->assertSame(['Totem' => 'totem.page.box'], $entries);
+		$this->assertSame(['Tótem' => 'totem.page.box'], $entries);
 	}
 
 	public function testEveryEndpointTheDocsCiteIsARoute(): void {
