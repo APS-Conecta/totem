@@ -194,6 +194,27 @@ class TurnoMapper extends QBMapper {
 		return $this->findEntities($qb)[0] ?? null;
 	}
 
+	/**
+	 * The turnos of that day the box has closed (Completed or NoShow), the last one first. The day is the turno's own,
+	 * as in the statistics: one that is closed after midnight counts on the day it was issued.
+	 *
+	 * @return Turno[]
+	 */
+	public function findClosedByBox(int $boxId, string $day): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')
+			->from($this->getTableName())
+			->where($qb->expr()->eq('box_id', $qb->createNamedParameter($boxId, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->eq('day', $qb->createNamedParameter($day)))
+			->andWhere($qb->expr()->in('estado', $qb->createNamedParameter(
+				[Estado::Completed->value, Estado::NoShow->value], IQueryBuilder::PARAM_STR_ARRAY,
+			)))
+			->orderBy('finished_at', 'DESC')
+			->addOrderBy('id', 'DESC');
+
+		return $this->findEntities($qb);
+	}
+
 	/** How many turnos the box is attending; more than one only while two of its calls race. */
 	public function countActiveForBox(int $boxId): int {
 		$qb = $this->db->getQueryBuilder();

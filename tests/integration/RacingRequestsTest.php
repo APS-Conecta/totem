@@ -6,7 +6,6 @@ declare(strict_types=1);
 
 namespace OCA\Totem\Tests\Integration;
 
-use OCA\Totem\Db\Box;
 use OCA\Totem\Db\BoxMapper;
 use OCA\Totem\Db\Servicio;
 use OCA\Totem\Db\ServicioLinks;
@@ -251,16 +250,6 @@ final class RacingRequestsTest extends IntegrationTestCase {
 			Server::get(ServicioMapper::class),
 			$this->turnos,
 		);
-	}
-
-	/** A box covering this servicio; its id. */
-	private function box(string $name, Servicio $s): int {
-		$box = new Box();
-		$box->setName($name);
-		$id = (int)Server::get(BoxMapper::class)->insert($box)->getId();
-		Server::get(ServicioLinks::class)->replace(ServicioLinks::BOX, $id, [$s->getId()]);
-
-		return $id;
 	}
 
 	/** A waiting turno issued in sequence order. */

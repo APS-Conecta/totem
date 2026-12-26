@@ -57,89 +57,126 @@
 
 				<PaneHeader :title="chosen.name" :subtitle="view ? view.box.servicios.join(', ') : ''">
 					<template #actions>
-						<NcButton v-if="view" @click="showWaiting = true">
-							En espera ({{ view.waiting.length }})
-						</NcButton>
 						<NcButton variant="tertiary" @click="change">
 							Cambiar ventanilla
 						</NcButton>
 					</template>
 				</PaneHeader>
 
-				<template v-if="view">
-					<div class="totem-box__current">
-						<!-- Live: a new turno is announced. The ticking clock below is not. -->
-						<div aria-live="polite">
-							<div v-if="view.current" class="totem-box__num">
-								{{ view.current.label }}
+				<div v-if="view" class="totem-box__work">
+					<div class="totem-box__column">
+						<dl class="totem-box__figures totem-box__figures--day">
+							<div v-for="[name, value] in figures" :key="name">
+								<dt>{{ name }}</dt>
+								<dd>{{ value }}</dd>
 							</div>
-							<div v-else class="totem-box__none">
-								Sin turno en atención.
-							</div>
-						</div>
-						<div v-if="view.current" class="totem-box__meta">
-							<span class="totem-box__dot" :style="{ background: view.current.color }" />
-							<span>{{ view.current.servicio }}<template v-if="view.current.preferente"> · Atención preferente</template> · {{ view.current.estado === 'called' ? 'Llamado' : 'En atención' }} {{ clock }}</span>
-						</div>
-					</div>
-					<p v-if="!view.current" class="totem-box__why" role="status">
-						{{ view.why }}
-					</p>
+						</dl>
 
-					<NcButton
-						class="totem-box__primary"
-						:variant="primary.variant"
-						:disabled="primary.disabled || busy"
-						wide
-						@click="act(primary.action)">
-						{{ primary.label }}
-					</NcButton>
-					<div class="totem-box__secondary">
+						<!-- Live: a new turno is announced. The clock is a timer and the minutes are off, so neither is. -->
+						<div class="totem-box__turno" role="status" :style="{ '--totem-color': color }">
+							<header :style="color && { background: color, color: readableOn(color) }">
+								<span>{{ heading }}</span>
+								<span v-if="view.current" role="timer">{{ clock }}</span>
+							</header>
+							<div class="totem-box__shown">
+								<template v-if="shown">
+									<div class="totem-box__num">
+										{{ shown.label }}
+									</div>
+									<p>
+										{{ shown.servicio }} · {{ shown.preferente ? 'Atención preferente' : 'Atención general' }}
+										<span v-if="!view.current" aria-live="off">· Espera hace {{ shown.waitedMinutes }} min</span>
+									</p>
+								</template>
+								<p v-if="!view.current">
+									{{ shown ? `Por qué: ${view.why}` : view.why }}
+								</p>
+							</div>
+						</div>
+
 						<NcButton
-							variant="secondary"
-							:disabled="!isCalled || busy"
+							class="totem-box__primary"
+							:variant="primary.variant"
+							:disabled="primary.disabled || !!sending"
 							wide
-							@click="act('recall')">
-							Llamar de nuevo
+							@click="act(primary.action)">
+							<template v-if="sending === primary.action" #icon>
+								<Spinner label="" inButton />
+							</template>
+							{{ primary.label }}
 						</NcButton>
-						<NcButton
-							variant="secondary"
-							:disabled="!isCalled || busy"
-							wide
-							@click="act('absent')">
-							No se presentó
-						</NcButton>
+						<div class="totem-box__secondary">
+							<NcButton
+								variant="secondary"
+								:disabled="!isCalled || !!sending"
+								wide
+								@click="act('recall')">
+								<template #icon>
+									<Spinner v-if="sending === 'recall'" label="" inButton />
+									<Bullhorn v-else :size="20" />
+								</template>
+								Llamar de nuevo
+							</NcButton>
+							<NcButton
+								variant="secondary"
+								:disabled="!isCalled || !!sending"
+								wide
+								@click="act('absent')">
+								<template #icon>
+									<Spinner v-if="sending === 'absent'" label="" inButton />
+									<AccountOff v-else :size="20" />
+								</template>
+								No se presentó
+							</NcButton>
+						</div>
 					</div>
-				</template>
+
+					<div class="totem-box__column">
+						<section class="totem-box__panel totem-box__panel--queue" aria-labelledby="totem-box-queue">
+							<header>
+								<h3 id="totem-box-queue">
+									En espera
+								</h3>
+								<small>{{ preferentes }} preferente · {{ view.waiting.length - preferentes }} general</small>
+							</header>
+							<WaitingList :waiting="view.waiting" :nextId="nextId" />
+						</section>
+						<section class="totem-box__panel" aria-labelledby="totem-box-last">
+							<h3 id="totem-box-last">
+								Tus últimos turnos
+							</h3>
+							<ul v-if="view.last.length" class="totem-box__last">
+								<li v-for="turno in view.last" :key="turno.id">
+									{{ turno.label }}
+									<small>{{ turno.estado === 'completed' ? 'Atendido' : 'No se presentó' }}</small>
+								</li>
+							</ul>
+							<p v-else>
+								Aún no hay.
+							</p>
+						</section>
+					</div>
+				</div>
 			</template>
 		</div>
 	</NcAppContent>
-
-	<NcAppSidebar
-		v-if="chosen && view && showWaiting"
-		name="En espera"
-		:subname="`${view.waiting.length} ${view.waiting.length === 1 ? 'turno' : 'turnos'}`"
-		@close="showWaiting = false">
-		<WaitingList :waiting="view.waiting" :nextId="nextId" />
-	</NcAppSidebar>
 </template>
 
 <script>
 import NcAppContent from '@nextcloud/vue/components/NcAppContent'
-import NcAppSidebar from '@nextcloud/vue/components/NcAppSidebar'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
+import AccountOff from 'vue-material-design-icons/AccountOff.vue'
+import Bullhorn from 'vue-material-design-icons/Bullhorn.vue'
 import PaneHeader from '../staff/PaneHeader.vue'
 import WaitingList from './WaitingList.vue'
 import { box, messageFrom, warnError } from '../api.js'
+import { Spinner } from '../aps/spinner.js'
 import { readableOn } from '../lib/color.js'
 import { poll } from '../lib/poll.js'
 
 const STORAGE_KEY = 'totem.box'
 const OFFLINE = 'Sin conexión con el servidor. Reintentando…'
-
-/** The sidebar opens by itself where there is room beside the content; on a phone it waits to be asked. */
-const isWide = () => !window.matchMedia || window.matchMedia('(min-width: 1024px)').matches
 
 /**
  * Per-viewer convenience only: storage can be blocked, so every access is guarded.
@@ -167,7 +204,7 @@ function remembered() {
 
 export default {
 	name: 'BoxView',
-	components: { NcAppContent, NcAppSidebar, NcButton, NcNoteCard, PaneHeader, WaitingList },
+	components: { AccountOff, Bullhorn, NcAppContent, NcButton, NcNoteCard, PaneHeader, Spinner, WaitingList },
 	props: {
 		/** The queues and the ventanillas (GET /console/boxes); null until the first answer. */
 		overview: { type: Object, default: null },
@@ -177,12 +214,44 @@ export default {
 
 	emits: ['refresh'],
 	data() {
-		return { OFFLINE, chosen: null, view: null, now: Date.now(), busy: false, error: '', stateOffline: false, showWaiting: isWide() }
+		// `sending` is the action the server has not answered yet.
+		return { OFFLINE, chosen: null, view: null, now: Date.now(), sending: null, error: '', stateOffline: false }
 	},
 
 	computed: {
 		isCalled() {
 			return this.view?.current?.estado === 'called'
+		},
+
+		/** The turno on the page: the one held, else the one the server calls next. */
+		shown() {
+			return this.view.current ?? this.view.next
+		},
+
+		heading() {
+			if (this.view.current) {
+				return this.isCalled ? 'Llamado' : 'En atención'
+			}
+			return this.shown ? 'Siguiente' : 'Sin turnos'
+		},
+
+		/** The turno's colour, else that of the ventanilla's own unidad. */
+		color() {
+			return this.shown?.color ?? this.overview.servicios.find((s) => s.id === this.chosen.servicioIds[0])?.color
+		},
+
+		/** The queue comes oldest first. */
+		figures() {
+			return [
+				['En espera', this.view.waiting.length],
+				['Espera más larga', `${this.view.waiting[0]?.waitedMinutes ?? 0} min`],
+				['Atendidos hoy', this.view.atendidos],
+				['No se presentó', this.view.noShow],
+			]
+		},
+
+		preferentes() {
+			return this.view.waiting.filter((t) => t.preferente).length
 		},
 
 		/** The one big button: its label, look and availability follow the estado. */
@@ -255,11 +324,11 @@ export default {
 		},
 
 		async act(action) {
-			if (this.busy) {
+			if (this.sending) {
 				return
 			}
 			const id = this.chosen.id
-			this.busy = true
+			this.sending = action
 			this.error = ''
 			try {
 				const answer = await box.act(id, action)
@@ -283,7 +352,7 @@ export default {
 				} catch { /* the poll reports a lost connection */ }
 			} finally {
 				if (this.chosen?.id === id) {
-					this.busy = false
+					this.sending = null
 				}
 			}
 		},
@@ -298,7 +367,7 @@ export default {
 			this.chosen = null
 			this.view = null
 			this.stateOffline = false
-			this.busy = false
+			this.sending = null
 			this.error = ''
 		},
 
@@ -378,70 +447,168 @@ export default {
 	font-variant-numeric: tabular-nums;
 }
 
-/* The tile gives the list its margin and its colour already, and is narrower than the sidebar. */
-.totem-tile > .totem-side {
-	padding-inline: 0;
-}
-
+/* In a tile every turno is of the same unidad. */
 .totem-tile :deep(.totem-waiting__dot) {
 	display: none;
 }
 
-.totem-tile :deep(.totem-waiting__row) {
-	flex-wrap: wrap;
-	column-gap: calc(var(--default-grid-baseline) * 2);
-	row-gap: 0;
-	padding-inline: var(--default-grid-baseline);
+/* A ventanilla chosen: the turno and its actions, then the queue. The page is as high as the window. */
+.totem-box {
+	min-height: 100%;
+}
+
+.totem-box__work {
+	flex: 1;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: calc(var(--default-grid-baseline) * 5);
+}
+
+.totem-box__column {
+	display: flex;
+	flex-direction: column;
+	gap: calc(var(--default-grid-baseline) * 3);
+	min-width: 0;
+}
+
+.totem-box__figures--day {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(8.5em, 1fr));
+	gap: 0;
+	overflow: hidden;
+	border: 1px solid var(--color-border-dark);
+	border-radius: var(--border-radius-container);
+}
+
+.totem-box__figures--day > div {
+	justify-content: flex-end;
+	padding: calc(var(--default-grid-baseline) * 2) calc(var(--default-grid-baseline) * 3);
+	/* The line left of the first figure of each row falls outside the box. */
+	margin-inline-start: -1px;
+	border-inline-start: 1px solid var(--color-border);
+}
+
+/* Nextcloud pads every dt and dd, and aligns every dt to the end. */
+.totem-box__figures--day :is(dt, dd) {
+	margin: 0;
+	padding: 0;
+	text-align: start;
+}
+
+.totem-box__figures--day dt {
+	font-size: var(--font-size-small);
+	white-space: normal;
+	color: var(--color-text-maxcontrast);
+}
+
+.totem-box__figures--day dd {
 	white-space: nowrap;
 }
 
-.totem-box__current {
+.totem-box__turno {
+	--totem-color: var(--color-border-maxcontrast);
+	container-type: inline-size;
+	flex: 1;
 	display: flex;
 	flex-direction: column;
-	gap: calc(var(--default-grid-baseline) * 2);
-	padding-block: calc(var(--default-grid-baseline) * 2);
+	min-height: 13em;
+	overflow: hidden;
+	background: color-mix(in srgb, var(--totem-color) 9%, var(--color-main-background));
+	border: 2px solid var(--totem-color);
+	border-radius: var(--border-radius-container);
 }
 
+.totem-box__turno > header {
+	display: flex;
+	justify-content: space-between;
+	gap: calc(var(--default-grid-baseline) * 3);
+	padding: calc(var(--default-grid-baseline) * 3) calc(var(--default-grid-baseline) * 5);
+	font-size: 1.25em;
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+}
+
+.totem-box__shown {
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	gap: calc(var(--default-grid-baseline) * 3);
+	padding: calc(var(--default-grid-baseline) * 3) calc(var(--default-grid-baseline) * 5);
+	font-size: 1.15em;
+}
+
+.totem-box__shown p {
+	margin: 0;
+	max-width: 60ch;
+}
+
+/* The largest size at which the widest label, WWWW-G-014, fits a phone. */
 .totem-box__num {
-	font-size: clamp(3em, 11cqw, 7.5em);
+	font-size: min(10.5cqw, 10em);
 	font-weight: 700;
 	line-height: 1;
 	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
 }
 
-.totem-box__none {
-	font-size: 2em;
-	line-height: 1.2;
-	color: var(--color-text-maxcontrast);
+.totem-box__panel {
+	display: flex;
+	flex-direction: column;
+	gap: calc(var(--default-grid-baseline) * 2);
+	padding: calc(var(--default-grid-baseline) * 3) calc(var(--default-grid-baseline) * 4);
+	border: 1px solid var(--color-border-dark);
+	border-radius: var(--border-radius-container);
 }
 
-.totem-box__meta {
+.totem-box__panel > header {
 	display: flex;
 	flex-wrap: wrap;
-	align-items: center;
-	gap: var(--default-grid-baseline) calc(var(--default-grid-baseline) * 3);
-	font-size: 1.25em;
-	color: var(--color-text-maxcontrast);
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 0 calc(var(--default-grid-baseline) * 3);
 }
 
-.totem-box__meta > :last-child {
-	flex: 1 1 12em;
-	min-width: 0;
-}
-
-.totem-box__why {
+.totem-box__panel h3 {
 	margin: 0;
-	max-width: 60ch;
+	font-size: 1.15em;
+	font-weight: 700;
+}
+
+.totem-box__panel :is(p, small) {
+	margin: 0;
+	font-size: var(--font-size-small);
+	font-weight: normal;
 	color: var(--color-text-maxcontrast);
 }
 
-.totem-box__dot {
-	flex: none;
-	width: 0.75em;
-	height: 0.75em;
-	border-radius: 50%;
-	border: 1px solid var(--color-border-maxcontrast);
+.totem-box__last {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.totem-box__last li {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: calc(var(--default-grid-baseline) * 3);
+	min-height: var(--default-clickable-area);
+	border-top: 1px solid var(--color-border);
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+
+/* Side by side the queue takes the height the turno leaves it, and scrolls inside. */
+@container (min-width: 50em) {
+	.totem-box__work {
+		grid-template-columns: minmax(0, 1fr) minmax(19em, 22em);
+	}
+
+	.totem-box__panel--queue {
+		flex: 1 1 0;
+		min-height: 14em;
+	}
 }
 
 .totem-box__primary {
