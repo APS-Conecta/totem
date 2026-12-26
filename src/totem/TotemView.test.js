@@ -447,7 +447,7 @@ describe('a double tap on a way home', () => {
 
 		expect(wrapper.text()).toContain(home)
 		expect(wrapper.text()).not.toContain('¿Tienes 60 años o más')
-		expect(wrapper.find('header').exists()).toBe(false)
+		expect(wrapper.find('.t-band').exists()).toBe(false)
 	})
 
 	it.each([

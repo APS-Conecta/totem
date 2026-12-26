@@ -86,6 +86,26 @@ class TurnoMapper extends QBMapper {
 		return $counts;
 	}
 
+	/**
+	 * How many turnos wait in each servicio that day, by servicio id; a servicio where none waits is left out.
+	 *
+	 * @return array<int, int>
+	 */
+	public function waitingByServicio(string $day): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('servicio_id')
+			->selectAlias($qb->func()->count('*'), 'n')
+			->from($this->getTableName())
+			->where($qb->expr()->eq('day', $qb->createNamedParameter($day)))
+			->andWhere($qb->expr()->eq('estado', $qb->createNamedParameter(Estado::Waiting->value)))
+			->groupBy('servicio_id');
+		$result = $qb->executeQuery();
+		$waiting = array_map(intval(...), array_column($result->fetchAll(), 'n', 'servicio_id'));
+		$result->closeCursor();
+
+		return $waiting;
+	}
+
 	/** @return Turno[] oldest first */
 	public function findWaiting(int $servicioId, string $day): array {
 		$qb = $this->db->getQueryBuilder();

@@ -109,7 +109,10 @@ test('the display calls a turno in the theme\'s colours and fonts, on the unidad
 	}
 })
 
-/** The colours at a screen's lower and upper left corners, and the one the browser itself paints a page with no background in. */
+/**
+ * The colours at a screen's lower and upper left corners, the lower one's darkest channel, and the colour the browser
+ * itself paints a page with no background in.
+ */
 async function coloursAt(page) {
 	const { canvas, text, bottom } = await page.evaluate(() => {
 		const probe = document.body.appendChild(document.createElement('div'))
@@ -122,7 +125,14 @@ async function coloursAt(page) {
 		probe.remove()
 		return colours
 	})
-	return { canvas, text, background: await backgroundAt(page, 5, bottom), top: await backgroundAt(page, 5, 5) }
+	const background = await backgroundAt(page, 5, bottom)
+	const darkest = await page.evaluate((colour) => {
+		const pixel = new OffscreenCanvas(1, 1).getContext('2d')
+		pixel.fillStyle = colour
+		pixel.fillRect(0, 0, 1, 1)
+		return Math.min(...pixel.getImageData(0, 0, 1, 1).data)
+	}, background)
+	return { canvas, text, background, darkest, top: await backgroundAt(page, 5, 5) }
 }
 
 /** What a device set to `colorScheme` shows at `path`: `before` the app's script runs and `after` the app has mounted. */
@@ -155,17 +165,18 @@ async function look(browser, path, colorScheme) {
 }
 
 const WHITE = 'rgb(255, 255, 255)'
-// The kiosk's white cards lie on Nextcloud's lightest grey.
-const NEAR_WHITE = 'rgb(245, 245, 245)'
 
-for (const [name, path, background] of [
-	['the default kiosk', () => '/apps/totem/totem', NEAR_WHITE],
-	['a kiosk with an address', () => `/apps/totem/totem/${totem.slug}`, NEAR_WHITE],
-	['the display', () => `/apps/totem/display/${w.screen.slug}`, WHITE],
+// The kiosk's white cards lie on a tint of the theme's colour, near white; the display is white. `least` is how light
+// the page is at its darkest channel, of 255.
+for (const [name, path, least] of [
+	['the default kiosk', () => '/apps/totem/totem', 240],
+	['a kiosk with an address', () => `/apps/totem/totem/${totem.slug}`, 240],
+	['the display', () => `/apps/totem/display/${w.screen.slug}`, 255],
 ]) {
 	test(`${name} is as light on a device in dark mode as on one in light mode`, async ({ browser }) => {
 		const dark = await look(browser, path(), 'dark')
-		expect(dark.after).toMatchObject({ canvas: WHITE, background })
+		expect(dark.after.canvas).toBe(WHITE)
+		expect(dark.after.darkest).toBeGreaterThanOrEqual(least)
 		expect(dark.before).toMatchObject({ canvas: WHITE, background: WHITE })
 
 		expect(dark).toEqual(await look(browser, path(), 'light'))
