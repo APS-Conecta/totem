@@ -74,7 +74,7 @@ test('a closed unidad is grey with a lock and its hours, and a tap on it does no
 		// Had the tap opened the closed unidad's question, the open one's card would be gone from the screen.
 		await closed.click({ force: true })
 		await openQuestion(screen, w.servicio.name)
-		await expect(screen.locator('.t-band')).toContainText(w.servicio.name)
+		await expect(screen.locator('.t-head')).toContainText(w.servicio.name)
 	} finally {
 		await patient.close()
 	}

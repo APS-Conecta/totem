@@ -56,7 +56,7 @@ async function askFarmaciaAndHold(screen) {
 async function refuseAndExpectQuestion(screen, route, name) {
 	await route.fulfill({ status: 422, contentType: 'application/json', body: JSON.stringify({ message: 'Hoy ya no quedan turnos para Farmacia.' }) })
 
-	await expect(screen.locator('.t-band')).toContainText(`${name} ${run}`)
+	await expect(screen.locator('.t-head')).toContainText(`${name} ${run}`)
 	// The buttons come back enabled once the refusal has been handled, so the alert check below is not early.
 	await expect(screen.getByRole('button', { name: 'Sí', exact: true })).toBeEnabled()
 	await expect(screen.getByRole('button', { name: 'No', exact: true })).toBeEnabled()
