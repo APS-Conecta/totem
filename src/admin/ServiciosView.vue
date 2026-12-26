@@ -12,74 +12,73 @@
 		@close="closeForm">
 		<template #list>
 			<ListNotice plural="unidades" :failed="loadFailed" :empty="loaded && !servicios.length" />
-			<div class="totem-scroll">
-				<table class="totem-table">
-					<caption class="totem-sr">
-						Unidades y ventanillas
-					</caption>
-					<thead>
-						<tr>
-							<th>Unidad</th>
-							<th>Ventanillas</th>
-							<th>Prefijo</th>
-							<th>Horario</th>
-							<th>Cupo</th>
-							<th>Estado</th>
-							<th>Tipo</th>
-						</tr>
-					</thead>
-					<tbody>
-						<tr
-							v-for="servicio in servicios"
-							:key="servicio.id"
-							:class="{ 'totem-selected': editing && servicio.id === form.id }">
-							<th scope="row">
-								<NcButton
-									variant="tertiary"
-									alignment="start"
-									:aria-pressed="String(editing && servicio.id === form.id)"
-									@click="pick(servicio)">
-									<template #icon>
-										<span class="totem-dot" :style="{ background: servicio.color }" />
-									</template>
-									{{ servicio.name }}
-								</NcButton>
-							</th>
-							<td>
-								<ul class="totem-boxes">
-									<li v-for="box in boxesOf(servicio.id)" :key="box.id">
-										{{ box.name }}
-										<small v-if="box.servicioIds.length > 1">También {{ helpedBy(box) }}</small>
-									</li>
-								</ul>
-								<NcButton
-									variant="tertiary"
-									:disabled="adding.includes(servicio.id)"
-									:aria-label="`Agregar ventanilla a ${servicio.name}`"
-									@click="addBox(servicio)">
-									<template #icon>
-										<NcLoadingIcon v-if="adding.includes(servicio.id)" />
-										<Plus v-else :size="20" />
-									</template>
-									Ventanilla
-								</NcButton>
-								<NcNoteCard v-if="addFailure.servicioId === servicio.id" type="error">
-									{{ addFailure.reason }}
-								</NcNoteCard>
-							</td>
-							<td>{{ servicio.prefix }}</td>
-							<td>{{ servicio.opens }}–{{ servicio.closes }}</td>
-							<td>{{ servicio.dailyQuota ?? 'Sin límite' }}</td>
-							<td>{{ servicio.active ? 'Activa' : 'Inactiva' }}</td>
-							<td>{{ servicio.isSector ? 'Sector' : 'Unidad' }}</td>
-						</tr>
-					</tbody>
-				</table>
+			<div class="totem-tiles">
+				<article
+					v-for="servicio in servicios"
+					:key="servicio.id"
+					class="totem-tile"
+					:class="{ 'totem-tile--selected': editing && servicio.id === form.id }"
+					:aria-labelledby="`totem-unidad-${servicio.id}`">
+					<header :style="{ background: servicio.color, color: readableOn(servicio.color) }">
+						<h3 :id="`totem-unidad-${servicio.id}`">
+							{{ servicio.name }}
+						</h3>
+						<span>{{ servicio.prefix }}</span>
+					</header>
+					<dl>
+						<dt>Horario</dt>
+						<dd>{{ servicio.opens }} a {{ servicio.closes }}</dd>
+						<dt>Cupo diario</dt>
+						<dd>{{ servicio.dailyQuota ?? 'Sin límite' }}</dd>
+						<dt>Estado</dt>
+						<dd :class="{ 'totem-tile__good': servicio.active }">
+							{{ servicio.active ? 'Activa' : 'Inactiva' }}
+						</dd>
+						<template v-if="servicio.isSector">
+							<dt>Tipo</dt>
+							<dd>Sector</dd>
+						</template>
+					</dl>
+					<ul class="totem-boxes">
+						<li v-for="box in boxesOf(servicio.id)" :key="box.id">
+							{{ box.name }}
+							<small v-if="box.servicioIds.length > 1">También {{ helpedBy(box) }}</small>
+						</li>
+					</ul>
+					<NcNoteCard v-if="addFailure.servicioId === servicio.id" type="error">
+						{{ addFailure.reason }}
+					</NcNoteCard>
+					<footer>
+						<NcButton
+							:aria-label="`Editar ${servicio.name}`"
+							:aria-pressed="String(editing && servicio.id === form.id)"
+							@click="pick(servicio)">
+							<template #icon>
+								<Pencil :size="20" />
+							</template>
+							Editar
+						</NcButton>
+						<NcButton
+							variant="tertiary"
+							:disabled="adding.includes(servicio.id)"
+							:aria-label="`Agregar ventanilla a ${servicio.name}`"
+							@click="addBox(servicio)">
+							<template #icon>
+								<NcLoadingIcon v-if="adding.includes(servicio.id)" />
+								<Plus v-else :size="20" />
+							</template>
+							Ventanilla
+						</NcButton>
+					</footer>
+				</article>
 			</div>
 		</template>
 
 		<template #form>
 			<form class="totem-form" @submit.prevent="save">
+				<div class="totem-preview" inert>
+					<ServicioCard :servicio="card" :count="4" />
+				</div>
 				<NcTextField v-model="form.name" label="Nombre" maxlength="28" />
 				<div class="totem-row">
 					<NcTextField
@@ -93,6 +92,28 @@
 						label="Cupo diario"
 						placeholder="Sin límite" />
 				</div>
+				<fieldset class="totem-fieldset">
+					<legend>Color</legend>
+					<div class="totem-colors">
+						<input
+							v-for="{ hex, name } in COLORS"
+							:key="hex"
+							v-model="form.color"
+							type="radio"
+							name="color"
+							class="totem-swatch"
+							:value="hex"
+							:aria-label="name"
+							:title="name"
+							:style="{ background: hex }">
+					</div>
+					<label class="totem-color">
+						<input v-model="form.color" type="color" class="totem-input totem-input--color">
+						<span>Otro color</span>
+					</label>
+					<span v-if="legible" role="status" class="totem-ratio totem-ratio--good">{{ contrastText }}</span>
+					<span v-else role="alert" class="totem-ratio totem-ratio--bad">{{ contrastText }}. Elige un color más oscuro o más claro.</span>
+				</fieldset>
 				<div class="totem-row">
 					<label class="totem-label">
 						<span>Abre</span>
@@ -102,19 +123,6 @@
 						<span>Cierra</span>
 						<input v-model="form.closes" type="time" class="totem-input">
 					</label>
-				</div>
-				<div class="totem-label">
-					<label for="totem-servicio-color">Color</label>
-					<span class="totem-color">
-						<input
-							id="totem-servicio-color"
-							v-model="form.color"
-							type="color"
-							class="totem-input totem-input--color">
-						<span class="totem-chip" :style="{ background: form.color, color: readableOn(form.color) }">{{ form.prefix.toUpperCase() || '—' }}</span>
-						<span v-if="legible" role="status" class="totem-ratio totem-ratio--good">{{ contrastText }}</span>
-						<span v-else role="alert" class="totem-ratio totem-ratio--bad">{{ contrastText }}. Elige un color más oscuro o más claro.</span>
-					</span>
 				</div>
 				<NcCheckboxRadioSwitch v-model="form.active" type="switch">
 					Activa
@@ -148,8 +156,10 @@
 					</template>
 					Agregar ventanilla
 				</NcButton>
-				<FormOutcome :error="error" :notice="notice" />
-				<SaveButton label="Guardar unidad" :saving="saving" :saved="isSaved" />
+				<div class="totem-form__foot">
+					<FormOutcome :error="error" :notice="notice" />
+					<SaveButton label="Guardar unidad" :saving="saving" :saved="isSaved" />
+				</div>
 			</form>
 		</template>
 	</ConfigSection>
@@ -161,7 +171,9 @@ import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwit
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
+import Pencil from 'vue-material-design-icons/Pencil.vue'
 import Plus from 'vue-material-design-icons/Plus.vue'
+import ServicioCard from '../totem/ServicioCard.vue'
 import ConfigSection from './ConfigSection.vue'
 import ConfirmDelete from './ConfirmDelete.vue'
 import FormOutcome from './FormOutcome.vue'
@@ -169,11 +181,11 @@ import ListNotice from './ListNotice.vue'
 import SaveButton from './SaveButton.vue'
 import ServicioChecks from './ServicioChecks.vue'
 import { admin, messageFrom, warnError } from '../api.js'
-import { contrastRatio, hasLegibleText, readableOn } from '../lib/color.js'
+import { COLORS, contrastRatio, hasLegibleText, readableOn } from '../lib/color.js'
 import { isGone, reasonFor } from './reason.js'
 import withSaving from './withSaving.js'
 
-const blankForm = () => ({ id: null, name: '', prefix: '', dailyQuota: '', opens: '08:00', closes: '17:00', color: '#0b6e4f', active: true, isSector: false, boxes: [] })
+const blankForm = () => ({ id: null, name: '', prefix: '', dailyQuota: '', opens: '08:00', closes: '17:00', color: COLORS[0].hex, active: true, isSector: false, boxes: [] })
 
 let drafts = 0
 /**
@@ -199,10 +211,11 @@ function nextName(boxes) {
 
 export default {
 	name: 'ServiciosView',
-	components: { ConfigSection, ConfirmDelete, FormOutcome, ListNotice, NcButton, NcCheckboxRadioSwitch, NcLoadingIcon, NcNoteCard, NcTextField, Plus, SaveButton, ServicioChecks },
+	components: { ConfigSection, ConfirmDelete, FormOutcome, ListNotice, NcButton, NcCheckboxRadioSwitch, NcLoadingIcon, NcNoteCard, NcTextField, Pencil, Plus, SaveButton, ServicioCard, ServicioChecks },
 	mixins: [withSaving],
 	data() {
 		return {
+			COLORS,
 			servicios: [],
 			boxes: [],
 			form: blankForm(),
@@ -224,6 +237,11 @@ export default {
 		/** The servicios a ventanilla of the open one may help. */
 		others() {
 			return this.servicios.filter((servicio) => servicio.id !== this.form.id)
+		},
+
+		/** The open form as the totem will list it; open whatever the hour, so its color shows. */
+		card() {
+			return { ...this.form, prefix: this.form.prefix.toUpperCase(), isOpen: true, waiting: 0 }
 		},
 
 		legible() {

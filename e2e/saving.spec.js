@@ -28,17 +28,18 @@ const nameField = (page) => sidebarOf(page).getByLabel('Nombre', { exact: true }
 const ventanillaField = (page) => sidebarOf(page).getByLabel('Nombre de la ventanilla')
 /** Found by its place in the form: a busy button's accessible name may start with its spinner's. */
 const saveButton = (page) => sidebarOf(page).locator('button[type="submit"]')
-const rowOf = (page, name) => page.getByRole('rowheader', { name, exact: true })
-const ventanillasOf = (page, unidad) => page.getByRole('row').filter({ has: rowOf(page, unidad) }).getByRole('listitem')
+/** A unidad is a tile; a pantalla or a tótem, the header of its row. */
+const itemOf = (page, name) => page.getByRole('article', { name, exact: true }).or(page.getByRole('rowheader', { name, exact: true }))
+const ventanillasOf = (page, unidad) => itemOf(page, unidad).getByRole('listitem')
 const ventanillaOf = (page, name) => ventanillasOf(page, w.servicio.name).filter({ hasText: name })
-const pick = (page, name) => rowOf(page, name).getByRole('button').click()
+const pick = (page, name) => itemOf(page, name).locator('[aria-pressed]').click()
 
 // A ventanilla is edited in the form of its unidad: `opened` is the record picked in the list, `button` what saves it.
 const FORMS = [
 	{ what: 'ventanilla', section: 'boxes', opened: () => w.servicio, button: 'Guardar unidad', field: ventanillaField, listed: ventanillaOf },
-	{ what: 'unidad', section: 'servicios', opened: () => w.servicio, button: 'Guardar unidad', field: nameField, listed: rowOf },
-	{ what: 'pantalla', section: 'pantallas', opened: () => w.screen, button: 'Guardar pantalla', field: nameField, listed: rowOf },
-	{ what: 'tótem', section: 'totems', opened: () => totem, button: 'Guardar tótem', field: nameField, listed: rowOf },
+	{ what: 'unidad', section: 'servicios', opened: () => w.servicio, button: 'Guardar unidad', field: nameField, listed: itemOf },
+	{ what: 'pantalla', section: 'pantallas', opened: () => w.screen, button: 'Guardar pantalla', field: nameField, listed: itemOf },
+	{ what: 'tótem', section: 'totems', opened: () => totem, button: 'Guardar tótem', field: nameField, listed: itemOf },
 ]
 
 /**
@@ -92,7 +93,7 @@ function noticeBesideButton(page) {
 }
 
 for (const { what, section, opened, button, field, listed } of FORMS) {
-	test(`saving a ${what} shows a spinner, is sent once and updates its row with no second read of the list`, async ({ page }) => {
+	test(`saving a ${what} shows a spinner, is sent once and updates its place in the list with no second read of the list`, async ({ page }) => {
 		await page.goto(`/apps/totem/admin#${section}`)
 		await pick(page, opened().name)
 		const name = `Nuevo ${w.prefix}`
