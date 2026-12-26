@@ -18,5 +18,7 @@ const contextOptions = {
 // The kiosk runs Chrome with --autoplay-policy=no-user-gesture-required: the tests do too.
 const channel = process.env.PW_CHANNEL || undefined
 const launchOptions = { args: ['--autoplay-policy=no-user-gesture-required'] }
+// Chrome's own default, for the tests of a page whose sound is blocked until someone touches it.
+const soundBlockedOptions = { args: ['--autoplay-policy=document-user-activation-required'] }
 
-module.exports = { channel, contextOptions, launchOptions }
+module.exports = { channel, contextOptions, launchOptions, soundBlockedOptions }

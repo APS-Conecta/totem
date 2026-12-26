@@ -8,7 +8,7 @@
 // model requests are refused, so every Aviso falls back to the browser's voice.
 
 const { test, expect } = require('@playwright/test')
-const { callNew, login, openDisplay, world } = require('./helpers')
+const { FEED, callNew, login, openDisplay, world } = require('./helpers')
 
 test('the first llamado after a page load is spoken by the browser voice whose list loads late', async ({ browser, page }) => {
 	await login(page)
@@ -43,7 +43,8 @@ test('the first llamado after a page load is spoken by the browser voice whose l
 			}
 		})
 		await room.reload()
-		await expect(room.locator('.d-foot .cap')).toHaveText(/^Sonido y voz activados/)
+		// Any feed answer after the load means the first one was given: from here a llamado is new.
+		await room.waitForResponse(FEED)
 
 		const label = await callNew(page, w)
 		await expect(room.getByRole('status')).toContainText(label, { timeout: 8_000 })

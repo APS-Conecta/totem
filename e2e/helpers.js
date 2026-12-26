@@ -6,7 +6,8 @@
 // kiosk page as a patient or a Pantalla that counts its chimes, make a llamado, and take a turno at the
 // Tótem past its double-tap windows.
 
-const { expect } = require('@playwright/test')
+const { chromium } = require('@playwright/test')
+const { channel, contextOptions, soundBlockedOptions } = require('./browser')
 
 /**
  *
@@ -187,26 +188,26 @@ async function takeTurno(page, servicioName, answer) {
 const FEED = /\/apps\/totem\/display\/[^/]+\/feed/
 
 /**
- * The display of `w`'s Pantalla, its AudioContext kept on window.__audio; `locked` suspends it as it is made.
+ * A browser that blocks the sound of a page until someone touches it: the test that launches it closes it.
+ */
+const launchSoundBlocked = () => chromium.launch({ channel, ...soundBlockedOptions })
+
+/**
+ * The display of `w`'s Pantalla on a touch screen, its AudioContext kept on window.__audio.
  * Every chime the page rings builds one compressor, so window.__chimes counts the chimes without playing them.
  *
  * @param browser
  * @param w
- * @param root0
- * @param root0.locked
  */
-async function openDisplay(browser, w, { locked = false } = {}) {
-	const room = await (await browser.newContext({ locale: 'es-CL' })).newPage()
-	await room.addInitScript((startLocked) => {
+async function openDisplay(browser, w) {
+	const room = await (await browser.newContext({ ...contextOptions, hasTouch: true })).newPage()
+	await room.addInitScript(() => {
 		window.__chimes = 0
 		const Native = window.AudioContext
 		window.AudioContext = class extends Native {
 			constructor(...args) {
 				super(...args)
 				window.__audio = this
-				if (startLocked) {
-					this.suspend()
-				}
 			}
 
 			createDynamicsCompressor() {
@@ -214,10 +215,9 @@ async function openDisplay(browser, w, { locked = false } = {}) {
 				return super.createDynamicsCompressor()
 			}
 		}
-	}, locked)
-	await room.goto('/apps/totem/display/' + w.screen.slug)
-	// The caption names the Pantalla's own sound once the first feed answer is in: from here a llamado is new.
-	await expect(room.locator('.d-foot .cap')).toHaveText(/^Sonido (apagado|activado|y voz activados)/)
+	})
+	// Once the server has given the first feed answer, a llamado is new.
+	await Promise.all([room.waitForResponse(FEED), room.goto('/apps/totem/display/' + w.screen.slug)])
 	return room
 }
 
@@ -229,19 +229,66 @@ async function openDisplay(browser, w, { locked = false } = {}) {
 const chimes = (room) => room.evaluate(() => window.__chimes)
 
 /**
+ * A unidad is never deleted, only switched off: move the `name` or the `prefix` a spec asks for off whatever unidad
+ * of an earlier test or run holds it.
+ *
+ * @param page
+ * @param root0
+ * @param root0.name
+ * @param root0.prefix
+ */
+async function freeServicio(page, { name, prefix }) {
+	for (const s of await call(page, 'GET', '/apps/totem/servicios')) {
+		if (s.name === name || s.prefix === prefix) {
+			await call(page, 'PUT', `/apps/totem/servicios/${s.id}`, { ...s, name: `Previa ${s.id}`, prefix: nextPrefix(), active: false })
+		}
+	}
+}
+
+/**
+ * Issues a turno of `w`'s servicio.
+ *
+ * @param page
+ * @param w
+ * @param preferente
+ */
+const issue = (page, w, preferente) => call(page, 'POST', '/apps/totem/turnos', { servicioId: w.servicio.id, preferente })
+
+/**
+ * Calls the next turno at `w`'s box, free and with an issued turno; answers the called one.
+ * A turno still waiting when its Día ends is never called: the box then finds none, and a new one is issued.
+ *
+ * @param page
+ * @param w
+ * @param preferente the kind of the new turno
+ */
+async function callNext(page, w, preferente) {
+	const callUrl = `/apps/totem/console/${w.box.id}/call`
+	try {
+		return (await call(page, 'POST', callUrl)).current
+	} catch (error) {
+		if (!error.message.includes('No hay turnos en espera.')) {
+			throw error
+		}
+		await issue(page, w, preferente)
+		return (await call(page, 'POST', callUrl)).current
+	}
+}
+
+/**
  * Frees the box of its called turno, takes a new one and calls it; answers its label.
  *
  * @param page
  * @param w
+ * @param preferente
  */
-async function callNew(page, w) {
+async function callNew(page, w, preferente = false) {
 	const { current } = await call(page, 'GET', `/apps/totem/console/${w.box.id}/state`)
 	if (current?.estado === 'called') {
 		await call(page, 'POST', `/apps/totem/console/${w.box.id}/absent`)
 	}
-	const turno = await call(page, 'POST', '/apps/totem/turnos', { servicioId: w.servicio.id, preferente: false })
-	await call(page, 'POST', `/apps/totem/console/${w.box.id}/call`)
-	return turno.label
+	await issue(page, w, preferente)
+	return (await callNext(page, w, preferente)).label
 }
 
-module.exports = { FEED, answerQuestion, call, callNew, chimes, kiosk, login, nextPrefix, openDisplay, openQuestion, takeTurno, world }
+module.exports = { FEED, answerQuestion, call, callNew, callNext, chimes, freeServicio, issue, kiosk, launchSoundBlocked, login, nextPrefix, openDisplay, openQuestion, takeTurno, world }

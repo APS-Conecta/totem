@@ -16,7 +16,7 @@ The domain's words, fixed so the code says what the team says. **On screen two o
 
 **Pantalla**: a waiting-room display. It lists the servicios it shows (none listed means all) and has its own volume and voice (Mujer, Hombre or none). _Avoid_: monitor, TV.
 
-**Box** (on screen: **Ventanilla**): a desk, with the servicios it covers. A box may cover several; it then calls the candidate that has waited longest. _Avoid_: "box" on screen, módulo, puesto.
+**Box** (on screen: **Ventanilla**): a desk that belongs to one servicio, the first of its `servicioIds`, and may help others, the rest of them. Its name is unique among the boxes of its own servicio, so each sector can have its «Ventanilla 1». It calls the candidate that has waited longest among all its servicios. When that turno is of a servicio it helps, the spoken call adds the box's own («Dirígete a ventanilla 1 de Sector Luna.»). _Avoid_: "box" on screen, módulo, puesto.
 
 **Estado**: `waiting → called → in_service → completed`, or `called → no_show`. _Avoid_: status.
 
