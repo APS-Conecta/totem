@@ -80,7 +80,7 @@ class ServicioService {
 
 	/** @param array<string, mixed> $data */
 	private function fill(Servicio $servicio, array $data): void {
-		$name = Fields::text($data['name'] ?? '', 'El nombre', 28);
+		$name = Fields::text($data['name'] ?? '', 'El nombre', 60);
 		$prefix = Fields::prefix($data['prefix'] ?? '');
 		$opens = Fields::time($data['opens'] ?? '', 'La hora de apertura');
 		$closes = Fields::time($data['closes'] ?? '', 'La hora de cierre');

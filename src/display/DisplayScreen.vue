@@ -94,7 +94,7 @@ const recent = computed(() => {
 				</div>
 				<div class="d-to">
 					<ArrowRightBold />
-					<span class="d-room"><span v-fit><b>{{ current.box }}</b><small v-if="current.boxServicio">{{ current.boxServicio }}</small></span></span>
+					<span class="d-room"><span v-fit><b v-fit>{{ current.box }}</b><small v-if="current.boxServicio">{{ current.boxServicio }}</small></span></span>
 				</div>
 			</div>
 			<div class="d-list">
@@ -105,7 +105,7 @@ const recent = computed(() => {
 					class="d-row"
 					:style="{ '--c': row.color }">
 					<span class="d-room"><span v-fit class="d-label">{{ row.label }}</span></span>
-					<span class="d-room"><span v-fit class="d-place"><b>{{ row.box }}</b><small>{{ row.boxServicio ?? row.servicio }}</small></span></span>
+					<span class="d-room"><span v-fit class="d-place"><b v-fit>{{ row.box }}</b><small>{{ row.boxServicio ?? row.servicio }}</small></span></span>
 				</div>
 			</div>
 		</template>
@@ -115,7 +115,8 @@ const recent = computed(() => {
 <style>
 /* Its colours are Nextcloud's variables and its fonts the theme's: body text through --font-face, headings through the
    theme's heading font. A unidad's colour is data (--c). A .d-room holds one text at the largest size that fits it
-   (fit.js), up to the size the mockup gives it. */
+   (fit.js), up to the size the mockup gives it. A ventanilla's name fits its line by itself, so the unidad's name under
+   it is the one that gives way when both need more room than there is. */
 .d-screen { --k: min(100cqw / 1920, 100cqh / 1080); width: 100%; height: 100%; overflow: hidden; display: grid; grid-template: calc(124 * var(--k)) minmax(0, 1fr) / minmax(0, 64fr) minmax(0, 36fr); background: var(--color-main-background); color: var(--color-main-text); line-height: 1.08; }
 .d-screen * { box-sizing: border-box; min-width: 0; }
 .d-screen h2, .d-screen p, .d-screen ul { margin: 0; padding: 0; }
@@ -150,7 +151,7 @@ const recent = computed(() => {
 .d-label { font-size: calc(min(var(--f), 56) * var(--k)); font-weight: 900; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .d-place { text-align: end; }
 .d-place b { display: block; font-size: calc(min(var(--f), 36) * var(--k)); font-weight: 800; white-space: nowrap; }
-.d-place small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-text-maxcontrast); font-size: calc(28 * var(--k)); font-weight: 600; }
+.d-place small { display: block; color: var(--color-text-maxcontrast); font-size: calc(min(var(--f), 28) * var(--k)); font-weight: 600; }
 
 .d-idle { grid-area: 2 / 1 / -1 / -1; display: flex; flex-direction: column; justify-content: center; gap: calc(50 * var(--k)); padding: calc(56 * var(--k)); background: color-mix(in srgb, var(--color-primary-element-light) 25%, var(--color-main-background)); font-weight: 700; }
 .d-idle h2 { font-size: calc(170 * var(--k)); line-height: inherit; text-wrap: balance; }
@@ -172,7 +173,7 @@ const recent = computed(() => {
 	.d-list { border-inline-start: 0; border-top: calc(4 * var(--k)) solid var(--color-border); }
 	.d-label { font-size: calc(min(var(--f), 66) * var(--k)); }
 	.d-place b { font-size: calc(min(var(--f), 42) * var(--k)); }
-	.d-place small { font-size: calc(34 * var(--k)); }
+	.d-place small { font-size: calc(min(var(--f), 34) * var(--k)); }
 	.d-idle ul { font-size: calc(42 * var(--k)); }
 	.d-idle .material-design-icon { width: calc(170 * var(--k)); height: calc(170 * var(--k)); }
 }

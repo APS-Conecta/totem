@@ -41,7 +41,7 @@ defineProps({
 /* Sized in the design pixels (--k) of the screen that holds it, which is also the size container `scr`. The shape and
    the sizes follow how many cards share that screen (docs/mockups/redesign.html): --block is the width of the prefix's
    block, and --pre and --name are the largest sizes of the prefix and the name, which take the largest one that fits
-   (fit.js). The doubled class wins over NcButton's own rules, its hover included. */
+   (fit.js); --facts is the size of the line under the name, never larger than the name. The doubled class wins over NcButton's own rules, its hover included. */
 .button-vue.t-card.t-card { --block: 270; --pre: 81; --name: 90; --facts: 42; display: flex; align-items: stretch; width: auto; min-width: 0; min-height: 0; padding: 0; overflow: hidden; background: var(--color-main-background); color: var(--color-main-text); border: calc(4 * var(--k)) solid var(--color-border-dark); border-radius: calc(32 * var(--k)); box-shadow: 0 calc(10 * var(--k)) calc(24 * var(--k)) calc(-14 * var(--k)) var(--color-box-shadow); font: inherit; line-height: 1.12; text-align: start; }
 .button-vue.t-card.t-card:hover:not(:disabled) { background: var(--color-main-background); color: var(--color-main-text); }
 .button-vue.t-card.t-card:active:not(:disabled) { background: var(--color-main-background); border-color: var(--color-primary-element); }
@@ -52,9 +52,9 @@ defineProps({
 .t-card .pre { flex: none; display: flex; width: calc(var(--block) * var(--k)); background: var(--color-background-darker); font-weight: 900; text-align: center; }
 .t-card .pre .room { margin: calc(16 * var(--k)); white-space: nowrap; }
 .t-card .pre .room > span { font-size: calc(min(var(--f), var(--pre)) * var(--k)); }
-.t-card .room { flex: 1; white-space: normal; min-width: 0; margin: calc(20 * var(--k)) calc(40 * var(--k)); display: flex; flex-direction: column; justify-content: center; }
+.t-card .room { flex: 1; white-space: normal; min-width: 0; min-height: 0; margin: calc(20 * var(--k)) calc(40 * var(--k)); display: flex; flex-direction: column; justify-content: center; }
 .t-card .name { display: block; font-size: calc(min(var(--f), var(--name)) * var(--k)); font-weight: 700; text-wrap: balance; }
-.t-card .facts { display: flex; flex-wrap: wrap; gap: 0 calc(26 * var(--k)); margin-top: calc(12 * var(--k)); font-size: calc(var(--facts) * var(--k)); font-weight: 600; color: var(--color-text-maxcontrast); }
+.t-card .facts { display: flex; flex-wrap: wrap; gap: 0 calc(26 * var(--k)); margin-top: calc(12 * var(--k)); font-size: calc(min(var(--f), var(--facts)) * var(--k)); font-weight: 600; color: var(--color-text-maxcontrast); }
 .t-card .hours { display: flex; align-items: center; gap: calc(12 * var(--k)); color: var(--color-main-text); }
 .t-card .lock-icon svg { width: 1.2em; height: 1.2em; }
 .t-card .chevron-right-icon { flex: none; align-self: center; margin-inline-end: calc(36 * var(--k)); color: var(--color-primary-element); }
