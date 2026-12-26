@@ -22,22 +22,24 @@ test.afterEach(async ({ page }) => {
 	await w.cleanup()
 })
 
-const FORMS = [
-	{ what: 'ventanilla', section: 'boxes', record: () => w.box },
-	{ what: 'unidad', section: 'servicios', record: () => w.servicio },
-	{ what: 'pantalla', section: 'pantallas', record: () => w.screen },
-	{ what: 'tótem', section: 'totems', record: () => totem },
-]
-
 const addressOf = (section) => new RegExp(`/apps/totem/${section}(/\\d+)?$`)
 const sidebarOf = (page) => page.getByRole('complementary')
-const nameField = (page) => sidebarOf(page).getByLabel('Nombre')
+const nameField = (page) => sidebarOf(page).getByLabel('Nombre', { exact: true })
+const ventanillaField = (page) => sidebarOf(page).getByLabel('Nombre de la ventanilla')
 /** Found by its place in the form: a busy button's accessible name may start with its spinner's. */
 const saveButton = (page) => sidebarOf(page).locator('button[type="submit"]')
 const rowOf = (page, name) => page.getByRole('rowheader', { name, exact: true })
-/** Only these two rows' relative places: other rows may stand around them. */
-const expectOrder = (page, first, second) => expect(rowOf(page, first).or(rowOf(page, second))).toHaveText([first, second])
+const ventanillasOf = (page, unidad) => page.getByRole('row').filter({ has: rowOf(page, unidad) }).getByRole('listitem')
+const ventanillaOf = (page, name) => ventanillasOf(page, w.servicio.name).filter({ hasText: name })
 const pick = (page, name) => rowOf(page, name).getByRole('button').click()
+
+// A ventanilla is edited in the form of its unidad: `opened` is the record picked in the list, `button` what saves it.
+const FORMS = [
+	{ what: 'ventanilla', section: 'boxes', opened: () => w.servicio, button: 'Guardar unidad', field: ventanillaField, listed: ventanillaOf },
+	{ what: 'unidad', section: 'servicios', opened: () => w.servicio, button: 'Guardar unidad', field: nameField, listed: rowOf },
+	{ what: 'pantalla', section: 'pantallas', opened: () => w.screen, button: 'Guardar pantalla', field: nameField, listed: rowOf },
+	{ what: 'tótem', section: 'totems', opened: () => totem, button: 'Guardar tótem', field: nameField, listed: rowOf },
+]
 
 /**
  * Every save the section sends from now on waits for `release()`, then `answer` settles it (the server, unless given);
@@ -89,24 +91,24 @@ function noticeBesideButton(page) {
 	})
 }
 
-for (const { what, section, record } of FORMS) {
+for (const { what, section, opened, button, field, listed } of FORMS) {
 	test(`saving a ${what} shows a spinner, is sent once and updates its row with no second read of the list`, async ({ page }) => {
 		await page.goto(`/apps/totem/admin#${section}`)
-		await pick(page, record().name)
+		await pick(page, opened().name)
 		const name = `Nuevo ${w.prefix}`
-		await nameField(page).fill(name)
+		await field(page).fill(name)
 		const saves = await holdSaves(page, section)
 
 		expect(await pressTwice(saveButton(page))).toBeLessThan(100)
 
 		await expect(saveButton(page)).toBeDisabled()
-		await expect(saveButton(page)).toHaveText(`Guardar ${what}`)
+		await expect(saveButton(page)).toHaveText(button)
 		await expect(sidebarOf(page).getByRole('status').filter({ hasText: 'Se está guardando.' })).toHaveCount(1)
-		await nameField(page).press('Enter')
+		await field(page).press('Enter')
 
 		saves.release()
 		await expect(sidebarOf(page).getByRole('status').filter({ hasText: 'Guardado.' })).toBeVisible()
-		await expect(rowOf(page, name)).toBeVisible()
+		await expect(listed(page, name)).toBeVisible()
 		await expect(saveButton(page)).toBeEnabled()
 		await expect(saveButton(page).locator('.loading-icon')).toHaveCount(0)
 		expect(saves.sent.map((body) => body.name)).toEqual([name])
@@ -119,9 +121,9 @@ for (const { what, section, record } of FORMS) {
 
 	test(`a ${what} that could not be saved keeps what was typed and can be saved again`, async ({ page }) => {
 		await page.goto(`/apps/totem/admin#${section}`)
-		await pick(page, record().name)
+		await pick(page, opened().name)
 		const name = `Nuevo ${w.prefix}`
-		await nameField(page).fill(name)
+		await field(page).fill(name)
 
 		const failures = [
 			[(route) => route.fulfill({ status: 422, contentType: 'application/json', body: JSON.stringify({ message: 'Ese nombre ya está en uso.' }) }), 'Ese nombre ya está en uso.'],
@@ -133,22 +135,22 @@ for (const { what, section, record } of FORMS) {
 
 			await expect(sidebarOf(page).getByRole('alert')).toHaveText(sentence)
 			await expect(saveButton(page)).toBeEnabled()
-			await expect(nameField(page)).toHaveValue(name)
+			await expect(field(page)).toHaveValue(name)
 			await expect(sidebarOf(page).getByText('Guardado.')).toHaveCount(0)
 		}
 
 		await saveButton(page).click()
-		await expect(rowOf(page, name)).toBeVisible()
+		await expect(listed(page, name)).toBeVisible()
 	})
 }
 
 test('a new ventanilla joins the list from the answer', async ({ page }) => {
 	await page.goto('/apps/totem/admin#boxes')
-	await expect(rowOf(page, w.box.name)).toBeVisible()
+	await expect(ventanillasOf(page, w.servicio.name)).toHaveText([w.box.name])
+	await pick(page, w.servicio.name)
+	await sidebarOf(page).getByRole('button', { name: 'Agregar ventanilla' }).click()
 	const name = `Otra ${w.prefix}`
-	await page.getByRole('button', { name: 'Nueva ventanilla' }).click()
-	await nameField(page).fill(name)
-	await sidebarOf(page).getByText(w.servicio.name, { exact: true }).click()
+	await sidebarOf(page).getByRole('group', { name: 'Ventanilla 1', exact: true }).getByLabel('Nombre de la ventanilla').fill(name)
 	const saves = await holdSaves(page, 'boxes')
 	saves.release()
 	const answer = page.waitForResponse((response) => addressOf('boxes').test(response.url()) && response.request().method() === 'POST')
@@ -157,82 +159,58 @@ test('a new ventanilla joins the list from the answer', async ({ page }) => {
 	const created = await (await answer).json()
 
 	try {
-		await expect(rowOf(page, name)).toBeVisible()
-		await expect(page.getByRole('row').filter({ has: rowOf(page, name) })).toContainText(w.servicio.name)
-		await expectOrder(page, name, w.box.name)
+		await expect(ventanillasOf(page, w.servicio.name)).toHaveText([name, w.box.name])
+		expect(saves.sent).toEqual([{ name, servicioIds: [w.servicio.id] }])
 		expect(saves.reads).toEqual([])
 	} finally {
 		await call(page, 'DELETE', `/apps/totem/boxes/${created.id}`)
 	}
 })
 
-test('a saved ventanilla stays before another unidad\'s of the same name with a higher id', async ({ page }) => {
-	const twin = await world(page, { boxName: w.box.name })
-	const rows = page.getByRole('row').filter({ has: rowOf(page, w.box.name) })
-	const unidades = [w.servicio.name, twin.servicio.name]
-
-	try {
-		await page.goto('/apps/totem/admin#boxes')
-		await expect(rows).toContainText(unidades)
-		await rows.filter({ hasText: w.servicio.name }).getByRole('button').click()
-		const saves = await holdSaves(page, 'boxes')
-		saves.release()
-
-		await saveButton(page).click()
-
-		await expect(sidebarOf(page).getByText('Guardado.')).toBeVisible()
-		await expect(rows).toContainText(unidades)
-		expect(saves.reads).toEqual([])
-	} finally {
-		await twin.cleanup()
-	}
-})
-
-test.describe('with another ventanilla to open', () => {
+test.describe('with another unidad to open', () => {
 	let other
 
 	test.beforeEach(async ({ page }) => {
-		other = await call(page, 'POST', '/apps/totem/boxes', { name: `Otra ${w.prefix}`, servicioIds: [w.servicio.id] })
+		other = await world(page)
 	})
 
 	test.afterEach(async ({ page }) => {
 		await page.unrouteAll({ behavior: 'ignoreErrors' })
-		await call(page, 'DELETE', `/apps/totem/boxes/${other.id}`)
+		await other.cleanup()
 	})
 
-	/** Renames the world's ventanilla in the form and sends it, held as in `holdSaves`. */
+	/** Renames the world's ventanilla in its unidad's form and sends it, held as in `holdSaves`. */
 	async function sendRenamed(page, name, answer) {
 		await page.goto('/apps/totem/admin#boxes')
-		await pick(page, w.box.name)
-		await nameField(page).fill(name)
+		await pick(page, w.servicio.name)
+		await ventanillaField(page).fill(name)
 		const saves = await holdSaves(page, 'boxes', answer)
 		await pressTwice(saveButton(page))
 		return saves
 	}
 
-	test('an answer that arrives after another ventanilla was opened updates the list and leaves the open form alone', async ({ page }) => {
+	test('an answer that arrives after another unidad was opened updates the list and leaves the open form alone', async ({ page }) => {
 		const name = `Nuevo ${w.prefix}`
 		const saves = await sendRenamed(page, name)
 
-		await pick(page, other.name)
+		await pick(page, other.servicio.name)
 		await expect(saveButton(page)).toBeEnabled()
-		await pick(page, w.box.name)
+		await pick(page, w.servicio.name)
 		await expect(saveButton(page)).toBeDisabled()
-		await pick(page, other.name)
+		await pick(page, other.servicio.name)
 		await nameField(page).fill('A medio editar')
 		saves.release()
 
-		await expect(rowOf(page, name)).toBeVisible()
-		await expectOrder(page, name, other.name)
+		await expect(ventanillasOf(page, w.servicio.name)).toHaveText([name])
 		await expect(nameField(page)).toHaveValue('A medio editar')
 		await expect(sidebarOf(page).getByText('Guardado.')).toHaveCount(0)
 		expect(saves.sent).toHaveLength(1)
 	})
 
-	test('a refusal that arrives after another ventanilla was opened leaves the open form alone', async ({ page }) => {
+	test('a refusal that arrives after another unidad was opened leaves the open form alone', async ({ page }) => {
 		const saves = await sendRenamed(page, `Nuevo ${w.prefix}`, (route) => route.fulfill({ status: 404 }))
 
-		await pick(page, other.name)
+		await pick(page, other.servicio.name)
 		await nameField(page).fill('A medio editar')
 		// After a 404 the form sets its sentence, then reads the list: that read says the refusal is settled.
 		const settled = page.waitForResponse((response) => addressOf('boxes').test(response.url()) && response.request().method() === 'GET')
@@ -241,8 +219,8 @@ test.describe('with another ventanilla to open', () => {
 
 		await expect(sidebarOf(page).getByRole('alert')).toHaveCount(0)
 		await expect(nameField(page)).toHaveValue('A medio editar')
-		await pick(page, w.box.name)
-		await expect(nameField(page)).toHaveValue(w.box.name)
+		await pick(page, w.servicio.name)
+		await expect(ventanillaField(page)).toHaveValue(w.box.name)
 		await expect(saveButton(page)).toBeEnabled()
 	})
 })
