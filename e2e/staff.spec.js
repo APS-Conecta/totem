@@ -181,6 +181,7 @@ test.describe('configuration in the sidebar', () => {
 })
 
 test.describe('a unidad and its ventanillas', () => {
+	const BOXES = /\/apps\/totem\/boxes$/
 	const sidebarOf = (page) => page.getByRole('complementary')
 	const rowOf = (page, name) => page.getByRole('row').filter({ has: page.getByRole('rowheader', { name, exact: true }) })
 	const openUnidad = (page, name) => page.getByRole('rowheader', { name, exact: true }).getByRole('button').click()
@@ -188,6 +189,15 @@ test.describe('a unidad and its ventanillas', () => {
 	const ventanilla = (page, name) => sidebarOf(page).getByRole('group', { name, exact: true })
 	const save = (page) => sidebarOf(page).getByRole('button', { name: 'Guardar unidad' }).click()
 	const boxesOf = async (page, servicioId) => (await call(page, 'GET', '/apps/totem/boxes')).filter((box) => box.servicioIds[0] === servicioId)
+
+	/** Opens a new unidad with this name and prefix, and the two ventanillas the editor proposes; saves nothing. */
+	async function fillNew(page, name, prefix) {
+		await page.getByRole('button', { name: 'Nueva unidad' }).click()
+		await sidebarOf(page).getByLabel('Nombre', { exact: true }).fill(name)
+		await sidebarOf(page).getByLabel('Prefijo').fill(prefix)
+		await sidebarOf(page).getByRole('button', { name: 'Agregar ventanilla' }).click()
+		await sidebarOf(page).getByRole('button', { name: 'Agregar ventanilla' }).click()
+	}
 
 	/** Removes the ventanillas of the unidad named `name` and switches it off. */
 	async function removeUnidad(page, name) {
@@ -206,11 +216,7 @@ test.describe('a unidad and its ventanillas', () => {
 		const name = `Unidad ${prefix}`
 		await page.goto('/apps/totem/admin#servicios')
 		try {
-			await page.getByRole('button', { name: 'Nueva unidad' }).click()
-			await sidebarOf(page).getByLabel('Nombre', { exact: true }).fill(name)
-			await sidebarOf(page).getByLabel('Prefijo').fill(prefix)
-			await sidebarOf(page).getByRole('button', { name: 'Agregar ventanilla' }).click()
-			await sidebarOf(page).getByRole('button', { name: 'Agregar ventanilla' }).click()
+			await fillNew(page, name, prefix)
 			await expect(ventanilla(page, 'Ventanilla 1')).toBeVisible()
 			await expect(ventanilla(page, 'Ventanilla 2')).toBeVisible()
 			await save(page)
@@ -288,11 +294,7 @@ test.describe('a unidad and its ventanillas', () => {
 		const name = `Unidad ${prefix}`
 		await page.goto('/apps/totem/admin#servicios')
 		try {
-			await page.getByRole('button', { name: 'Nueva unidad' }).click()
-			await sidebarOf(page).getByLabel('Nombre', { exact: true }).fill(name)
-			await sidebarOf(page).getByLabel('Prefijo').fill(prefix)
-			await sidebarOf(page).getByRole('button', { name: 'Agregar ventanilla' }).click()
-			await sidebarOf(page).getByRole('button', { name: 'Agregar ventanilla' }).click()
+			await fillNew(page, name, prefix)
 			await ventanilla(page, 'Ventanilla 2').getByLabel('Nombre de la ventanilla').fill('ventanilla 1')
 			await save(page)
 
@@ -319,7 +321,7 @@ test.describe('a unidad and its ventanillas', () => {
 		const isCreate = (route) => route.request().method() === 'POST'
 		try {
 			await page.goto('/apps/totem/admin#servicios')
-			await page.route(/\/apps\/totem\/boxes$/, (route) => (isCreate(route) ? route.abort() : route.continue()))
+			await page.route(BOXES, (route) => (isCreate(route) ? route.abort() : route.continue()))
 			await add.click()
 			await expect(rowOf(page, w.servicio.name).getByRole('alert')).toHaveText('No se pudo agregar la ventanilla.')
 			await expect(add).toBeEnabled()
@@ -330,7 +332,7 @@ test.describe('a unidad and its ventanillas', () => {
 				release = resolve
 			})
 			const sent = []
-			await page.route(/\/apps\/totem\/boxes$/, async (route) => {
+			await page.route(BOXES, async (route) => {
 				if (isCreate(route)) {
 					sent.push(route.request().postDataJSON())
 					await released

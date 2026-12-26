@@ -342,8 +342,10 @@ describe('ServiciosView ventanillas', () => {
 		await flushPromises()
 	}
 
+	const askToDelete = (wrapper, name) => group(wrapper, name).findAll('button').find((candidate) => candidate.text() === 'Eliminar ventanilla').trigger('click')
+
 	async function confirmDeletion(wrapper, name) {
-		await group(wrapper, name).findAll('button').find((candidate) => candidate.text() === 'Eliminar ventanilla').trigger('click')
+		await askToDelete(wrapper, name)
 		await button(wrapper, 'Sí, eliminar').trigger('click')
 		await flushPromises()
 	}
@@ -442,16 +444,19 @@ describe('ServiciosView ventanillas', () => {
 		expect(admin.boxes.list).toHaveBeenCalledTimes(2)
 	})
 
-	it('asks before deleting, naming the stored ventanilla, with the focus on "Cancelar"', async () => {
+	it('asks before deleting, naming the stored ventanilla, with the focus on "Cancelar", which deletes nothing', async () => {
 		const wrapper = await mountView()
 		await open(wrapper)
 		await nameOf(wrapper, 'Ventanilla 3').setValue('Otro nombre')
 
-		await group(wrapper, 'Ventanilla 3').findAll('button').find((candidate) => candidate.text() === 'Eliminar ventanilla').trigger('click')
+		await askToDelete(wrapper, 'Ventanilla 3')
 		await flushPromises()
 
 		expect(group(wrapper, 'Ventanilla 3').text()).toContain('¿Eliminar Ventanilla 3?')
 		expect(document.activeElement.textContent.trim()).toBe('Cancelar')
+		await button(wrapper, 'Cancelar').trigger('click')
+
+		expect(group(wrapper, 'Ventanilla 3').text()).not.toContain('¿Eliminar')
 		expect(admin.boxes.remove).not.toHaveBeenCalled()
 	})
 
@@ -511,7 +516,7 @@ describe('ServiciosView ventanillas', () => {
 		answer()
 		const wrapper = await mountView()
 		await open(wrapper)
-		await group(wrapper, 'Ventanilla 3').findAll('button').find((candidate) => candidate.text() === 'Eliminar ventanilla').trigger('click')
+		await askToDelete(wrapper, 'Ventanilla 3')
 
 		button(wrapper, 'Sí, eliminar').trigger('click')
 		await open(wrapper, 'Toma de Muestras')
