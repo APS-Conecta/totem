@@ -102,25 +102,13 @@ final class ConsoleOverviewTest extends IntegrationTestCase {
 		$this->box('Ventanilla 1', $this->farmacia);
 		$this->turno($this->farmacia, false, 1, $this->now);
 		$overview = $this->overview();
-		$model = (string)file_get_contents(__DIR__ . '/../../docs/threat-model.md');
-		preg_match('/^- The console\'s overview .*$/m', $model, $paragraph);
-		$this->assertNotSame([], $paragraph);
 
-		foreach ([$overview, $overview['servicios'][0], $overview['servicios'][0]['next'][0], $overview['boxes'][0]] as $part) {
-			foreach (array_keys($part) as $field) {
-				$this->assertStringContainsString("`$field`", $paragraph[0]);
-			}
-		}
+		$this->assertThreatModelNames('The console\'s overview', [$overview, $overview['servicios'][0], $overview['servicios'][0]['next'][0], $overview['boxes'][0]]);
 	}
 
 	/** @return array<string, mixed> */
 	private function overview(): array {
 		return (new CallController(Server::get(IRequest::class), $this->calls(), Server::get(BoxService::class)))->boxes()->getData();
-	}
-
-	/** The id of a new box that belongs to the first servicio and helps the rest. */
-	private function box(string $name, Servicio ...$servicios): int {
-		return Server::get(BoxService::class)->create(['name' => $name, 'servicioIds' => array_map(static fn (Servicio $s) => (int)$s->getId(), $servicios)])['id'];
 	}
 
 	/** Calls the box's next turno, a second after the call before, and marks it No se presentó; answers its label. */

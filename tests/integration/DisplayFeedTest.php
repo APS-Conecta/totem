@@ -127,12 +127,7 @@ final class DisplayFeedTest extends IntegrationTestCase {
 	}
 
 	public function testTheThreatModelNamesEveryFieldTheFeedSends(): void {
-		$threatModel = (string)file_get_contents(__DIR__ . '/../../docs/threat-model.md');
-		$this->assertSame(1, preg_match('/^- The display feed .*$/m', $threatModel, $bullet), 'the threat model has a display feed bullet');
-
-		foreach (array_merge(...array_values(self::FIELDS)) as $key) {
-			$this->assertStringContainsString("`$key`", $bullet[0]);
-		}
+		$this->assertThreatModelNames('The display feed', array_map(array_flip(...), array_values(self::FIELDS)));
 	}
 
 	/** The instance's BoxMapper, counting every read it makes of the Box table. */

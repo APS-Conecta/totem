@@ -284,9 +284,22 @@ class CallServiceTest extends TestCase {
 		$this->assertSame(['MUE-G-006', 'FAR-P-014'], array_column($state['waiting'], 'label'));
 		$this->assertSame('MUE-G-006', $state['next']['label']);
 		$this->assertSame(
-			'Siguiente: MUE-G-006 (Toma de Muestras): no hay atención preferente en espera. Entre las unidades de la ventanilla, es el que más espera.',
+			'no hay atención preferente en espera. Entre las unidades de la ventanilla, es el que más espera.',
 			$state['why'],
 		);
+	}
+
+	public function testTheStateReadsEachServicioOnceHoweverManyTurnosItShows(): void {
+		$this->active(null);
+		$this->waits($this->turno(10, 3, true, 14, 500), $this->turno(11, 3, false, 6, 300), $this->turno(20, 4, false, 6, 300));
+		$this->turnos->expects($this->once())->method('findClosedByBox')->with(1, '2026-10-18')
+			->willReturn([$this->turno(9, 3, true, 13, 100, 'no_show'), $this->turno(8, 4, true, 12, 100, 'completed')]);
+		$this->servicios->expects($this->exactly(2))->method('find');
+
+		$state = $this->service->state(1);
+
+		$this->assertCount(3, $state['waiting']);
+		$this->assertSame(['FAR-P-013', 'MUE-P-012'], array_column($state['last'], 'label'));
 	}
 
 	public function testWhileATurnoIsHeldThereIsNoNextAndNoExplanation(): void {

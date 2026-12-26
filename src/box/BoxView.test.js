@@ -99,7 +99,7 @@ describe('choosing a ventanilla', () => {
 	})
 })
 
-const NEXT = { id: 42, label: 'FAR-P-015', servicio: 'Farmacia', color: '#1e88e5', preferente: true }
+const NEXT = { id: 42, label: 'FAR-P-015', servicio: 'Farmacia', color: '#1e88e5', preferente: true, waitedMinutes: 3 }
 
 /** A server state with nothing held, overridable per test. */
 function idle(extra = {}) {
@@ -109,10 +109,20 @@ function idle(extra = {}) {
 		waiting: [],
 		next: null,
 		why: 'No hay turnos en espera en las unidades de esta ventanilla.',
+		atendidos: 0,
+		noShow: 0,
+		last: [],
 		...extra,
 	}
 }
 
+const row = (id, label, preferente, waitedMinutes, color = '#1e88e5') => ({ id, label, servicio: 'Farmacia', color, preferente, waitedMinutes })
+const QUEUE = [row(42, 'FAR-P-015', true, 12), row(43, 'MUE-G-007', false, 7, '#e53935'), row(44, 'FAR-G-020', false, 0)]
+/** Each row's cells read left to right (flex cells are separate elements, not a sentence). */
+const rows = () => wrapper.findAll('li').map((li) => [...li.element.children].map((cell) => cell.textContent.trim()).filter(Boolean).join(' '))
+
+/** The turno the ventanilla holds or calls next, line by line, in the live region that announces it. */
+const turno = () => wrapper.findAll('[role="status"] header > span, [role="status"] .totem-box__num, [role="status"] p').map((line) => line.text().replace(/\s+/g, ' '))
 const button = (name) => wrapper.findAll('button').find((b) => b.text() === name)
 const press = (name) => wrapper.findAll('article button').find((b) => b.text().startsWith(name)).trigger('click')
 
@@ -260,27 +270,64 @@ function called(extra = {}) {
 	}
 }
 
-describe('the current turno', () => {
-	it('shows its label, servicio and a Llamado clock that keeps counting', async () => {
+describe('the turno', () => {
+	it('shows the one held on its unidad\'s colour, with a Llamado clock that keeps counting', async () => {
 		box.state.mockResolvedValue(idle({ current: called() }))
 		await choose()
-		expect(seen()).toContain('FAR-P-014')
-		expect(seen()).toContain('Farmacia · Llamado 00:05')
+		expect(turno()).toEqual(['Llamado', '00:05', 'FAR-P-014', 'Farmacia · Atención general'])
+		expect(wrapper.find('[role="status"] header').attributes('style')).toBe('background: rgb(30, 136, 229); color: rgb(19, 32, 43);')
 		await vi.advanceTimersByTimeAsync(60000)
-		expect(seen()).toContain('Llamado 01:05')
+		expect(wrapper.find('[role="timer"]').text()).toBe('01:05')
 	})
 
 	it('marks the atención preferente and counts En atención once in service', async () => {
 		box.state.mockResolvedValue(idle({ current: called({ preferente: true, estado: 'in_service', since: unixNow() - 123 }) }))
 		await choose()
-		expect(seen()).toContain('Farmacia · Atención preferente · En atención 02:03')
+		expect(turno()).toEqual(['En atención', '02:03', 'FAR-P-014', 'Farmacia · Atención preferente'])
 	})
 
-	it('says so when nothing is held and explains who is next', async () => {
-		box.state.mockResolvedValue(idle({ why: 'Siguiente: FAR-P-015 (Farmacia): toca atención preferente.' }))
+	it('shows the server\'s next one, how long it has waited and why, while none is held', async () => {
+		box.state.mockResolvedValue(idle({ next: NEXT, waiting: [NEXT], why: 'toca atención preferente.' }))
 		await choose()
-		expect(seen()).toContain('Sin turno en atención.')
-		expect(wrapper.find('[role="status"]').text()).toBe('Siguiente: FAR-P-015 (Farmacia): toca atención preferente.')
+		expect(turno()).toEqual(['Siguiente', 'FAR-P-015', 'Farmacia · Atención preferente · Espera hace 3 min', 'Por qué: toca atención preferente.'])
+		expect(wrapper.find('[role="timer"]').exists()).toBe(false)
+	})
+
+	it('says so when nobody waits, on the colour of the ventanilla\'s own unidad', async () => {
+		box.state.mockResolvedValue(idle())
+		await choose()
+		expect(turno()).toEqual(['Sin turnos', 'No hay turnos en espera en las unidades de esta ventanilla.'])
+		expect(wrapper.find('[role="status"] header').attributes('style')).toBe('background: rgb(30, 136, 229); color: rgb(19, 32, 43);')
+	})
+
+	it('has no colour for a ventanilla without unidades', async () => {
+		box.state.mockResolvedValue(idle())
+		localStorage.setItem('totem.box', '3')
+		await open({ overview: { ...OVERVIEW, boxes: [{ ...OVERVIEW.boxes[0], servicioIds: [] }] } })
+		expect(turno()).toContain('Sin turnos')
+		expect(wrapper.find('[role="status"] header').attributes('style')).toBeUndefined()
+	})
+})
+
+describe('the day\'s figures and the last turnos', () => {
+	const figures = () => wrapper.findAll('dl > div').map((d) => [d.find('dt').text(), d.find('dd').text()])
+
+	it('counts who waits, the longest wait and what the ventanilla closed today', async () => {
+		box.state.mockResolvedValue(idle({ next: QUEUE[0], waiting: QUEUE, atendidos: 14, noShow: 2 }))
+		await choose()
+		expect(figures()).toEqual([['En espera', '3'], ['Espera más larga', '12 min'], ['Atendidos hoy', '14'], ['No se presentó', '2']])
+	})
+
+	it('waits 0 min when nobody waits', async () => {
+		box.state.mockResolvedValue(idle())
+		await choose()
+		expect(figures()[1]).toEqual(['Espera más larga', '0 min'])
+	})
+
+	it('lists the last turnos and how each ended, in the server\'s order', async () => {
+		box.state.mockResolvedValue(idle({ last: [{ id: 8, label: 'FAR-G-004', estado: 'no_show' }, { id: 7, label: 'FAR-P-003', estado: 'completed' }] }))
+		await choose()
+		expect(wrapper.findAll('.totem-box__last li').map((li) => li.text().replace(/\s+/g, ' '))).toEqual(['FAR-G-004 No se presentó', 'FAR-P-003 Atendido'])
 	})
 })
 
@@ -288,7 +335,8 @@ describe('before the first state arrives', () => {
 	it('claims nothing about the turno', async () => {
 		box.state.mockReturnValue(new Promise(() => {}))
 		await choose()
-		expect(seen()).not.toContain('Sin turno en atención.')
+		expect(wrapper.find('[role="status"]').exists()).toBe(false)
+		expect(wrapper.find('dl').exists()).toBe(false)
 		expect(seen()).toContain('Box 3')
 	})
 })
@@ -297,7 +345,7 @@ const isDisabled = (name) => button(name).attributes('disabled') !== undefined
 
 describe('the buttons follow the state', () => {
 	it('offers Llamar siguiente when idle with someone waiting', async () => {
-		box.state.mockResolvedValue(idle({ next: NEXT, waiting: [{ ...NEXT, waitedMinutes: 3 }] }))
+		box.state.mockResolvedValue(idle({ next: NEXT, waiting: [NEXT] }))
 		await choose()
 		expect(isDisabled('Llamar siguiente')).toBe(false)
 		expect(isDisabled('Llamar de nuevo')).toBe(true)
@@ -358,11 +406,13 @@ describe('pressing a button', () => {
 		expect(isDisabled('Iniciar atención')).toBe(true)
 		expect(isDisabled('Llamar de nuevo')).toBe(true)
 		expect(isDisabled('No se presentó')).toBe(true)
+		expect(wrapper.findAll('button').filter((b) => b.find('.loading-icon').exists()).map((b) => b.text())).toEqual(['Iniciar atención'])
 		await button('Iniciar atención').trigger('click')
 		expect(box.act).toHaveBeenCalledTimes(1)
 		answer(idle({ current: called({ estado: 'in_service' }) }))
 		await settle()
 		expect(isDisabled('Finalizar atención')).toBe(false)
+		expect(wrapper.find('.loading-icon').exists()).toBe(false)
 	})
 })
 
@@ -405,21 +455,17 @@ describe('a refusal', () => {
 	})
 })
 
-const row = (id, label, preferente, waitedMinutes, color = '#1e88e5') => ({ id, label, servicio: 'Farmacia', color, preferente, waitedMinutes })
-const QUEUE = [row(42, 'FAR-P-015', true, 12), row(43, 'MUE-G-007', false, 7, '#e53935'), row(44, 'FAR-G-020', false, 0)]
-/** Each row's cells read left to right (flex cells are separate elements, not a sentence). */
-const rows = () => wrapper.findAll('li').map((li) => [...li.element.children].map((cell) => cell.textContent.trim()).filter(Boolean).join(' '))
-
 describe('the waiting list', () => {
-	it('counts and lists the turnos oldest first, with their kind and minutes waited', async () => {
+	it('lists the whole queue in the page, oldest first, with its kind and minutes waited, and no sidebar', async () => {
 		box.state.mockResolvedValue(idle({ next: QUEUE[0], waiting: QUEUE }))
 		await choose()
-		expect(seen()).toContain('En espera (3)')
 		expect(rows()).toEqual([
 			'P FAR-P-015 SIGUIENTE 12 min',
 			'G MUE-G-007 7 min',
 			'G FAR-G-020 0 min',
 		])
+		expect(seen()).toContain('1 preferente · 2 general')
+		expect(wrapper.find('aside').exists()).toBe(false)
 	})
 
 	it('tells preferente from general by the marker and keeps the servicio color', async () => {
@@ -432,7 +478,7 @@ describe('the waiting list', () => {
 	})
 
 	it('drops SIGUIENTE while a turno is held', async () => {
-		box.state.mockResolvedValue(idle({ current: called(), next: QUEUE[0], waiting: QUEUE }))
+		box.state.mockResolvedValue(idle({ current: called(), waiting: QUEUE }))
 		await choose()
 		expect(seen()).not.toContain('SIGUIENTE')
 	})
@@ -446,73 +492,18 @@ describe('the waiting list', () => {
 	it('says so when nobody waits', async () => {
 		box.state.mockResolvedValue(idle())
 		await choose()
-		expect(seen()).toContain('En espera (0)')
 		expect(seen()).toContain('No hay turnos en espera.')
 		expect(rows()).toEqual([])
 	})
-})
-
-describe('the sidebar', () => {
-	const state = () => idle({ next: QUEUE[0], waiting: QUEUE })
-	const sidebar = () => wrapper.find('aside')
-
-	it('opens with the waiting list, titled and counted, once a ventanilla is chosen', async () => {
-		box.state.mockResolvedValue(state())
-		await choose()
-
-		expect(sidebar().exists()).toBe(true)
-		expect(sidebar().find('h2').text()).toBe('En espera')
-		expect(sidebar().text()).toContain('3 turnos')
-		expect(sidebar().findAll('li')).toHaveLength(3)
-	})
-
-	it('pads its content away from the edges of the sidebar', async () => {
-		box.state.mockResolvedValue(state())
-		await choose()
-
-		expect(sidebar().find('.totem-side').exists()).toBe(true)
-	})
-
-	it('is not there before a ventanilla is chosen', async () => {
-		await open()
-
-		expect(sidebar().exists()).toBe(false)
-	})
-
-	it('closes with its own close button and opens again from "En espera (n)"', async () => {
-		box.state.mockResolvedValue(state())
-		await choose()
-
-		await sidebar().find('button[aria-label]').trigger('click')
-		expect(sidebar().exists()).toBe(false)
-
-		await button('En espera (3)').trigger('click')
-		expect(sidebar().exists()).toBe(true)
-	})
-
-	it('waits to be asked on a narrow screen, where it would cover the page', async () => {
-		window.matchMedia = vi.fn().mockReturnValue({ matches: false })
-		try {
-			box.state.mockResolvedValue(state())
-			await choose()
-			expect(sidebar().exists()).toBe(false)
-
-			await button('En espera (3)').trigger('click')
-			expect(sidebar().exists()).toBe(true)
-		} finally {
-			delete window.matchMedia
-		}
-	})
 
 	it('keeps listing the queue as the poll brings new turnos', async () => {
-		box.state.mockResolvedValueOnce(state())
+		box.state.mockResolvedValueOnce(idle({ next: QUEUE[0], waiting: QUEUE }))
 		await choose()
 		box.state.mockResolvedValue(idle({ next: QUEUE[0], waiting: [...QUEUE, row(45, 'FAR-G-021', false, 1)] }))
 
 		await vi.advanceTimersByTimeAsync(3000)
 
-		expect(sidebar().findAll('li')).toHaveLength(4)
-		expect(sidebar().text()).toContain('4 turnos')
+		expect(rows()).toHaveLength(4)
 	})
 })
 

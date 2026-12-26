@@ -21,6 +21,7 @@ use OCA\Totem\Db\Turno;
 use OCA\Totem\Db\TurnoMapper;
 use OCA\Totem\Domain\Estado;
 use OCA\Totem\Exception\Refused;
+use OCA\Totem\Service\BoxService;
 use OCA\Totem\Service\CallService;
 use OCA\Totem\Service\DisplayFeed;
 use OCA\Totem\Service\ServicioService;
@@ -111,6 +112,11 @@ abstract class IntegrationTestCase extends TestCase {
 		return Server::get(PantallaMapper::class)->insert($pantalla);
 	}
 
+	/** The id of a new box that belongs to the first servicio and helps the rest. */
+	protected function box(string $name, Servicio ...$servicios): int {
+		return Server::get(BoxService::class)->create(['name' => $name, 'servicioIds' => array_map(static fn (Servicio $s) => (int)$s->getId(), $servicios)])['id'];
+	}
+
 	/** A waiting turno of the servicio. */
 	protected function turno(Servicio $s, bool $preferente, int $seq, int $createdAt = 1000, string $day = self::DAY): Turno {
 		$t = new Turno();
@@ -174,6 +180,21 @@ abstract class IntegrationTestCase extends TestCase {
 		}
 
 		$this->fail('The action was not refused.');
+	}
+
+	/**
+	 * docs/threat-model.md has one bullet that starts like this, and it names every field of these parts of an answer.
+	 *
+	 * @param list<array<string, mixed>> $parts
+	 */
+	protected function assertThreatModelNames(string $bullet, array $parts): void {
+		$model = (string)file_get_contents(__DIR__ . '/../../docs/threat-model.md');
+		$this->assertSame(1, preg_match('/^- ' . preg_quote($bullet, '/') . ' .*$/m', $model, $line), "the threat model has the bullet «{$bullet}»");
+		foreach ($parts as $part) {
+			foreach (array_keys($part) as $field) {
+				$this->assertStringContainsString("`$field`", $line[0]);
+			}
+		}
 	}
 
 	/** How many llamados were made for this turno on this Día. */
