@@ -108,9 +108,7 @@
 					</div>
 				</div>
 				<FormOutcome :error="error" :notice="notice" />
-				<NcButton type="submit" variant="primary">
-					Guardar tótem
-				</NcButton>
+				<SaveButton label="Guardar tótem" :saving="saving" :saved="isSaved" />
 				<ConfirmDelete
 					v-if="form.id !== null"
 					:key="form.id"
@@ -130,20 +128,22 @@ import ConfigSection from './ConfigSection.vue'
 import ConfirmDelete from './ConfirmDelete.vue'
 import FormOutcome from './FormOutcome.vue'
 import ListNotice from './ListNotice.vue'
+import SaveButton from './SaveButton.vue'
 import ServicioChecks from './ServicioChecks.vue'
 import { admin, warnError } from '../api.js'
 import { printerStatus } from './printerStatus.js'
 import { isGone, reasonFor } from './reason.js'
+import withSaving from './withSaving.js'
 import withServicios from './withServicios.js'
 
 const blankForm = () => ({ id: null, slug: '', name: '', servicioIds: [], printerHost: '', printerPort: 9100 })
 
 export default {
 	name: 'TotemsView',
-	components: { ConfigSection, ConfirmDelete, FormOutcome, ListNotice, NcButton, NcTextField, ServicioChecks },
-	mixins: [withServicios],
+	components: { ConfigSection, ConfirmDelete, FormOutcome, ListNotice, NcButton, NcTextField, SaveButton, ServicioChecks },
+	mixins: [withSaving, withServicios],
 	data() {
-		return { totems: [], form: blankForm(), editing: false, error: '', notice: '', loaded: false, loadFailed: false }
+		return { totems: [], form: blankForm(), editing: false, loaded: false, loadFailed: false }
 	},
 
 	computed: {
@@ -201,27 +201,9 @@ export default {
 			this.forgetOutcome()
 		},
 
-		forgetOutcome() {
-			this.error = ''
-			this.notice = ''
-		},
-
-		async save() {
-			this.forgetOutcome()
+		save() {
 			const { id, name, servicioIds, printerHost, printerPort } = this.form
-			let stored
-			try {
-				stored = await admin.totems.save(id, { name, servicioIds, printerHost, printerPort: Number(printerPort) })
-			} catch (error) {
-				this.error = await reasonFor(error, { gone: 'Este tótem ya no existe.', fallback: 'No se pudo guardar el tótem.' })
-				if (isGone(error)) {
-					await this.load()
-				}
-				return
-			}
-			this.form = this.formOf(stored)
-			this.notice = 'Guardado.'
-			await this.load()
+			return this.saveForm('totems', { id, name, servicioIds, printerHost, printerPort: Number(printerPort) }, { gone: 'Este tótem ya no existe.', fallback: 'No se pudo guardar el tótem.' })
 		},
 
 		async remove() {

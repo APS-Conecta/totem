@@ -204,7 +204,7 @@ describe('ServiciosView saving', () => {
 		await flushPromises()
 	}
 
-	it('creates a servicio with an empty quota sent as null, refreshes the list and says "Guardado."', async () => {
+	it('creates a servicio with an empty quota sent as null, puts it in the list with no second read and says "Guardado."', async () => {
 		admin.servicios.save.mockResolvedValue({ ...FARMACIA, id: 3 })
 		const wrapper = await mountView()
 		await openNew(wrapper)
@@ -212,6 +212,7 @@ describe('ServiciosView saving', () => {
 		await wrapper.find('input[maxlength="4"]').setValue('vac')
 		await wrapper.find('input[type="color"]').setValue('#1d5a8a')
 		admin.servicios.list.mockClear()
+		const before = wrapper.findAll('tbody tr').length
 
 		await submit(wrapper)
 
@@ -225,7 +226,8 @@ describe('ServiciosView saving', () => {
 			active: true,
 			isSector: false,
 		})
-		expect(admin.servicios.list).toHaveBeenCalledTimes(1)
+		expect(admin.servicios.list).not.toHaveBeenCalled()
+		expect(wrapper.findAll('tbody tr')).toHaveLength(before + 1)
 		expect(wrapper.text()).toContain('Guardado.')
 	})
 
