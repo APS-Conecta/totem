@@ -24,7 +24,9 @@ const THEME = `
 	h1, h2, h3 { font-family: "Probe Display", serif; }
 `
 const MAIN_BACKGROUND = 'rgb(251, 249, 255)'
+const MAIN_TEXT = 'rgb(26, 16, 51)'
 const PRIMARY = 'rgb(90, 30, 200)'
+const PRIMARY_TEXT = 'rgb(255, 254, 250)'
 // The world's unidad colour, #0b6e69.
 const UNIDAD = 'rgb(11, 110, 105)'
 
@@ -64,14 +66,17 @@ test('a patient takes a turno at the kiosk in the theme\'s colours and fonts, on
 	const { patient, screen } = await kiosk(browser, '/apps/totem/totem')
 	await screen.addStyleTag({ content: THEME })
 	try {
-		const heading = screen.getByRole('heading', { name: 'Selecciona la unidad a la que acudes.' })
-		const bar = screen.getByRole('button', { name: new RegExp(w.servicio.name) })
-		await expect(bar).toBeVisible()
+		const heading = screen.getByRole('heading', { name: 'Toca la unidad a la que vienes' })
+		const card = screen.getByRole('button', { name: new RegExp(w.servicio.name) })
+		await expect(card).toBeVisible()
 
-		expect(await backgroundAt(screen, 5, 5)).toBe(MAIN_BACKGROUND)
+		expect(await backgroundAt(screen, 5, 5)).toBe(PRIMARY)
+		await expect(heading).toHaveCSS('color', PRIMARY_TEXT)
 		await expect(heading).toHaveCSS('font-family', /Probe Display/)
-		await expect(bar).toHaveCSS('font-family', /Probe Body/)
-		await expect(bar).toHaveCSS('background-color', UNIDAD)
+		await expect(card).toHaveCSS('font-family', /Probe Body/)
+		await expect(card).toHaveCSS('background-color', MAIN_BACKGROUND)
+		await expect(card.locator('.name')).toHaveCSS('color', MAIN_TEXT)
+		await expect(card.locator('.pre')).toHaveCSS('background-color', UNIDAD)
 
 		await openQuestion(screen, w.servicio.name)
 		// The tap's pointer stays where Sí now is: off it, Sí fades to its resting colour, not its hover.
@@ -102,7 +107,7 @@ for (const [where, setting, name] of [
 		try {
 			const { patient, screen } = await kiosk(browser, '/apps/totem/totem')
 			try {
-				const shown = screen.locator('.t-foot').getByText(name, { exact: true })
+				const shown = screen.locator('.t-head').getByText(name, { exact: true })
 				await expect(shown).toBeVisible()
 				expect(await shown.textContent()).toBe(name)
 
@@ -135,19 +140,30 @@ test('the display calls a turno in the theme\'s colours and fonts, on the unidad
 	}
 })
 
-/** The colours at a screen's corner, and the one the browser itself paints a page with no background in. */
+/** The colours at a screen's upper and lower left corners, and the one the browser itself paints a page with no background in. */
 async function coloursAt(page) {
-	const { canvas, text } = await page.evaluate(() => {
+	const { canvas, texts, height } = await page.evaluate(() => {
 		const probe = document.body.appendChild(document.createElement('div'))
 		probe.style.backgroundColor = 'Canvas'
 		const colours = {
 			canvas: getComputedStyle(probe).backgroundColor,
-			text: getComputedStyle(document.elementFromPoint(5, 5)).color,
+			texts: [5, innerHeight - 5].map((y) => getComputedStyle(document.elementFromPoint(5, y)).color),
+			height: innerHeight,
 		}
 		probe.remove()
 		return colours
 	})
-	return { canvas, text, background: await backgroundAt(page, 5, 5) }
+	return { canvas, texts, top: await backgroundAt(page, 5, 5), bottom: await backgroundAt(page, 5, height - 5) }
+}
+
+/** The darkest channel, 0 to 255, of `colour` as the browser paints it. */
+function darkest(page, colour) {
+	return page.evaluate((css) => {
+		const pixel = new OffscreenCanvas(1, 1).getContext('2d')
+		pixel.fillStyle = css
+		pixel.fillRect(0, 0, 1, 1)
+		return Math.min(...pixel.getImageData(0, 0, 1, 1).data)
+	}, colour)
 }
 
 /** What a device set to `colorScheme` shows at `path`: `before` the app's script runs and `after` the app has mounted. */
@@ -181,15 +197,17 @@ async function look(browser, path, colorScheme) {
 
 const WHITE = 'rgb(255, 255, 255)'
 
-for (const [name, path] of [
-	['the default kiosk', () => '/apps/totem/totem'],
-	['a kiosk with an address', () => `/apps/totem/totem/${totem.slug}`],
-	['the display', () => `/apps/totem/display/${w.screen.slug}`],
+// The kiosk is the theme's colour at the top, its header, and near white at the bottom; the display is white at the top.
+for (const [name, path, corner, least] of [
+	['the default kiosk', () => '/apps/totem/totem', 'bottom', 240],
+	['a kiosk with an address', () => `/apps/totem/totem/${totem.slug}`, 'bottom', 240],
+	['the display', () => `/apps/totem/display/${w.screen.slug}`, 'top', 255],
 ]) {
-	test(`${name} is as light on a device in dark mode as on one in light mode`, async ({ browser }) => {
+	test(`${name} is as light on a device in dark mode as on one in light mode`, async ({ browser, page }) => {
 		const dark = await look(browser, path(), 'dark')
-		expect(dark.after).toMatchObject({ canvas: WHITE, background: WHITE })
-		expect(dark.before).toMatchObject({ canvas: WHITE, background: WHITE })
+		expect(dark.after.canvas).toBe(WHITE)
+		expect(await darkest(page, dark.after[corner])).toBeGreaterThanOrEqual(least)
+		expect(dark.before).toMatchObject({ canvas: WHITE, top: WHITE, bottom: WHITE })
 
 		expect(dark).toEqual(await look(browser, path(), 'light'))
 	})

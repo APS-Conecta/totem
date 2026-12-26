@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// The totem shows seven unidades a page. A patient who leaves it on a later page, after a ticket or after going
+// The totem shows six unidades a page. A patient who leaves it on a later page, after a ticket or after going
 // back from the question, must not hand the next patient that page: the totem returns to the first one.
 
 const { test, expect } = require('@playwright/test')
@@ -45,19 +45,23 @@ test.afterEach(async ({ page }) => {
 	await w.cleanup()
 })
 
-const bars = (screen) => screen.locator('.t-bar')
+const cards = (screen) => screen.locator('.t-card')
 const previous = (screen) => screen.getByRole('button', { name: 'Anterior' })
 
 const atTotem = (browser) => kiosk(browser, `/apps/totem/totem/${kioskTotem.slug}`)
 
 async function turnToSecondPage(screen) {
 	await screen.getByRole('button', { name: 'Siguiente' }).click()
-	await expect(bars(screen).first()).toContainText(`Servicio 8 ${run}`)
+	await expect(cards(screen).first()).toContainText(`Servicio 7 ${run}`)
+	await expect(cards(screen)).toHaveCount(3)
+	await expect(screen.getByText('Página 2 de 2')).toBeVisible()
 	await expect(previous(screen)).toBeEnabled()
 }
 
 async function expectFirstPage(screen, wait = {}) {
-	await expect(bars(screen).first()).toContainText(`Servicio 1 ${run}`, wait)
+	await expect(cards(screen).first()).toContainText(`Servicio 1 ${run}`, wait)
+	await expect(cards(screen)).toHaveCount(6)
+	await expect(screen.getByText('Página 1 de 2')).toBeVisible()
 	await expect(previous(screen)).toBeDisabled(wait)
 }
 

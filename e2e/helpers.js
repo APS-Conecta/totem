@@ -142,7 +142,7 @@ async function kiosk(browser, path) {
 }
 
 /**
- * Sí and No ignore a tap within 500 ms of the servicio bar tap, and servicio bars one within 500 ms of a return home.
+ * Sí and No ignore a tap within 500 ms of the servicio card tap, and servicio cards one within 500 ms of a return home.
  *
  * @param page
  */
@@ -151,7 +151,7 @@ async function waitOutDoubleTap(page) {
 }
 
 /**
- * A patient at the Tótem taps the bar of the servicio named `servicioName` once a way home's double-tap window is over.
+ * A patient at the Tótem taps the card of the servicio named `servicioName` once a way home's double-tap window is over.
  *
  * @param page
  * @param servicioName
@@ -162,7 +162,7 @@ async function openQuestion(page, servicioName) {
 }
 
 /**
- * The patient answers the preferente question with `answer` ("Sí" or "No") once the servicio bar's double-tap window is over.
+ * The patient answers the preferente question with `answer` ("Sí" or "No") once the servicio card's double-tap window is over.
  *
  * @param page
  * @param answer
@@ -183,6 +183,9 @@ async function takeTurno(page, servicioName, answer) {
 	await openQuestion(page, servicioName)
 	await answerQuestion(page, answer)
 }
+
+/** The list of unidades, the one a Tótem polls. */
+const LIST = /\/apps\/totem\/public\/servicios/
 
 /** Any Pantalla's feed request, the one the display polls. */
 const FEED = /\/apps\/totem\/display\/[^/]+\/feed/
@@ -291,4 +294,4 @@ async function callNew(page, w, preferente = false) {
 	return (await callNext(page, w, preferente)).label
 }
 
-module.exports = { FEED, answerQuestion, call, callNew, callNext, chimes, freeServicio, issue, kiosk, launchSoundBlocked, login, nextPrefix, openDisplay, openQuestion, takeTurno, world }
+module.exports = { FEED, LIST, answerQuestion, call, callNew, callNext, chimes, freeServicio, issue, kiosk, launchSoundBlocked, login, nextPrefix, openDisplay, openQuestion, takeTurno, world }

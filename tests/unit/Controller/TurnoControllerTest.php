@@ -16,9 +16,10 @@ use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Http;
 
 class TurnoControllerTest extends ControllerTestCase {
-	/** The server's clock, at 10:00. */
+	/** The server's clock, on 18 October 2026 at 10:00. */
 	private function clock(): Today {
 		$today = $this->createStub(Today::class);
+		$today->method('day')->willReturn('2026-10-18');
 		$today->method('time')->willReturn('10:00');
 
 		return $today;
@@ -74,7 +75,7 @@ class TurnoControllerTest extends ControllerTestCase {
 		$totems = $this->createMock(TotemService::class);
 		$totems->expects($this->once())->method('offeredBy')->with('sala')->willReturn([1]);
 		$servicios = $this->createMock(ServicioService::class);
-		$servicios->expects($this->once())->method('forTotem')->with('10:00', [1])->willReturn([['id' => 1, 'name' => 'Farmacia', 'prefix' => 'FAR', 'color' => '#0b6e69']]);
+		$servicios->expects($this->once())->method('forTotem')->with('2026-10-18', '10:00', [1])->willReturn([['id' => 1, 'name' => 'Farmacia', 'prefix' => 'FAR', 'color' => '#0b6e69']]);
 		$controller = new TurnoController($this->request(), $this->createMock(TurnoService::class), $servicios, $totems, $this->clock());
 
 		$this->assertSame('Farmacia', $controller->servicios('sala')->getData()[0]['name']);
@@ -82,7 +83,7 @@ class TurnoControllerTest extends ControllerTestCase {
 
 	public function testTheDefaultKioskIsOfferedEveryActiveUnidad(): void {
 		$servicios = $this->createMock(ServicioService::class);
-		$servicios->expects($this->once())->method('forTotem')->with('10:00', [])->willReturn([]);
+		$servicios->expects($this->once())->method('forTotem')->with('2026-10-18', '10:00', [])->willReturn([]);
 		$controller = new TurnoController($this->request(), $this->createMock(TurnoService::class), $servicios, $this->createMock(TotemService::class), $this->clock());
 
 		$controller->servicios();
