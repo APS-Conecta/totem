@@ -12,4 +12,4 @@ jobs:
     permissions:
       contents: read
     with:
-      paths: appinfo/info.xml lib src/admin src/api.js src/api.test.js src/box src/display src/lib src/staff src/stats src/totem src/tts templates docs/adr docs/mockups docs/threat-model.md README.md CONTEXT.md e2e tests/unit tests/integration
+      paths: appinfo/info.xml lib src/admin src/api.js src/api.test.js src/box src/display src/lib src/staff src/stats src/totem src/tts templates docs/adr docs/mockups docs/threat-model.md README.md CONTEXT.md NOVEDADES.md e2e tests/unit tests/integration
