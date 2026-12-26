@@ -11,7 +11,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
  *
  * @param voice
  */
-export const hasVoice = (voice) => voice !== 'off'
+const hasVoice = (voice) => voice !== 'off'
 
 let bundled = null // { voice, engine }: the one bundled voice the page keeps loaded
 let browser = null

@@ -4,9 +4,12 @@
 // colours from Nextcloud's variables, body text from --font-face and headings from the theme's heading font. A
 // unidad's colour is data and stays the unidad's. THEME stands in for the suite's theme with values no Nextcloud
 // default has, so a colour or font the page sets itself shows up as a mismatch.
+//
+// Both are light on any device (docs/adr/0006-fluid-screens.md): Nextcloud's dark media theme, which a page of its base
+// layout takes from the device, does not reach them.
 
 const { test, expect } = require('@playwright/test')
-const { answerQuestion, callNew, kiosk, login, openDisplay, openQuestion, world } = require('./helpers')
+const { answerQuestion, call, callNew, kiosk, login, openDisplay, openQuestion, world } = require('./helpers')
 
 const THEME = `
 	:root, body {
@@ -37,13 +40,21 @@ function backgroundAt(page, x, y) {
 }
 
 let w
+let totem
 
 test.beforeEach(async ({ page }) => {
 	await login(page)
 	w = await world(page)
+	totem = await call(page, 'POST', '/apps/totem/totems', {
+		name: `Tótem ${w.prefix}`,
+		servicioIds: [w.servicio.id],
+		printerHost: '',
+		printerPort: 9100,
+	})
 })
 
-test.afterEach(async () => {
+test.afterEach(async ({ page }) => {
+	await call(page, 'DELETE', `/apps/totem/totems/${totem.id}`).catch(() => {})
 	await w.cleanup()
 })
 
@@ -92,3 +103,63 @@ test('the display calls a turno in the theme\'s colours and fonts, on the unidad
 		await room.context().close()
 	}
 })
+
+/** The colours at a screen's corner, and the one the browser itself paints a page with no background in. */
+async function coloursAt(page) {
+	const { canvas, text } = await page.evaluate(() => {
+		const probe = document.body.appendChild(document.createElement('div'))
+		probe.style.backgroundColor = 'Canvas'
+		const colours = {
+			canvas: getComputedStyle(probe).backgroundColor,
+			text: getComputedStyle(document.elementFromPoint(5, 5)).color,
+		}
+		probe.remove()
+		return colours
+	})
+	return { canvas, text, background: await backgroundAt(page, 5, 5) }
+}
+
+/** What a device set to `colorScheme` shows at `path`: `before` the app's script runs and `after` the app has mounted. */
+async function look(browser, path, colorScheme) {
+	const device = await browser.newContext({ colorScheme })
+	try {
+		const page = await device.newPage()
+		let release
+		const held = new Promise((resolve) => {
+			release = resolve
+		})
+		await page.route(/\/js\/totem-(totem|display)\.js/, async (route) => {
+			await held
+			await route.continue()
+		})
+		await page.goto(path, { waitUntil: 'commit' })
+		const mount = page.locator('#totem-totem, #totem-display')
+		await expect(mount).toBeAttached()
+		await page.waitForFunction(() => [...document.querySelectorAll('link[rel=stylesheet]')].every((link) => link.sheet))
+		await expect(mount).toBeEmpty()
+		const before = await coloursAt(page)
+
+		release()
+		await expect(page.locator('.t-head, .d-foot')).toBeVisible()
+		await expect(page.locator('#header, body > header, body > footer, nav')).toHaveCount(0)
+		return { before, after: await coloursAt(page) }
+	} finally {
+		await device.close()
+	}
+}
+
+const WHITE = 'rgb(255, 255, 255)'
+
+for (const [name, path] of [
+	['the default kiosk', () => '/apps/totem/totem'],
+	['a kiosk with an address', () => `/apps/totem/totem/${totem.slug}`],
+	['the display', () => `/apps/totem/display/${w.screen.slug}`],
+]) {
+	test(`${name} is as light on a device in dark mode as on one in light mode`, async ({ browser }) => {
+		const dark = await look(browser, path(), 'dark')
+		expect(dark.after).toMatchObject({ canvas: WHITE, background: WHITE })
+		expect(dark.before).toMatchObject({ canvas: WHITE, background: WHITE })
+
+		expect(dark).toEqual(await look(browser, path(), 'light'))
+	})
+}

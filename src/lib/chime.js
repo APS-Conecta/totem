@@ -17,7 +17,7 @@ export const sharedContext = defaultContext
 
 /**
  * Ring the chime at `volume` (0–100). Answers how many seconds it rings, 0 when it did not
- * (silent volume, or audio unavailable: the visual cue and the caption still announce).
+ * (silent volume, or audio unavailable: the card and its pulsing frame still announce).
  *
  * @param volume
  * @param getContext
@@ -80,7 +80,7 @@ export function audioReady(getContext = defaultContext) {
 }
 
 /**
- * Called from a tap: browsers only allow sound after one. Answers whether sound is now possible.
+ * Asks the browser for sound, which it may hold back until a touch or a key: audioReady tells whether it plays.
  *
  * @param getContext
  */
@@ -88,7 +88,6 @@ export async function unlockAudio(getContext = defaultContext) {
 	try {
 		await getContext().resume()
 	} catch {
-		// reported by audioReady below
+		// audioReady tells
 	}
-	return audioReady(getContext)
 }

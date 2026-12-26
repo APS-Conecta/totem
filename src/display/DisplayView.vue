@@ -44,15 +44,6 @@
 			<div class="d-foot">
 				<span class="clock">{{ clock }}</span>
 				<span v-if="offline" class="d-offline">Sin conexión con el servidor. Reintentando…</span>
-				<NcButton
-					v-if="!soundReady"
-					size="large"
-					variant="primary"
-					class="d-unlock"
-					@click="unlock">
-					Toca aquí para activar el sonido
-				</NcButton>
-				<span class="cap">{{ caption }}</span>
 			</div>
 		</div>
 	</div>
@@ -61,9 +52,8 @@
 <script setup>
 import { loadState } from '@nextcloud/initial-state'
 import { computed, onBeforeUnmount, ref } from 'vue'
-import NcButton from '@nextcloud/vue/components/NcButton'
 import { readFeed, warnError } from '../api.js'
-import { announce, hasVoice, warmUp } from '../lib/announce.js'
+import { announce, warmUp } from '../lib/announce.js'
 import { audioReady, unlockAudio } from '../lib/chime.js'
 import { readableOn } from '../lib/color.js'
 import { poll } from '../lib/poll.js'
@@ -74,10 +64,8 @@ const KEEP = 200
 
 const slug = loadState('totem', 'slug', '')
 const calls = ref([]) // every llamado of the Día the feed last named, oldest first
-const pantalla = ref({ name: '', volume: 100, voice: 'mujer' })
 const offline = ref(false)
 const pulse = ref(false)
-const soundReady = ref(audioReady())
 const clock = ref(timeNow())
 
 let cursor = 0
@@ -114,24 +102,15 @@ const recent = computed(() => {
 	return rows
 })
 
-const caption = computed(() => {
-	const { volume, voice } = pantalla.value
-	const sound = volume <= 0 ? 'Sonido apagado' : hasVoice(voice) ? 'Sonido y voz activados' : 'Sonido activado'
-	return current.value ? `${sound} · ${current.value.spoken}` : sound
-})
-
 /**
  *
  * @param data
  */
 function onData(data) {
-	pantalla.value = data.pantalla
 	cursor = data.cursor
 	const held = data.day === day ? calls.value : []
 	day = data.day
 	calls.value = [...held, ...data.llamados].slice(-KEEP)
-	// Read on every answer: the context can stop (a screen lock) or start by itself after the page opened.
-	soundReady.value = audioReady()
 	// Every answer: the Pantalla's voice or volume can change after the page opened.
 	const { volume, voice } = data.pantalla
 	if (volume > 0 && voice !== warmed) {
@@ -140,8 +119,9 @@ function onData(data) {
 	}
 	// The first answer is the day so far: show it, never announce it (a reload must not repeat the day).
 	if (opened && data.llamados.length > 0) {
-		// Sound still locked: show the call, never announce it, or it would play as a backlog after the tap.
-		if (soundReady.value) {
+		// Sound still blocked: show the call, never announce it, or it would play as a backlog after the touch.
+		// Read on every answer: the context can stop (a screen lock) or start by itself after the page opened.
+		if (audioReady()) {
 			// Back from an outage, the answer holds every llamado missed: announce only the one on the card.
 			for (const call of reconnected ? data.llamados.slice(-1) : data.llamados) {
 				announce({ text: call.spoken, volume: data.pantalla.volume, voice: data.pantalla.voice }).catch((e) => warnError('announce', e))
@@ -171,14 +151,16 @@ const clockTimer = setInterval(() => {
 	clock.value = timeNow()
 }, 20000)
 
-/**
- *
- */
-async function unlock() {
-	soundReady.value = await unlockAudio()
-}
+// The page asks for its sound as it opens and on any touch or key, the two a browser that blocks it takes: a touch
+// counts for the browser as it ends (pointerup), not as it starts.
+const startSound = () => unlockAudio()
+startSound()
+window.addEventListener('pointerup', startSound)
+window.addEventListener('keydown', startSound)
 
 onBeforeUnmount(() => {
+	window.removeEventListener('pointerup', startSound)
+	window.removeEventListener('keydown', startSound)
 	polling.stop()
 	clearInterval(clockTimer)
 	clearTimeout(pulseTimer)
@@ -217,10 +199,7 @@ onBeforeUnmount(() => {
 .d-row .sw { width: calc(18 * var(--k)); height: calc(60 * var(--k)); flex: none; }
 .d-row .b { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 400; font-size: calc(48 * var(--k)); color: var(--color-text-maxcontrast); }
 .d-foot { grid-column: 1 / -1; background: var(--color-background-dark); display: flex; align-items: center; justify-content: space-between; gap: calc(32 * var(--k)); padding: 0 calc(48 * var(--k)); font-size: calc(34 * var(--k)); color: var(--color-text-maxcontrast); min-width: 0; }
-.d-foot .cap { margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .d-offline { color: var(--color-warning-text); white-space: nowrap; }
-/* Under .stage .d-foot, so it wins over NcButton's own sizes. */
-.stage .d-foot .d-unlock { font: inherit; font-weight: 700; padding: calc(10 * var(--k)) calc(28 * var(--k)); min-height: calc(64 * var(--k)); }
 @container scr (aspect-ratio <= 1) {
 	.display { --k: min(100cqw / 1080, 100cqh / 1920); grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 56fr) minmax(0, 44fr) calc(84 * var(--k)); }
 	.d-now { grid-row: 1; padding: 0 calc(56 * var(--k)); }

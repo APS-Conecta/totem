@@ -122,6 +122,7 @@ class DisplayFeedTest extends TestCase {
 			'color' => '#0b6e69',
 			'preferente' => true,
 			'box' => 'Box 2',
+			'boxServicio' => null,
 			'calledAt' => 5021,
 		]], $out['llamados']);
 	}

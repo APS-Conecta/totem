@@ -49,20 +49,25 @@ class DisplayFeed {
 		$out = [];
 		$last = $cursor;
 		$boxNames = null;
+		$own = null;
 		foreach ($this->llamados->findSince($servicioIds, $day, $cursor, self::LIMIT) as $llamado) {
 			$turno = $this->turnos->find($llamado->getTurnoId());
 			$servicio = $this->servicios->find($llamado->getServicioId());
 			$boxNames ??= $this->boxNames();
 			// A Box deleted after it called still shows its old llamados, under a generic name.
 			$box = $boxNames[$llamado->getBoxId()] ?? 'Ventanilla';
+			$own ??= $this->links->ownByBox();
+			$ownId = $own[$llamado->getBoxId()] ?? $llamado->getServicioId();
+			$boxServicio = $ownId === $llamado->getServicioId() ? null : $this->servicios->find($ownId)->getName();
 			$out[] = [
 				'id' => (int)$llamado->getId(),
 				'label' => TurnoLabel::of($servicio->getPrefix(), $turno->getPreferente(), $turno->getSeq()),
-				'spoken' => TurnoLabel::spoken($servicio->getName(), $turno->getPreferente(), $turno->getSeq(), SpokenPlace::of($box, array_values($boxNames))),
+				'spoken' => TurnoLabel::spoken($servicio->getName(), $turno->getPreferente(), $turno->getSeq(), SpokenPlace::of($box, array_values($boxNames), $boxServicio)),
 				'servicio' => $servicio->getName(),
 				'color' => $servicio->getColor(),
 				'preferente' => $turno->getPreferente(),
 				'box' => $box,
+				'boxServicio' => $boxServicio,
 				'calledAt' => $llamado->getCalledAt(),
 			];
 			$last = max($last, (int)$llamado->getId());

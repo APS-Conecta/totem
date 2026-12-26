@@ -59,6 +59,25 @@ class SpokenPlaceTest extends TestCase {
 		$this->assertSame('ventanilla 3', SpokenPlace::of('Box 3', ['Box 2', 'Box 3', 'Ventanilla 2 Norte', 'Ventanilla 2 Sur']));
 	}
 
+	public function testTheNumberIsSaidWhenAnotherServiciosBoxHasTheSameName(): void {
+		$this->assertSame('ventanilla 1', SpokenPlace::of('Ventanilla 1', ['Ventanilla 1', 'Ventanilla 1']));
+	}
+
+	/** @return array<string, array{string, list<string>, string}> */
+	public static function helping(): array {
+		return [
+			'by its number' => ['Ventanilla 1', ['Ventanilla 1', 'Ventanilla 1'], 'ventanilla 1 de Sector Luna'],
+			'by its name' => ['Caja principal', ['Caja principal', 'Box 2'], 'Caja principal de Sector Luna'],
+			'the only one' => ['Box 1', ['Box 1'], 'ventanilla de Sector Luna'],
+		];
+	}
+
+	/** @param list<string> $boxNames */
+	#[DataProvider('helping')]
+	public function testABoxThatHelpsAnotherServicioIsSaidWithItsOwn(string $name, array $boxNames, string $spoken): void {
+		$this->assertSame($spoken, SpokenPlace::of($name, $boxNames, 'Sector Luna'));
+	}
+
 	public function testANameWithoutANumberIsSaidAsItIs(): void {
 		$this->assertSame('Caja principal', SpokenPlace::of('Caja principal', ['Caja principal', 'Box 2']));
 		$this->assertSame('Ventanilla', SpokenPlace::of('Ventanilla', ['Box 2', 'Box 3']), 'a deleted box is not among the names');

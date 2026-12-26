@@ -25,7 +25,7 @@ final class DisplayFeedTest extends IntegrationTestCase {
 	private const FIELDS = [
 		'answer' => ['pantalla', 'day', 'llamados', 'cursor'],
 		'pantalla' => ['name', 'volume', 'voice'],
-		'llamado' => ['id', 'label', 'spoken', 'servicio', 'color', 'preferente', 'box', 'calledAt'],
+		'llamado' => ['id', 'label', 'spoken', 'servicio', 'color', 'preferente', 'box', 'boxServicio', 'calledAt'],
 	];
 
 	public function testNoPersonalDataIsEverInTheFeed(): void {
@@ -67,6 +67,32 @@ final class DisplayFeedTest extends IntegrationTestCase {
 		$this->assertSame(1, $reads->count);
 	}
 
+	public function testACallForAServicioTheBoxHelpsNamesTheBoxsOwnServicio(): void {
+		$this->now = $this->momentOf(self::DAY, '10:00');
+		$sol = $this->servicio('Sector Sol', 'SOL');
+		$luna = $this->servicio('Sector Luna', 'LUN');
+		$boxes = Server::get(BoxService::class);
+		$ofSol = $boxes->create(['name' => 'Ventanilla 1', 'servicioIds' => [$sol->getId()]])['id'];
+		$ofLuna = $boxes->create(['name' => 'Ventanilla 1', 'servicioIds' => [$luna->getId(), $sol->getId()]])['id'];
+		$this->pantalla('sala', 'Sala');
+		$this->turno($sol, false, 14, $this->now - 3);
+		$this->turno($sol, false, 15, $this->now - 2);
+		$this->turno($luna, false, 7, $this->now - 1);
+		$this->calls()->callNext($ofSol);
+		$this->calls()->callNext($ofLuna);
+		$this->calls()->absent($ofLuna);
+		$this->calls()->callNext($ofLuna);
+
+		$llamados = $this->feed()->since('sala', 0)['llamados'];
+
+		$this->assertSame([
+			'Sector Sol, general 14. Dirígete a ventanilla 1.',
+			'Sector Sol, general 15. Dirígete a ventanilla 1 de Sector Luna.',
+			'Sector Luna, general 7. Dirígete a ventanilla 1.',
+		], array_column($llamados, 'spoken'));
+		$this->assertSame([null, 'Sector Luna', null], array_column($llamados, 'boxServicio'));
+	}
+
 	public function testAnAnswerWithNoLlamadosReadsNoBox(): void {
 		$this->now = $this->momentOf(self::DAY, '10:00');
 		Server::get(BoxService::class)->create(['name' => 'Box 1', 'servicioIds' => [$this->servicio()->getId()]]);
@@ -96,6 +122,7 @@ final class DisplayFeedTest extends IntegrationTestCase {
 		$llamado = $this->feed()->since('sala', 0)['llamados'][0];
 
 		$this->assertSame('Ventanilla', $llamado['box']);
+		$this->assertNull($llamado['boxServicio']);
 		$this->assertStringEndsWith('Dirígete a Ventanilla.', $llamado['spoken']);
 	}
 

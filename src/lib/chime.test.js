@@ -105,7 +105,7 @@ describe('audio unlocking', () => {
 	it('a touch wakes the context, after which it is ready', async () => {
 		const { ctx } = fakeAudio({ state: 'suspended' })
 
-		expect(await unlockAudio(() => ctx)).toBe(true)
-		expect(ctx.resume).toHaveBeenCalled()
+		await unlockAudio(() => ctx)
+		expect(audioReady(() => ctx)).toBe(true)
 	})
 })

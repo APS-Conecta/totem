@@ -12,7 +12,8 @@ use OCP\IDBConnection;
 
 /**
  * The servicios a box covers, a pantalla shows and a totem offers: three join tables with one
- * shape, so one reader and one writer (no foreign keys, by convention).
+ * shape, so one writer and one order (no foreign keys, by convention). A box's own servicio is the
+ * first of its list; it helps the rest.
  */
 class ServicioLinks {
 	use TTransactional;
@@ -28,7 +29,7 @@ class ServicioLinks {
 
 	/**
 	 * @param array{string, string} $link one of the constants above
-	 * @return list<int> servicio ids, ascending
+	 * @return list<int> servicio ids, in the order they were stored
 	 */
 	public function ids(array $link, int $ownerId): array {
 		[$table, $column] = $link;
@@ -36,12 +37,29 @@ class ServicioLinks {
 		$qb->select('servicio_id')
 			->from($table)
 			->where($qb->expr()->eq($column, $qb->createNamedParameter($ownerId, IQueryBuilder::PARAM_INT)))
-			->orderBy('servicio_id', 'ASC');
+			->orderBy('id', 'ASC');
 		$result = $qb->executeQuery();
 		$ids = array_map('intval', $result->fetchFirstColumn());
 		$result->closeCursor();
 
 		return $ids;
+	}
+
+	/** @return array<int, int> each box's own servicio id, by box id */
+	public function ownByBox(): array {
+		[$table, $column] = self::BOX;
+		$qb = $this->db->getQueryBuilder();
+		$qb->select($column, 'servicio_id')
+			->from($table)
+			->orderBy('id', 'ASC');
+		$result = $qb->executeQuery();
+		$own = [];
+		while (($row = $result->fetch()) !== false) {
+			$own[(int)$row[$column]] ??= (int)$row['servicio_id'];
+		}
+		$result->closeCursor();
+
+		return $own;
 	}
 
 	/**
