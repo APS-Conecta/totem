@@ -51,6 +51,13 @@ let idle = null
 /** True when this ticket is for the browser to print: the totem has no network printer (`printed` is null). */
 const browserPrints = computed(() => ticket.value !== null && (ticket.value.printed ?? null) === null)
 
+/** What the patient does with the ticket, on the slip and in the live region. */
+const advice = computed(() => ticket.value?.printed === false ? 'No se pudo imprimir. Acércate a SOME.' : 'Retira tu ticket y espera tu llamado.')
+/** What a screen reader says: the ticket while its screen is up, else nothing. */
+const spoken = computed(() => step.value === 'ticket'
+	? [ticket.value.label, ticket.value.preferente && 'Atención preferente', advice.value].filter(Boolean).join('. ')
+	: '')
+
 const PAGE_SIZE = 6
 const page = ref(0)
 const pageCount = computed(() => Math.max(1, Math.ceil(servicios.value.length / PAGE_SIZE)))
@@ -264,6 +271,10 @@ onBeforeUnmount(() => {
 	<div class="t-page" @pointerdown="watchIdle">
 		<div class="t-root">
 			<div class="screen totem">
+				<!-- Mounted for the life of the page: a screen reader announces a change in a live region it already knows. -->
+				<div class="t-sr" role="status">
+					{{ spoken }}
+				</div>
 				<ScreenHeader
 					:establishment="establishment"
 					:title="title"
@@ -355,8 +366,8 @@ onBeforeUnmount(() => {
 						<div class="room">
 							<h1 v-fit>{{ ticket.servicio }}</h1>
 						</div>
-						<!-- Nothing in here changes while it is on screen, so a screen reader says it once. -->
-						<div class="slip" role="status">
+						<!-- Hidden from a screen reader, which hears it from the live region above. -->
+						<div class="slip" aria-hidden="true">
 							<div class="turno">
 								<span v-if="ticket.printed !== false">Tu turno</span>
 								<div class="room">
@@ -365,7 +376,7 @@ onBeforeUnmount(() => {
 								<span v-if="ticket.preferente" class="chip">Atención preferente</span>
 							</div>
 							<p :class="{ bad: ticket.printed === false }">
-								{{ ticket.printed === false ? 'No se pudo imprimir. Acércate a SOME.' : 'Retira tu ticket y espera tu llamado.' }}
+								{{ advice }}
 							</p>
 						</div>
 					</main>
@@ -416,6 +427,7 @@ html, body { margin: 0; }
 .t-page *, .t-page *::before, .t-page *::after { box-sizing: border-box; }
 /* Fixed over everything: Nextcloud's base layout wraps the page in its own padded, themed container. */
 .t-page .t-root { position: fixed; inset: 0; z-index: 10000; container: scr / size; }
+.t-page .t-sr { position: absolute; width: calc(1 * var(--k)); height: calc(1 * var(--k)); overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .t-page .screen { width: 100%; height: 100%; }
 .t-page .totem { --k: min(100cqw / 1080, 100cqh / 1920); background: color-mix(in srgb, var(--color-primary-element-light) 25%, var(--color-main-background)); color: var(--color-main-text); display: flex; flex-direction: column; position: relative; overflow: hidden; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .t-page .t-cards { flex: 1; min-height: 0; display: grid; grid-auto-rows: minmax(0, 1fr); gap: calc(26 * var(--k)); padding: calc(40 * var(--k)) calc(48 * var(--k)); }

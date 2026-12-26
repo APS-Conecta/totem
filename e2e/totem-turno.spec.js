@@ -9,9 +9,8 @@ const { LIST, kiosk, pausedTotem } = require('./helpers')
 
 const HOME = 'Toca la unidad a la que vienes'
 
-/** A Tótem on a paused clock, whose patient has just got the turno `label`. */
-async function atTicket(browser, page, { reducedMotion = 'no-preference' } = {}) {
-	const at = await pausedTotem(browser, page)
+/** The Tótem `at`, as pausedTotem() gives it, once its patient has just got the turno `label`. */
+async function atTicket(at, { reducedMotion = 'no-preference' } = {}) {
 	const { w, patient, totem, card } = at
 	await totem.emulateMedia({ reducedMotion })
 	await card.click()
@@ -26,15 +25,25 @@ async function atTicket(browser, page, { reducedMotion = 'no-preference' } = {})
 const full = (terminar) => terminar.evaluate((button) => button.querySelector('.left').getBoundingClientRect().width / button.clientWidth)
 
 test('the ticket stays eight seconds while «Terminar» empties, and a screen reader hears its number once', async ({ browser, page }) => {
-	const { w, patient, totem, label, terminar, home } = await atTicket(browser, page)
+	const at = await pausedTotem(browser, page)
+	const { w, patient, totem } = at
+	const region = totem.getByRole('status')
 	try {
-		expect((await totem.locator('body').ariaSnapshot()).split(label), 'the number on the page').toHaveLength(2)
-		await totem.getByRole('status').evaluate((status) => {
-			window.__said = 0
+		// A screen reader announces what changes in a region that was on the page before the ticket.
+		await expect(region).toHaveCount(1)
+		await expect(region).toBeEmpty()
+		await region.evaluate((status) => {
+			window.__said = []
 			new MutationObserver(() => {
-				window.__said += 1
+				window.__said.push(status.textContent)
 			}).observe(status, { subtree: true, childList: true, characterData: true })
 		})
+		const { label, terminar, home } = await atTicket(at)
+		const said = await totem.evaluate(() => window.__said)
+		expect(said, 'what a screen reader says').toHaveLength(1)
+		expect(said[0]).toContain(label)
+		expect(said[0]).toContain('Retira tu ticket y espera tu llamado.')
+		expect((await totem.locator('body').ariaSnapshot()).split(label), 'the number on the page').toHaveLength(2)
 		expect(await full(terminar)).toBeCloseTo(1, 1)
 
 		await patient.clock.runFor(4000)
@@ -43,11 +52,12 @@ test('the ticket stays eight seconds while «Terminar» empties, and a screen re
 		await patient.clock.runFor(3000)
 		await expect.poll(() => full(terminar)).toBeLessThan(0.02)
 		await patient.clock.runFor(999)
-		await expect(totem.getByRole('status')).toContainText(label)
-		expect(await totem.evaluate(() => window.__said), 'changes a screen reader would say').toBe(0)
+		await expect(region).toContainText(label)
+		expect(await totem.evaluate(() => window.__said), 'nothing said since').toEqual(said)
 
 		await patient.clock.runFor(1)
 		await expect(home).toBeVisible()
+		await expect(region).toBeEmpty()
 	} finally {
 		await patient.close()
 		await w.cleanup()
@@ -55,7 +65,7 @@ test('the ticket stays eight seconds while «Terminar» empties, and a screen re
 })
 
 test('«Terminar» goes home at once, but not with the second tap of the answer\'s double tap', async ({ browser, page }) => {
-	const { w, patient, totem, card, label, terminar, home } = await atTicket(browser, page)
+	const { w, patient, totem, card, label, terminar, home } = await atTicket(await pausedTotem(browser, page))
 	try {
 		await terminar.click()
 		await expect(totem.getByRole('status')).toContainText(label)
@@ -84,7 +94,7 @@ test('«Terminar» goes home at once, but not with the second tap of the answer\
 })
 
 test('under reduced motion «Terminar» does not animate, and the ticket still leaves after eight seconds', async ({ browser, page }) => {
-	const { w, patient, terminar, home } = await atTicket(browser, page, { reducedMotion: 'reduce' })
+	const { w, patient, terminar, home } = await atTicket(await pausedTotem(browser, page), { reducedMotion: 'reduce' })
 	try {
 		for (const ms of [0, 4000, 3000]) {
 			await patient.clock.runFor(ms)
