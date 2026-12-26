@@ -6,7 +6,7 @@
 			inside it would nest <ul> in <ul> (epidemiologia's ADR-0005). Each caption labels its own list
 			through aria-labelledby; it is not a heading, so the navigation adds no heading level.
 		-->
-		<NcAppNavigation aria-label="Totem">
+		<NcAppNavigation aria-label="Tótem">
 			<NcAppNavigationList
 				v-for="(group, index) in GROUPS"
 				:key="group"

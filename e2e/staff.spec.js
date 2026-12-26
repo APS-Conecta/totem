@@ -15,7 +15,37 @@ const SECTIONS = [
 	{ link: 'Tótems', path: '/apps/totem/admin#totems', title: 'Tótems' },
 ]
 const here = (page) => new URL(page.url()).pathname + new URL(page.url()).hash
-const menu = (page) => page.getByRole('navigation', { name: 'Totem' })
+const menu = (page) => page.getByRole('navigation', { name: 'Tótem' })
+
+const ACCOUNTS = '/ocs/v2.php/cloud/users'
+const AS_ADMIN = { 'OCS-APIRequest': 'true', Authorization: 'Basic ' + Buffer.from('admin:admin').toString('base64') }
+
+/**
+ * Runs `use(staff, user)` with a page logged in as an account of its own, not an admin's, and deletes the account.
+ *
+ * @param root0
+ * @param root0.browser
+ * @param root0.page
+ * @param use
+ */
+async function asNewUser({ browser, page }, use) {
+	const run = Date.now().toString(36)
+	const user = `staff-${run}`
+	const password = `Totem-${run}-Clinic-2026!`
+	const created = await page.request.post(ACCOUNTS, {
+		headers: AS_ADMIN,
+		form: { userid: user, password },
+	})
+	expect(created.ok()).toBe(true)
+	try {
+		const staff = await (await browser.newContext({ locale: 'es-CL' })).newPage()
+		await login(staff, user, password)
+		await use(staff, user)
+		await staff.context().close()
+	} finally {
+		await page.request.delete(`${ACCOUNTS}/${user}`, { headers: AS_ADMIN, timeout: 120_000 })
+	}
+}
 
 test.describe('the menu', () => {
 	test('reaches every section, keeps the address in step and follows the back button', async ({ page }) => {
@@ -58,6 +88,25 @@ test.describe('the menu', () => {
 		const [kiosk] = await Promise.all([context.waitForEvent('page'), page.getByRole('link', { name: 'Abrir tótem' }).click()])
 
 		await expect(kiosk).toHaveURL(/\/apps\/totem\/totem$/)
+	})
+})
+
+test('Nextcloud calls the app «Tótem», in Spanish and in English', async ({ browser, page }) => {
+	// Creating a user's first session and deleting the user afterwards are both slow in Nextcloud.
+	test.setTimeout(180_000)
+	// A language is an account's: this one is the test's own.
+	await asNewUser({ browser, page }, async (staff, user) => {
+		for (const language of ['es', 'en']) {
+			const set = await page.request.put(`${ACCOUNTS}/${user}`, { headers: AS_ADMIN, form: { key: 'language', value: language } })
+			expect(set.ok()).toBe(true)
+
+			await staff.goto('/apps/totem/box')
+			await expect(staff.locator('html')).toHaveAttribute('lang', language)
+			await expect(staff).toHaveTitle(/^Tótem - /)
+			await expect(menu(staff)).toBeVisible()
+			await staff.locator('header').getByRole('button', { name: /Tótem$/ }).click()
+			await expect(staff.getByRole('menuitem', { name: 'Tótem', exact: true })).toHaveAttribute('href', '/apps/totem/box')
+		}
 	})
 })
 
@@ -105,30 +154,12 @@ test.describe('configuration in the sidebar', () => {
 	test('is open to a logged-in user who is not an admin', async ({ browser, page }) => {
 		// Creating a user's first session and deleting the user afterwards are both slow in Nextcloud.
 		test.setTimeout(180_000)
-		await login(page)
-		const run = Date.now().toString(36)
-		const user = `staff-${run}`
-		const password = `Totem-${run}-Clinic-2026!`
-		const created = await page.request.post('/ocs/v2.php/cloud/users', {
-			headers: { 'OCS-APIRequest': 'true', Authorization: 'Basic ' + Buffer.from('admin:admin').toString('base64') },
-			form: { userid: user, password },
-		})
-		expect(created.ok()).toBe(true)
-		try {
-			const staff = await (await browser.newContext({ locale: 'es-CL' })).newPage()
-			await login(staff, user, password)
-
+		await asNewUser({ browser, page }, async (staff) => {
 			await staff.goto('/apps/totem/admin#servicios')
 			await expect(staff.getByRole('heading', { level: 2, name: 'Unidades', exact: true }).first()).toBeVisible()
 			await expect(menu(staff).getByRole('link', { name: 'Pantallas', exact: true })).toBeVisible()
 			expect(await call(staff, 'GET', '/apps/totem/servicios')).toBeInstanceOf(Array)
-			await staff.context().close()
-		} finally {
-			await page.request.delete(`/ocs/v2.php/cloud/users/${user}`, {
-				headers: { 'OCS-APIRequest': 'true', Authorization: 'Basic ' + Buffer.from('admin:admin').toString('base64') },
-				timeout: 120_000,
-			})
-		}
+		})
 	})
 })
 
