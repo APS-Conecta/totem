@@ -22,6 +22,13 @@
 					<template #icon>
 						<component :is="ICONS[section.id]" :size="20" />
 					</template>
+					<!-- NcAppNavigationItem does not see a slot that appears later: the slot is always there, its content is not. -->
+					<template v-if="section.id === 'box'" #counter>
+						<template v-if="waiting">
+							<NcCounterBubble :count="waiting" />
+							<span class="totem-sr">en espera</span>
+						</template>
+					</template>
 				</NcAppNavigationItem>
 			</NcAppNavigationList>
 
@@ -40,7 +47,7 @@
 			</template>
 		</NcAppNavigation>
 
-		<component :is="VIEWS[current]" :key="current" />
+		<component :is="VIEWS[current]" :key="current" v-bind="viewProps" />
 	</NcContent>
 </template>
 
@@ -54,6 +61,7 @@ import NcAppNavigationItem from '@nextcloud/vue/components/NcAppNavigationItem'
 import NcAppNavigationList from '@nextcloud/vue/components/NcAppNavigationList'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcContent from '@nextcloud/vue/components/NcContent'
+import NcCounterBubble from '@nextcloud/vue/components/NcCounterBubble'
 import ChartBar from 'vue-material-design-icons/ChartBar.vue'
 import Desk from 'vue-material-design-icons/Desk.vue'
 import Monitor from 'vue-material-design-icons/Monitor.vue'
@@ -65,6 +73,8 @@ import ServiciosView from '../admin/ServiciosView.vue'
 import TotemsView from '../admin/TotemsView.vue'
 import BoxView from '../box/BoxView.vue'
 import StatsView from '../stats/StatsView.vue'
+import { box } from '../api.js'
+import { poll } from '../lib/poll.js'
 import { navigate, onBack, sectionFrom, urlFor } from './location.js'
 import { GROUPS, SECTIONS } from './sections.js'
 
@@ -82,6 +92,9 @@ const VIEWS = {
 	pantallas: markRaw(PantallasView),
 	totems: markRaw(TotemsView),
 }
+
+/** The menu's number needs the queues in every section, so the staff app asks: 6 requests a minute per open page. */
+const OVERVIEW_EVERY = 10000
 
 /**
  * The section the page was opened at: the one the server's route said, refined by the # when that is
@@ -104,14 +117,24 @@ function initialSection() {
 
 export default {
 	name: 'StaffApp',
-	components: { NcAppNavigation, NcAppNavigationCaption, NcAppNavigationItem, NcAppNavigationList, NcButton, NcContent, TabletCellphone },
+	components: { NcAppNavigation, NcAppNavigationCaption, NcAppNavigationItem, NcAppNavigationList, NcButton, NcContent, NcCounterBubble, TabletCellphone },
 	data() {
-		return { GROUPS, ICONS, VIEWS, current: initialSection() }
+		return { GROUPS, ICONS, VIEWS, current: initialSection(), overview: null, offline: false }
 	},
 
 	computed: {
 		totemUrl() {
 			return generateUrl('/apps/totem/totem')
+		},
+
+		/** The turnos waiting in all the unidades. */
+		waiting() {
+			return (this.overview?.servicios ?? []).reduce((sum, servicio) => sum + servicio.waiting, 0)
+		},
+
+		/** Atender alone shows the overview. */
+		viewProps() {
+			return this.current === 'box' ? { overview: this.overview, offline: this.offline, onRefresh: this.readOverview } : {}
 		},
 	},
 
@@ -119,10 +142,12 @@ export default {
 		this.stopListening = onBack((section) => {
 			this.current = section
 		})
+		this.readOverview()
 	},
 
 	beforeUnmount() {
 		this.stopListening?.()
+		this.poller?.stop()
 	},
 
 	methods: {
@@ -131,6 +156,21 @@ export default {
 		},
 
 		urlFor,
+
+		/** Ask for the overview at once and then on the timer, dropping an answer already on its way. */
+		readOverview() {
+			this.poller?.stop()
+			this.poller = poll({
+				load: box.boxes,
+				onData: (overview) => {
+					this.overview = overview
+					this.offline = false
+				},
+				onOffline: () => { this.offline = true },
+				every: OVERVIEW_EVERY,
+			})
+		},
+
 		/**
 		 * A plain click switches section here; a click with a modifier key is the browser's (a new tab).
 		 *

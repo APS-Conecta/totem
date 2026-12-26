@@ -477,12 +477,12 @@ test.describe('«Atender»', () => {
 
 		await issue(page, w, false)
 		await issue(page, w, false)
-		await expect(waitingInMenu(page)).toHaveText(/^Atender\s*2 en espera$/, NEXT_ANSWER)
+		await expect(waitingInMenu(page)).toHaveText(/^Atender\s*2\s*en espera$/, NEXT_ANSWER)
 
 		await menu(page).getByRole('link', { name: 'Atender', exact: true }).click()
 		await tileOf(page, w.servicio.name).getByRole('button', { name: w.box.name }).click()
 		await page.getByRole('button', { name: 'Llamar siguiente' }).click()
-		await expect(waitingInMenu(page)).toHaveText(/^Atender\s*1 en espera$/)
+		await expect(waitingInMenu(page)).toHaveText(/^Atender\s*1\s*en espera$/)
 	})
 
 	test('says so while the server does not answer, and shows the ventanillas once it does', async ({ page }) => {

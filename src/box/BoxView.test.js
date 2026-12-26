@@ -99,6 +99,8 @@ describe('choosing a ventanilla', () => {
 	})
 })
 
+const NEXT = { id: 42, label: 'FAR-P-015', servicio: 'Farmacia', color: '#1e88e5', preferente: true }
+
 /** A server state with nothing held, overridable per test. */
 function idle(extra = {}) {
 	return {
@@ -111,6 +113,7 @@ function idle(extra = {}) {
 	}
 }
 
+const button = (name) => wrapper.findAll('button').find((b) => b.text() === name)
 const press = (name) => wrapper.findAll('article button').find((b) => b.text().startsWith(name)).trigger('click')
 
 async function choose(label = 'Box 3') {
@@ -217,8 +220,6 @@ describe('restoring the remembered box', () => {
 	})
 })
 
-const button = (name) => wrapper.findAll('button').find((b) => b.text() === name)
-
 describe('the overview', () => {
 	it('is asked for again after an action and on the way back to the choice, so neither shows an old queue', async () => {
 		box.state.mockResolvedValue(idle({ next: NEXT }))
@@ -292,7 +293,6 @@ describe('before the first state arrives', () => {
 	})
 })
 
-const NEXT = { id: 42, label: 'FAR-P-015', servicio: 'Farmacia', color: '#1e88e5', preferente: true }
 const isDisabled = (name) => button(name).attributes('disabled') !== undefined
 
 describe('the buttons follow the state', () => {

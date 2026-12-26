@@ -181,12 +181,12 @@ describe('the overview of the queues', () => {
 	it('puts the number of turnos waiting in all the unidades beside Atender, and none when nobody waits', async () => {
 		box.boxes.mockResolvedValueOnce(waiting(2, 3)).mockResolvedValueOnce(waiting(0, 0))
 		open('estadisticas', '/index.php/apps/totem/estadisticas')
-		expect(counter().exists()).toBe(false)
+		expect(counter().text()).toBe('')
 		await settle()
 		expect(counter().text()).toMatch(/^5\s*en espera$/)
 
 		await vi.advanceTimersByTimeAsync(10_000)
-		expect(counter().exists()).toBe(false)
+		expect(counter().text()).toBe('')
 	})
 
 	it('is asked for every 10 seconds, once whatever the section, and no more when the page goes away', async () => {

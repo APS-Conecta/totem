@@ -58,11 +58,13 @@ class CallControllerTest extends ControllerTestCase {
 		$this->assertSame(Http::STATUS_NOT_FOUND, $this->controller($calls)->state(99)->getStatus());
 	}
 
-	public function testTheBoxPickerListsTheBoxes(): void {
+	public function testTheOverviewIsMadeFromTheListOfBoxes(): void {
+		$list = [['id' => 4, 'name' => 'Box 3', 'servicioIds' => [3]]];
 		$boxes = $this->createMock(BoxService::class);
-		$boxes->method('list')->willReturn([['id' => 4, 'name' => 'Box 3', 'servicioIds' => [3]]]);
-		$controller = new CallController($this->request(), $this->createMock(CallService::class), $boxes);
+		$boxes->method('list')->willReturn($list);
+		$calls = $this->createMock(CallService::class);
+		$calls->method('overview')->with($list)->willReturn(['servicios' => [], 'boxes' => []]);
 
-		$this->assertSame('Box 3', $controller->boxes()->getData()[0]['name']);
+		$this->assertSame(['servicios' => [], 'boxes' => []], (new CallController($this->request(), $calls, $boxes))->boxes()->getData());
 	}
 }
