@@ -228,13 +228,14 @@ async function changedByTheDevice(page) {
 	})
 	const colours = () => elements.evaluate((all) => all.map((element) => {
 		const { color, backgroundColor, backgroundImage, borderTopColor, borderBottomColor, outlineColor, boxShadow, fill } = getComputedStyle(element)
-		return `${element.tagName}.${element.className}: ${[color, backgroundColor, backgroundImage, borderTopColor, borderBottomColor, outlineColor, boxShadow.replace(/-?[\d.]+px/g, ''), fill].join(' ')}`
+		return [`${element.tagName}.${element.className}`, [color, backgroundColor, backgroundImage, borderTopColor, borderBottomColor, outlineColor, boxShadow.replace(/-?[\d.]+px/g, ''), fill].join(' ')]
 	}))
 	const dark = await colours()
 	await page.emulateMedia({ colorScheme: 'light' })
 	const light = await colours()
 	await page.emulateMedia({ colorScheme: 'dark' })
-	return dark.filter((colour, i) => colour !== light[i])
+	// The colours alone: an editor that slides in changes its class between the two.
+	return dark.filter(([, colour], i) => colour !== light[i][1]).map(([name, colour]) => `${name}: ${colour}`)
 }
 
 test('the staff pages have the same colours in a browser set to dark, where Nextcloud enforces the light theme as the suite does', async ({ page }) => {
