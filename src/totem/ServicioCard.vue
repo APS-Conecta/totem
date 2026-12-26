@@ -41,7 +41,8 @@ defineProps({
 /* Sized in the design pixels (--k) of the screen that holds it, which is also the size container `scr`. The shape and
    the sizes follow how many cards share that screen (docs/mockups/redesign.html): --block is the width of the prefix's
    block, and --pre and --name are the largest sizes of the prefix and the name, which take the largest one that fits
-   (fit.js); --facts is the size of the line under the name, never larger than the name. The doubled class wins over NcButton's own rules, its hover included. */
+   (fit.js); --facts is the size of the line under the name, never larger than the name. The doubled class wins over
+   NcButton's own rules, its hover included. */
 .button-vue.t-card.t-card { --block: 270; --pre: 81; --name: 90; --facts: 42; display: flex; align-items: stretch; width: auto; min-width: 0; min-height: 0; padding: 0; overflow: hidden; background: var(--color-main-background); color: var(--color-main-text); border: calc(4 * var(--k)) solid var(--color-border-dark); border-radius: calc(32 * var(--k)); box-shadow: 0 calc(10 * var(--k)) calc(24 * var(--k)) calc(-14 * var(--k)) var(--color-box-shadow); font: inherit; line-height: 1.12; text-align: start; }
 .button-vue.t-card.t-card:hover:not(:disabled) { background: var(--color-main-background); color: var(--color-main-text); }
 .button-vue.t-card.t-card:active:not(:disabled) { background: var(--color-main-background); border-color: var(--color-primary-element); }

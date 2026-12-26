@@ -520,7 +520,7 @@ html, body { margin: 0; }
 	.paper { display: flex; --p: calc(80mm / 384); width: 80mm; background: var(--paper-background, white); color: var(--paper-text, black); text-align: center; padding: calc(28 * var(--p)) calc(22 * var(--p)); flex-direction: column; align-items: center; gap: calc(10 * var(--p)); }
 	.paper .est { font-size: calc(18 * var(--p)); }
 	.paper .big { font-size: calc(66 * var(--p)); font-weight: 700; line-height: 1; margin-top: calc(12 * var(--p)); font-variant-numeric: tabular-nums; white-space: nowrap; }
-	.paper .srv { max-width: 100%; font-size: calc(34 * var(--p)); font-weight: 700; overflow-wrap: anywhere; }
+	.paper .srv { font-size: calc(34 * var(--p)); font-weight: 700; overflow-wrap: anywhere; }
 	.paper .pref { border: calc(3 * var(--p)) solid currentColor; padding: calc(4 * var(--p)) calc(14 * var(--p)); font-size: calc(22 * var(--p)); font-weight: 700; }
 	.paper hr { width: 100%; border: 0; border-top: calc(2 * var(--p)) dashed currentColor; margin: calc(10 * var(--p)) 0; }
 	.paper .fine { font-size: calc(18 * var(--p)); }
