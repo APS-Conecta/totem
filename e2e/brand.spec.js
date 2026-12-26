@@ -5,11 +5,13 @@
 // unidad's colour is data and stays the unidad's. THEME stands in for the suite's theme with values no Nextcloud
 // default has, so a colour or font the page sets itself shows up as a mismatch.
 //
+// The kiosk and its paper also say whose they are: the centre's short name the suite keeps, else the instance's name.
+//
 // Both are light on any device (docs/adr/0006-fluid-screens.md): Nextcloud's dark media theme, which a page of its base
 // layout takes from the device, does not reach them.
 
 const { test, expect } = require('@playwright/test')
-const { answerQuestion, call, callNew, kiosk, login, openDisplay, openQuestion, world } = require('./helpers')
+const { answerQuestion, call, callNew, kiosk, login, openDisplay, openQuestion, takeTurno, world } = require('./helpers')
 
 const THEME = `
 	:root, body {
@@ -90,6 +92,35 @@ test('a patient takes a turno at the kiosk in the theme\'s colours and fonts, on
 		await patient.close()
 	}
 })
+
+// The suite's own setting for the centre's short name, through Nextcloud's settings API.
+const ESTABLISHMENT = '/ocs/v2.php/apps/provisioning_api/api/v1/config/apps/aps_suite/establishment_name?format=json'
+
+for (const [where, setting, name] of [
+	['in the suite, the centre\'s short name', ' CESFAM Ejemplo ', 'CESFAM Ejemplo'],
+	['without the suite, that Nextcloud\'s name', null, 'Nextcloud'],
+]) {
+	test(`the kiosk and the paper it prints say, ${where}`, async ({ browser, page }) => {
+		if (setting !== null) {
+			await call(page, 'POST', ESTABLISHMENT, { value: setting })
+		}
+		try {
+			const { patient, screen } = await kiosk(browser, '/apps/totem/totem')
+			try {
+				const shown = screen.locator('.t-foot').getByText(name, { exact: true })
+				await expect(shown).toBeVisible()
+				expect(await shown.textContent()).toBe(name)
+
+				await takeTurno(screen, w.servicio.name, 'No')
+				await expect(screen.locator('.paper .est')).toHaveText(name)
+			} finally {
+				await patient.close()
+			}
+		} finally {
+			await call(page, 'DELETE', ESTABLISHMENT)
+		}
+	})
+}
 
 test('the display calls a turno in the theme\'s colours and fonts, on the unidad\'s colour', async ({ browser, page }) => {
 	const room = await openDisplay(browser, w)

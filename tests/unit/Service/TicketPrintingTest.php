@@ -8,10 +8,10 @@ namespace OCA\Totem\Tests\Unit\Service;
 
 use OCA\Totem\Db\Totem;
 use OCA\Totem\Domain\PrintableTicket;
+use OCA\Totem\Service\Establishment;
 use OCA\Totem\Service\TicketPrinter;
 use OCA\Totem\Service\TicketPrinting;
 use OCA\Totem\Service\Today;
-use OCP\Defaults;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
@@ -21,11 +21,11 @@ class TicketPrintingTest extends TestCase {
 
 	protected function setUp(): void {
 		$this->printer = $this->createMock(TicketPrinter::class);
-		$defaults = $this->createMock(Defaults::class);
-		$defaults->method('getName')->willReturn('CESFAM Ejemplo');
+		$establishment = $this->createMock(Establishment::class);
+		$establishment->method('name')->willReturn('CESFAM Ejemplo');
 		$today = $this->createMock(Today::class);
 		$today->method('stamp')->willReturn('19-10-2026 14:30');
-		$this->printing = new TicketPrinting($this->printer, $defaults, $today);
+		$this->printing = new TicketPrinting($this->printer, $establishment, $today);
 	}
 
 	private function totem(): Totem {

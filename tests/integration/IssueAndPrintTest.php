@@ -10,7 +10,9 @@ use OCA\Totem\Db\Totem;
 use OCA\Totem\Db\TotemMapper;
 use OCA\Totem\Db\TurnoMapper;
 use OCA\Totem\Service\TurnoService;
+use OCP\IAppConfig;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Taking a ticket at a totem whose printer is on the network, end to end inside the Nextcloud container:
@@ -31,6 +33,7 @@ final class IssueAndPrintTest extends IntegrationTestCase {
 		if (is_resource($this->printer)) {
 			fclose($this->printer);
 		}
+		Server::get(IAppConfig::class)->deleteKey('aps_suite', 'establishment_name');
 		parent::tearDown();
 	}
 
@@ -46,6 +49,14 @@ final class IssueAndPrintTest extends IntegrationTestCase {
 		return Server::get(TotemMapper::class)->update($totem);
 	}
 
+	/** What the listener received on its one connection. */
+	private function received(): string {
+		$client = stream_socket_accept($this->printer, 2);
+		$this->assertNotFalse($client);
+
+		return (string)stream_get_contents($client);
+	}
+
 	public function testTheTicketReachesThePrinterAndTheStatusSaysSo(): void {
 		$this->assertStringStartsNotWith('127.', $this->address, 'the container has no private address of its own');
 		$this->listen(9105);
@@ -55,9 +66,7 @@ final class IssueAndPrintTest extends IntegrationTestCase {
 		$issued = Server::get(TurnoService::class)->issue($servicio->getId(), true, 'sala');
 
 		$this->assertTrue($issued['printed']);
-		$client = stream_socket_accept($this->printer, 2);
-		$this->assertNotFalse($client);
-		$bytes = (string)stream_get_contents($client);
+		$bytes = $this->received();
 		$this->assertStringContainsString('FAR-P-001', $bytes);
 		$this->assertStringContainsString('Farmacia', $bytes);
 		$this->assertStringContainsString('ATENCI' . "\xE0" . 'N PREFERENTE', $bytes);
@@ -65,6 +74,30 @@ final class IssueAndPrintTest extends IntegrationTestCase {
 		$saved = Server::get(TotemMapper::class)->find($totem->getId());
 		$this->assertTrue($saved->getPrinterOk());
 		$this->assertNotNull($saved->getPrinterCheckedAt());
+	}
+
+	/** @return array<string, array{?string, string}> what the suite's setting holds, null for none, and the name printed */
+	public static function establishments(): array {
+		return [
+			'the short name the suite keeps' => ['CESFAM Ejemplo', 'CESFAM Ejemplo'],
+			'an empty setting' => ['', 'Nextcloud'],
+			'a blank setting' => [' ', 'Nextcloud'],
+			'no setting' => [null, 'Nextcloud'],
+		];
+	}
+
+	#[DataProvider('establishments')]
+	public function testTheTicketNamesTheEstablishmentOfTheSuiteOrElseTheInstance(?string $setting, string $printed): void {
+		if ($setting !== null) {
+			Server::get(IAppConfig::class)->setValueString('aps_suite', 'establishment_name', $setting);
+		}
+		$this->listen(9108);
+		$servicio = $this->servicio();
+		$this->totemWithPrinter($this->address, 9108);
+
+		Server::get(TurnoService::class)->issue($servicio->getId(), false, 'sala');
+
+		$this->assertStringContainsString("$printed\n", $this->received());
 	}
 
 	public function testAPrinterThatIsOffNeverStopsTheTurnoAndTheStatusSaysSo(): void {
