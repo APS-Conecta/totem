@@ -8,6 +8,7 @@ namespace OCA\Totem\Tests\Unit\Service;
 
 use OCA\Totem\Db\Servicio;
 use OCA\Totem\Db\ServicioMapper;
+use OCA\Totem\Db\TurnoMapper;
 use OCA\Totem\Exception\Refused;
 use OCA\Totem\Service\ServicioService;
 use OCP\AppFramework\Db\DoesNotExistException;
@@ -22,7 +23,15 @@ class ServicioServiceTest extends TestCase {
 		$this->mapper = $this->createMock(ServicioMapper::class);
 		$this->mapper->method('findBySlug')->willThrowException(new DoesNotExistException('free'));
 		$this->mapper->method('findAll')->willReturn([]);
-		$this->service = new ServicioService($this->mapper);
+		$this->service = $this->service($this->mapper);
+	}
+
+	/** The service on this mapper, with these turnos waiting today by servicio id. */
+	private function service(ServicioMapper $mapper, array $waiting = []): ServicioService {
+		$turnos = $this->createStub(TurnoMapper::class);
+		$turnos->method('waitingByServicio')->willReturnMap([['2026-10-18', $waiting]]);
+
+		return new ServicioService($mapper, $turnos);
 	}
 
 	private function input(array $over = []): array {
@@ -93,7 +102,7 @@ class ServicioServiceTest extends TestCase {
 
 		$this->expectException(Refused::class);
 		$this->expectExceptionMessage('Ya existe una unidad con ese nombre.');
-		(new ServicioService($mapper))->create($this->input());
+		$this->service($mapper)->create($this->input());
 	}
 
 	public function testAServicioWithTheSamePrefixIsRefused(): void {
@@ -103,7 +112,7 @@ class ServicioServiceTest extends TestCase {
 
 		$this->expectException(Refused::class);
 		$this->expectExceptionMessage('Ya existe una unidad con el prefijo FAR.');
-		(new ServicioService($mapper))->create($this->input());
+		$this->service($mapper)->create($this->input());
 	}
 
 	public function testTheOpeningHourMustComeBeforeTheClosingHour(): void {
@@ -127,7 +136,7 @@ class ServicioServiceTest extends TestCase {
 		$mapper->method('findAll')->willReturn([$mine]);
 		$mapper->expects($this->once())->method('update')->willReturnArgument(0);
 
-		$updated = (new ServicioService($mapper))->update(7, $this->input(['color' => '#a32035']));
+		$updated = $this->service($mapper)->update(7, $this->input(['color' => '#a32035']));
 
 		$this->assertSame('#a32035', $updated['color']);
 		$this->assertSame(7, $updated['id']);
@@ -144,7 +153,7 @@ class ServicioServiceTest extends TestCase {
 		$mapper = $this->createMock(ServicioMapper::class);
 		$mapper->method('findAll')->willReturn([$this->existing(1, 'Farmacia', 'FAR')]);
 
-		$this->assertSame('FAR', (new ServicioService($mapper))->list()[0]['prefix']);
+		$this->assertSame('FAR', $this->service($mapper)->list()[0]['prefix']);
 	}
 
 	public function testTheTotemSeesOnlyActiveServiciosAndOnlyWhatItShows(): void {
@@ -155,8 +164,8 @@ class ServicioServiceTest extends TestCase {
 		$mapper->method('findAll')->willReturn([$open, $closed]);
 
 		$this->assertSame(
-			[['id' => 1, 'name' => 'Farmacia', 'prefix' => 'FAR', 'color' => '#4a4f57', 'opens' => '08:00', 'closes' => '17:00', 'isOpen' => true]],
-			(new ServicioService($mapper))->forTotem('10:00'),
+			[['id' => 1, 'name' => 'Farmacia', 'prefix' => 'FAR', 'color' => '#4a4f57', 'opens' => '08:00', 'closes' => '17:00', 'isOpen' => true, 'waiting' => 3]],
+			$this->service($mapper, [1 => 3, 2 => 5])->forTotem('2026-10-18', '10:00'),
 		);
 	}
 
@@ -167,7 +176,7 @@ class ServicioServiceTest extends TestCase {
 		$mapper = $this->createMock(ServicioMapper::class);
 		$mapper->method('findAll')->willReturn([$farmacia, $muestras, $vacunas]);
 
-		$offered = (new ServicioService($mapper))->forTotem('10:00', [1, 3]);
+		$offered = $this->service($mapper)->forTotem('2026-10-18', '10:00', [1, 3]);
 
 		$this->assertSame(['Farmacia', 'Vacunatorio'], array_column($offered, 'name'));
 	}
@@ -178,6 +187,6 @@ class ServicioServiceTest extends TestCase {
 		$mapper = $this->createMock(ServicioMapper::class);
 		$mapper->method('findAll')->willReturn([$farmacia]);
 
-		$this->assertSame([], (new ServicioService($mapper))->forTotem('10:00', [1]));
+		$this->assertSame([], $this->service($mapper)->forTotem('2026-10-18', '10:00', [1]));
 	}
 }

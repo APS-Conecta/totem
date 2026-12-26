@@ -13,6 +13,7 @@ use OCA\Totem\Db\ServicioLinks;
 use OCA\Totem\Db\ServicioMapper;
 use OCA\Totem\Db\Totem;
 use OCA\Totem\Db\TotemMapper;
+use OCA\Totem\Db\TurnoMapper;
 use OCA\Totem\Service\PantallaService;
 use OCA\Totem\Service\ServicioService;
 use OCA\Totem\Service\TicketPrinting;
@@ -56,7 +57,7 @@ final class OverlappingCreatesTest extends IntegrationTestCase {
 	 */
 	public function testAServicioCreateThatLosesTheNameIsRefusedWithTheNameSentence(): void {
 		// The TestCase's servicio derives its slug from its prefix, so FARMACIA's row takes the name's address.
-		$service = new ServicioService($this->serviciosRacedBy(fn () => $this->servicio('Farmacia', 'FARMACIA')));
+		$service = new ServicioService($this->serviciosRacedBy(fn () => $this->servicio('Farmacia', 'FARMACIA')), Server::get(TurnoMapper::class));
 
 		$this->assertSame('Ya existe una unidad con ese nombre.', $this->refusal(fn () => $service->create(['name' => 'Farmacia', 'prefix' => 'FAR', 'color' => '#0b6e69', 'opens' => '00:00', 'closes' => '23:59'])));
 
@@ -103,7 +104,7 @@ final class OverlappingCreatesTest extends IntegrationTestCase {
 				}
 			}
 		};
-		$service = new ServicioService($servicios);
+		$service = new ServicioService($servicios, Server::get(TurnoMapper::class));
 
 		try {
 			$service->create(['name' => 'Farmacia', 'prefix' => 'FAR', 'color' => '#0b6e69', 'opens' => '00:00', 'closes' => '23:59']);

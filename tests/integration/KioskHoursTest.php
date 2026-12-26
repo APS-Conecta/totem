@@ -7,12 +7,8 @@ declare(strict_types=1);
 
 namespace OCA\Totem\Tests\Integration;
 
-use OCA\Totem\Controller\TurnoController;
 use OCA\Totem\Db\ServicioMapper;
-use OCA\Totem\Service\ServicioService;
-use OCA\Totem\Service\TotemService;
 use OCP\AppFramework\Http;
-use OCP\IRequest;
 use OCP\Server;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -50,6 +46,7 @@ final class KioskHoursTest extends IntegrationTestCase {
 			'opens' => '08:00',
 			'closes' => '20:00',
 			'isOpen' => $open,
+			'waiting' => 0,
 		]], $listed);
 		if ($open) {
 			$this->assertSame('FAR-G-001', $asked->getData()['label']);
@@ -57,10 +54,5 @@ final class KioskHoursTest extends IntegrationTestCase {
 			$this->assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $asked->getStatus());
 			$this->assertSame(['message' => 'Farmacia atiende de 08:00 a 20:00.'], $asked->getData());
 		}
-	}
-
-	/** The totem's two calls, on the clock of {@see self::today()}. */
-	private function totemCalls(): TurnoController {
-		return new TurnoController(Server::get(IRequest::class), $this->issuing(), Server::get(ServicioService::class), Server::get(TotemService::class), $this->today());
 	}
 }

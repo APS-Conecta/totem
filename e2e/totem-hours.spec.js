@@ -5,13 +5,12 @@
 // by itself with the list the totem asks for once a minute; the server's clock decides, never the tablet's.
 
 const { test, expect } = require('@playwright/test')
-const { call, kiosk, login, nextPrefix, openQuestion, world } = require('./helpers')
+const { LIST, call, kiosk, login, nextPrefix, openQuestion, world } = require('./helpers')
 
 const ALL_DAY = { opens: '00:00', closes: '23:59' }
 /** Two hours that are hours away from now, in UTC and in Chile's time zone alike. */
 const NOT_NOW = new Date().getUTCHours() < 12 ? { opens: '14:00', closes: '16:00' } : { opens: '04:00', closes: '06:00' }
 const HOURS = `Cerrada. Atiende de ${NOT_NOW.opens} a ${NOT_NOW.closes}`
-const LIST = /\/apps\/totem\/public\/servicios/
 
 let w
 let run
@@ -51,7 +50,7 @@ test.afterEach(async ({ page }) => {
 })
 
 const atTotem = (browser) => kiosk(browser, `/apps/totem/totem/${kioskTotem.slug}`)
-const bar = (screen, servicio) => screen.locator('.t-bar', { hasText: servicio.name })
+const card = (screen, servicio) => screen.locator('.t-card', { hasText: servicio.name })
 
 /** Moves the tablet's clock on by `ms`, which brings the next list, and waits for the server's answer. */
 async function nextList(patient, screen, ms) {
@@ -63,16 +62,16 @@ async function nextList(patient, screen, ms) {
 test('a closed unidad is grey with a lock and its hours, and a tap on it does nothing', async ({ browser }) => {
 	const { patient, screen } = await atTotem(browser)
 	try {
-		const closed = bar(screen, other)
+		const closed = card(screen, other)
 		await expect(closed).toContainText(HOURS)
 		await expect(closed).toBeDisabled()
 		await expect(closed.locator('.lock-icon')).toBeVisible()
 		await expect(closed).toHaveCSS('opacity', '1')
 		const [red, green, blue] = await closed.evaluate((el) => getComputedStyle(el).backgroundColor.match(/\d+/g).map(Number))
 		expect(Math.max(red, green, blue) - Math.min(red, green, blue), 'a grey, not the unidad\'s colour').toBeLessThan(16)
-		await expect(bar(screen, w.servicio)).not.toContainText('Cerrada')
+		await expect(card(screen, w.servicio)).not.toContainText('Cerrada')
 
-		// Had the tap opened the closed unidad's question, the open one's bar would be gone from the screen.
+		// Had the tap opened the closed unidad's question, the open one's card would be gone from the screen.
 		await closed.click({ force: true })
 		await openQuestion(screen, w.servicio.name)
 		await expect(screen.locator('.t-band')).toContainText(w.servicio.name)
@@ -81,16 +80,16 @@ test('a closed unidad is grey with a lock and its hours, and a tap on it does no
 	}
 })
 
-test('on a full page of closed unidades each name, prefix, lock and hours fit their bar at every size', async ({ browser }) => {
+test('on a full page of closed unidades each name, prefix, lock and hours fit their card at every size', async ({ browser }) => {
 	const { patient, screen } = await atTotem(browser)
 	try {
 		// Nine, so the pager is there too; the widest prefix and a servicio name of 28 characters, the longest.
 		await screen.route(LIST, (route) => route.fulfill({ json: Array.from({ length: 9 }, (_, i) => ({ id: i + 1, name: `Atención Odontológica WMWM ${i}`, prefix: 'WWWW', color: '#0b6e69', ...NOT_NOW, isOpen: false })) }))
 		await screen.reload()
-		await expect(screen.locator('.t-bar .hours')).toHaveText(Array(7).fill(HOURS))
+		await expect(screen.locator('.t-card .hours')).toHaveText(Array(6).fill(HOURS))
 		for (const [width, height] of [[1080, 1920], [720, 1280], [768, 1024], [800, 1280], [1920, 1080], [1366, 768], [1280, 800], [1024, 1024]]) {
 			await screen.setViewportSize({ width, height })
-			const fit = await screen.locator('.t-bar').evaluateAll((bars) => bars.map((el) => {
+			const fit = await screen.locator('.t-card').evaluateAll((cards) => cards.map((el) => {
 				const box = el.getBoundingClientRect()
 				const parts = [...el.querySelectorAll('.name, .pre, .lock-icon, .hours')]
 				return parts.length === 4 && parts.every((part) => {
@@ -98,7 +97,7 @@ test('on a full page of closed unidades each name, prefix, lock and hours fit th
 					return r.left >= box.left && r.right <= box.right && r.top >= box.top && r.bottom <= box.bottom && part.scrollWidth <= part.clientWidth + 2
 				})
 			}))
-			expect(fit, `${width}x${height}`).toEqual(Array(7).fill(true))
+			expect(fit, `${width}x${height}`).toEqual(Array(6).fill(true))
 		}
 	} finally {
 		await patient.close()
@@ -116,7 +115,7 @@ test('a unidad closes and opens on the screen with the next list, asked for once
 			asked += LIST.test(request.url()) ? 1 : 0
 		})
 		await screen.reload() // the page's timers run on the installed clock from here
-		const changing = bar(screen, other)
+		const changing = card(screen, other)
 		await expect(changing).toBeEnabled()
 
 		await setHours(page, NOT_NOW)

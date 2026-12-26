@@ -203,7 +203,7 @@ test.describe('on the totem screen', () => {
 		const slugged = await totem(page)
 		const { patient, screen } = await kiosk(browser, `/apps/totem/totem/${slugged.slug}`)
 		try {
-			await expect(screen.getByRole('heading', { name: 'Selecciona la unidad a la que acudes.' })).toBeVisible()
+			await expect(screen.getByRole('heading', { name: 'Toca la unidad a la que vienes' })).toBeVisible()
 
 			await takeTurno(screen, w.servicio.name, 'Sí')
 

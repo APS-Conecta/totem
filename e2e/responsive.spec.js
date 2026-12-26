@@ -8,9 +8,9 @@
 // (with its chip).
 
 const { test, expect } = require('@playwright/test')
-const { answerQuestion, call, callNew, callNext, freeServicio, issue, login, openQuestion, world } = require('./helpers')
+const { LIST, answerQuestion, call, callNew, callNext, freeServicio, issue, login, openQuestion, world } = require('./helpers')
 
-const TOTEM_SIZES = [[1080, 1920], [720, 1280], [768, 1024], [1920, 1080], [1366, 768], [1024, 1024], [3840, 2160]]
+const TOTEM_SIZES = [[1080, 1920], [720, 1280], [768, 1024], [1920, 1080], [1366, 768], [1024, 1024], [3840, 2160], [1280, 800], [800, 1280]]
 const DISPLAY_SIZES = [[1920, 1080], [1366, 768], [1024, 768], [2560, 1080], [1080, 1920], [800, 480], [3840, 2160]]
 // Four of the widest letter.
 const PREFIX = 'WWWW'
@@ -54,10 +54,10 @@ function audit() {
 			}
 		}
 	}
-	// A footer is a strip at the bottom: nothing else may sit under it (the totem's bars once did).
-	for (const foot of document.querySelectorAll('.t-foot, .d-foot')) {
+	// A footer is a strip at the bottom: nothing else may sit under it.
+	for (const foot of document.querySelectorAll('.d-foot')) {
 		const f = foot.getBoundingClientRect()
-		for (const other of document.querySelectorAll('.t-bar, .t-choice, .t-pager, .d-now, .d-list, .t-ticket')) {
+		for (const other of document.querySelectorAll('.d-now, .d-list')) {
 			if (foot.contains(other)) {
 				continue
 			}
@@ -67,12 +67,73 @@ function audit() {
 			}
 		}
 	}
-	for (const bar of document.querySelectorAll('button, [role=button]')) {
-		if (bar.scrollHeight > bar.clientHeight + 2) {
-			bad.push('clipped ' + bar.textContent.trim().slice(0, 16))
+	for (const button of document.querySelectorAll('button, [role=button]')) {
+		if (button.scrollHeight > button.clientHeight + 2) {
+			bad.push('clipped ' + button.textContent.trim().slice(0, 16))
+		}
+		// One design pixel of the totem, upright at 1080x1920 and across at 1920x1080.
+		const k = W > H ? Math.min(W / 1920, H / 1080) : Math.min(W / 1080, H / 1920)
+		if (button.closest('.totem') && button.getBoundingClientRect().height < 96 * k - 0.5) {
+			bad.push('too low to touch ' + button.textContent.trim().slice(0, 16))
 		}
 	}
 	return [...new Set(bad)]
+}
+
+/**
+ * How many rows the cards of a page take, and the largest size of a name, in design pixels, by how many share the page:
+ * upright, then across (docs/mockups/redesign.html).
+ */
+const UPRIGHT = { 1: [1, 130], 2: [2, 90], 3: [3, 90], 4: [4, 74], 5: [5, 70], 6: [6, 66] }
+const ACROSS = { 1: [1, 140], 2: [1, 110], 3: [1, 88], 4: [2, 72], 5: [2, 54], 6: [2, 54] }
+
+const NAMES = ['Atención Odontológica WMWMWM', 'SOME', 'Farmacia', 'Toma de Muestras', 'Vacunatorio', 'Sector Azul', 'Sector Verde', 'Sector Rojo', 'Sector Amarillo']
+
+/** The first `n` of nine unidades: the longest name with the widest prefix, a long queue, and one closed. */
+function unidades(n) {
+	return NAMES.slice(0, n).map((name, i) => ({
+		id: i + 1,
+		name,
+		prefix: i === 0 ? PREFIX : `U0${i}`,
+		color: ['#1b7f4b', '#f2c230', '#1f5fbf'][i % 3],
+		opens: '08:00',
+		closes: '20:00',
+		isOpen: i !== 2,
+		waiting: [128, 0, 1][i % 3],
+	}))
+}
+
+/** How the cards share the home screen, and each name whose size is not the largest that fits it, up to `largest`. */
+function share(largest) {
+	const box = (el) => el.getBoundingClientRect()
+	const k = parseFloat(getComputedStyle(document.querySelector('.t-head h1')).fontSize) / (innerWidth > innerHeight ? 68 : 88)
+	const cards = [...document.querySelectorAll('.t-card')]
+	const top = Math.min(...cards.map((card) => box(card).top))
+	const bottom = Math.max(...cards.map((card) => box(card).bottom))
+	const left = Math.min(...cards.map((card) => box(card).left))
+	const right = Math.max(...cards.map((card) => box(card).right))
+	const pager = document.querySelector('.t-pager')
+	const covered = cards.reduce((sum, card) => sum + box(card).width * box(card).height, 0) / ((right - left) * (bottom - top))
+	return {
+		rows: new Set(cards.map((card) => Math.round(box(card).top))).size,
+		// Design pixels between the cards and the header, the pager or the lower edge, and each side.
+		margins: [top - box(document.querySelector('.t-head')).bottom, (pager ? box(pager).top : innerHeight) - bottom, left, innerWidth - right].map((gap) => Math.round(gap / k)),
+		covered,
+		thin: cards.filter((card) => Number(getComputedStyle(card.querySelector('.name')).fontWeight) < 700).map((card) => card.textContent),
+		wrong: cards.flatMap((card) => {
+			const name = card.querySelector('.name')
+			const text = name.parentElement
+			const room = text.parentElement
+			const size = Math.round(parseFloat(getComputedStyle(name).fontSize) / k)
+			const fitsAt = (n) => {
+				name.style.fontSize = `${n * k}px`
+				const fits = name.scrollWidth <= name.clientWidth && box(text).height <= box(room).height + 0.5
+				name.style.fontSize = ''
+				return fits
+			}
+			return fitsAt(size) && (size === largest || (size < largest && !fitsAt(size + 1.5))) ? [] : [`${name.textContent} at ${size}`]
+		}),
+	}
 }
 
 test.describe('screens adapt to any size', () => {
@@ -146,11 +207,11 @@ test.describe('screens adapt to any size', () => {
 			await patient.addInitScript(() => {
 				window.print = () => {}
 			})
-			const bar = patient.getByRole('button', { name: new RegExp(w.servicio.name) })
+			const card = patient.getByRole('button', { name: new RegExp(w.servicio.name) })
 			// No gives a general ticket (the widest number), Sí a preferente one (with its chip).
 			for (const answer of ['No', 'Sí']) {
 				await patient.goto('/apps/totem/totem')
-				await expect(bar).toBeVisible()
+				await expect(card).toBeVisible()
 				expect(await patient.evaluate(audit), 'home').toEqual([])
 
 				await openQuestion(patient, w.servicio.name)
@@ -163,6 +224,62 @@ test.describe('screens adapt to any size', () => {
 			}
 		})
 	}
+
+	for (const [width, height] of TOTEM_SIZES) {
+		test(`totem at ${width}x${height}: the cards of one to nine unidades fill the home screen`, async ({ browser }) => {
+			const context = await browser.newContext({ locale: 'es-CL', viewport: { width, height } })
+			const patient = await context.newPage()
+			let listed
+			await patient.route(LIST, (route) => route.fulfill({ json: unidades(listed) }))
+			for (listed of [1, 2, 3, 4, 5, 6, 9]) {
+				const onPage = Math.min(listed, 6)
+				const [rows, largest] = (width > height ? ACROSS : UPRIGHT)[onPage]
+				await patient.goto('/apps/totem/totem')
+				await expect(patient.locator('.t-card')).toHaveCount(onPage)
+				await expect(patient.getByText('Página 1 de 2')).toHaveCount(listed > 6 ? 1 : 0)
+				expect(await patient.evaluate(audit), `${listed} unidades`).toEqual([])
+
+				const { margins, covered, ...rest } = await patient.evaluate(share, largest)
+				expect(rest, `${listed} unidades`).toEqual({ rows, thin: [], wrong: [] })
+				expect(Math.min(...margins), `${listed} unidades`).toBeGreaterThan(0)
+				expect(Math.max(...margins), `${listed} unidades`).toBeLessThanOrEqual(60)
+				expect(covered, `${listed} unidades`).toBeGreaterThan(0.85)
+			}
+			await context.close()
+		})
+	}
+
+	test('a name takes the size that fits its font once the font arrives', async ({ browser }) => {
+		const context = await browser.newContext({ locale: 'es-CL', viewport: { width: 1920, height: 1080 } })
+		const patient = await context.newPage()
+		let release
+		const held = new Promise((resolve) => {
+			release = resolve
+		})
+		await patient.route(LIST, (route) => route.fulfill({ json: unidades(6) }))
+		// The totem's font is a wide one that arrives after the cards.
+		await patient.route('**/NotoSans-Bold-latin.woff2?late', async (route) => {
+			await held
+			await route.continue()
+		})
+		await patient.addInitScript(() => {
+			document.addEventListener('DOMContentLoaded', () => {
+				document.head.append(Object.assign(document.createElement('style'), {
+					textContent: '@font-face { font-family: Late; src: url(/core/fonts/NotoSans-Bold-latin.woff2?late); size-adjust: 160%; } :root, body { --font-face: Late, sans-serif !important; }',
+				}))
+			})
+		})
+		await patient.goto('/apps/totem/totem')
+		const name = patient.locator('.t-card .name').first()
+		await expect(name).toBeVisible()
+		const size = () => name.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
+		const before = await size()
+
+		release()
+		await expect.poll(size).toBeLessThan(before)
+		expect((await patient.evaluate(share, ACROSS[6][1])).wrong).toEqual([])
+		await context.close()
+	})
 
 	for (const [width, height] of DISPLAY_SIZES) {
 		test(`display at ${width}x${height}`, async ({ browser }) => {

@@ -22,7 +22,9 @@ const THEME = `
 	h1, h2, h3 { font-family: "Probe Display", serif; }
 `
 const MAIN_BACKGROUND = 'rgb(251, 249, 255)'
+const MAIN_TEXT = 'rgb(26, 16, 51)'
 const PRIMARY = 'rgb(90, 30, 200)'
+const PRIMARY_TEXT = 'rgb(255, 254, 250)'
 // The world's unidad colour, #0b6e69.
 const UNIDAD = 'rgb(11, 110, 105)'
 
@@ -62,14 +64,17 @@ test('a patient takes a turno at the kiosk in the theme\'s colours and fonts, on
 	const { patient, screen } = await kiosk(browser, '/apps/totem/totem')
 	await screen.addStyleTag({ content: THEME })
 	try {
-		const heading = screen.getByRole('heading', { name: 'Selecciona la unidad a la que acudes.' })
-		const bar = screen.getByRole('button', { name: new RegExp(w.servicio.name) })
-		await expect(bar).toBeVisible()
+		const heading = screen.getByRole('heading', { name: 'Toca la unidad a la que vienes' })
+		const card = screen.getByRole('button', { name: new RegExp(w.servicio.name) })
+		await expect(card).toBeVisible()
 
-		expect(await backgroundAt(screen, 5, 5)).toBe(MAIN_BACKGROUND)
+		expect(await backgroundAt(screen, 5, 5)).toBe(PRIMARY)
+		await expect(heading).toHaveCSS('color', PRIMARY_TEXT)
 		await expect(heading).toHaveCSS('font-family', /Probe Display/)
-		await expect(bar).toHaveCSS('font-family', /Probe Body/)
-		await expect(bar).toHaveCSS('background-color', UNIDAD)
+		await expect(card).toHaveCSS('font-family', /Probe Body/)
+		await expect(card).toHaveCSS('background-color', MAIN_BACKGROUND)
+		await expect(card.locator('.name')).toHaveCSS('color', MAIN_TEXT)
+		await expect(card.locator('.pre')).toHaveCSS('background-color', UNIDAD)
 
 		await openQuestion(screen, w.servicio.name)
 		// The tap's pointer stays where Sí now is: off it, Sí fades to its resting colour, not its hover.
@@ -104,19 +109,20 @@ test('the display calls a turno in the theme\'s colours and fonts, on the unidad
 	}
 })
 
-/** The colours at a screen's corner, and the one the browser itself paints a page with no background in. */
+/** The colours at a screen's lower and upper left corners, and the one the browser itself paints a page with no background in. */
 async function coloursAt(page) {
-	const { canvas, text } = await page.evaluate(() => {
+	const { canvas, text, bottom } = await page.evaluate(() => {
 		const probe = document.body.appendChild(document.createElement('div'))
 		probe.style.backgroundColor = 'Canvas'
 		const colours = {
 			canvas: getComputedStyle(probe).backgroundColor,
-			text: getComputedStyle(document.elementFromPoint(5, 5)).color,
+			text: getComputedStyle(document.elementFromPoint(5, innerHeight - 5)).color,
+			bottom: innerHeight - 5,
 		}
 		probe.remove()
 		return colours
 	})
-	return { canvas, text, background: await backgroundAt(page, 5, 5) }
+	return { canvas, text, background: await backgroundAt(page, 5, bottom), top: await backgroundAt(page, 5, 5) }
 }
 
 /** What a device set to `colorScheme` shows at `path`: `before` the app's script runs and `after` the app has mounted. */
@@ -149,15 +155,17 @@ async function look(browser, path, colorScheme) {
 }
 
 const WHITE = 'rgb(255, 255, 255)'
+// The kiosk's white cards lie on Nextcloud's lightest grey.
+const NEAR_WHITE = 'rgb(245, 245, 245)'
 
-for (const [name, path] of [
-	['the default kiosk', () => '/apps/totem/totem'],
-	['a kiosk with an address', () => `/apps/totem/totem/${totem.slug}`],
-	['the display', () => `/apps/totem/display/${w.screen.slug}`],
+for (const [name, path, background] of [
+	['the default kiosk', () => '/apps/totem/totem', NEAR_WHITE],
+	['a kiosk with an address', () => `/apps/totem/totem/${totem.slug}`, NEAR_WHITE],
+	['the display', () => `/apps/totem/display/${w.screen.slug}`, WHITE],
 ]) {
 	test(`${name} is as light on a device in dark mode as on one in light mode`, async ({ browser }) => {
 		const dark = await look(browser, path(), 'dark')
-		expect(dark.after).toMatchObject({ canvas: WHITE, background: WHITE })
+		expect(dark.after).toMatchObject({ canvas: WHITE, background })
 		expect(dark.before).toMatchObject({ canvas: WHITE, background: WHITE })
 
 		expect(dark).toEqual(await look(browser, path(), 'light'))
