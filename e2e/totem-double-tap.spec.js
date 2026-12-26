@@ -7,10 +7,11 @@
 // page's wall clock can be moved apart from it.
 
 const { test, expect } = require('@playwright/test')
-const { LIST, answerQuestion, call, kiosk, login, world } = require('./helpers')
+const { LIST, answerQuestion, call, kiosk, login, openQuestion, world } = require('./helpers')
 
 const HOME = 'Toca la unidad a la que vienes'
 const QUESTION = '¿Tienes 60 años o más, una discapacidad o cuidas a una persona con discapacidad?'
+const TURNOS = /\/apps\/totem\/turnos/
 
 /**
  * Clicks each [locator, timeStamp] in turn within one task of the page, as the browser does for taps it dispatches
@@ -76,6 +77,51 @@ test('Sí tapped 1 s after a servicio card is answered though the wall clock ste
 	}
 })
 
+test('an answer tapped twice takes one turno, and only its button shows the wait, to that patient alone', async ({ browser, page }) => {
+	const { w, patient, totem, card, tapped } = await freshTotem(browser, page)
+	try {
+		let release
+		const held = new Promise((resolve) => {
+			release = resolve
+		})
+		let asked = 0
+		await totem.route(TURNOS, async (route) => {
+			asked += 1
+			await held
+			await route.continue()
+		})
+		const spinner = (name) => choice(totem, name).locator('.loading-icon')
+		const sizes = () => Promise.all(['Sí', 'No'].map(async (name) => {
+			const { width, height } = await choice(totem, name).boundingBox()
+			return [width, height]
+		}))
+
+		await tapAt(totem, [card, tapped])
+		await expect(choice(totem, 'No')).toBeVisible()
+		const before = await sizes()
+		await tapAt(totem, [choice(totem, 'No'), tapped + 500], [choice(totem, 'No'), tapped + 600], [choice(totem, 'Sí'), tapped + 700])
+
+		await expect(spinner('No')).toBeVisible()
+		await expect(spinner('Sí')).toHaveCount(0)
+		await expect(choice(totem, 'No')).toBeDisabled()
+		await expect(choice(totem, 'Sí')).toBeDisabled()
+		await expect(choice(totem, 'No')).toHaveText(/^No\s*Atención general$/, { useInnerText: true })
+		expect(await sizes()).toEqual(before)
+
+		await choice(totem, '‹ Volver').click()
+		await openQuestion(totem, w.servicio.name)
+		await expect(choice(totem, 'No')).toBeDisabled()
+		await expect(spinner('No')).toHaveCount(0)
+
+		release()
+		await expect(totem.locator('.t-ticket')).toContainText(`${w.prefix}-G-001`)
+		expect(asked).toBe(1)
+	} finally {
+		await patient.close()
+		await w.cleanup()
+	}
+})
+
 // Each way home, reached from a servicio card tapped on a fresh totem.
 const WAYS_HOME = [
 	['Volver al inicio', async (totem, page, w) => {
@@ -122,7 +168,6 @@ for (const [way, reach] of WAYS_HOME) {
 // exact moment on the page's performance timeline, the one the installed clock also gives every event's time stamp:
 // the taps after it carry time stamps measured from that moment.
 
-const TURNOS = /\/apps\/totem\/turnos/
 const NOTICE = 'Sin conexión'
 
 /** A fresh totem with the world's servicio on it, on a paused clock that only the test moves. */
@@ -188,6 +233,7 @@ test('No tapped as the notice from a turno taken with no network clears off the 
 
 		const cleared = await noticeClears(patient, totem)
 		await expect(totem.getByText(QUESTION)).toBeVisible()
+		await expect(totem.locator('.t-ask .loading-icon')).toHaveCount(0)
 		await tapAt(totem, [choice(totem, 'No'), cleared], [choice(totem, 'No'), cleared + 499], [choice(totem, 'Sí'), cleared + 500])
 
 		await expect(totem.locator('.t-ticket')).toContainText(`${w.prefix}-P-001`)

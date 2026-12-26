@@ -3,11 +3,23 @@
 import { loadState } from '@nextcloud/initial-state'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
+import HandHeart from 'vue-material-design-icons/HandHeart.vue'
+import HumanCane from 'vue-material-design-icons/HumanCane.vue'
+import WheelchairAccessibility from 'vue-material-design-icons/WheelchairAccessibility.vue'
 import ScreenHeader from './ScreenHeader.vue'
 import ServicioCard from './ServicioCard.vue'
 import { issueTurno, messageFrom, publicServicios, warnError } from '../api.js'
+import { Spinner } from '../aps/spinner.js'
 import { readableOn } from '../lib/color.js'
 import { poll } from '../lib/poll.js'
+import { vFit } from './fit.js'
+
+/** Who the preferente question is about: a drawing and its word each. */
+const REASONS = [[HumanCane, '60 años o más'], [WheelchairAccessibility, 'Discapacidad'], [HandHeart, 'Cuidas a alguien']]
+const ANSWERS = [
+	{ word: 'Sí', preferente: true, meaning: 'Atención preferente' },
+	{ word: 'No', preferente: false, meaning: 'Atención general' },
+]
 
 const establishment = loadState('totem', 'establishment', 'CESFAM')
 // The totem this page is (its own address), or null for the default kiosk: its unidades and its printer.
@@ -20,6 +32,8 @@ const ticket = ref(null)
 const issuedAt = ref(new Date())
 const left = ref(0)
 const issuing = ref(false)
+// The answer of the patient on the question whose turno is on its way (`preferente`), else null.
+const answered = ref(null)
 const problem = ref('')
 let countdown = null
 let idle = null
@@ -99,6 +113,7 @@ function goHome(event) {
 	servicio.value = null
 	ticket.value = null
 	problem.value = ''
+	answered.value = null
 	startWindow(event)
 }
 
@@ -135,6 +150,7 @@ async function answer(preferente, event) {
 		return
 	}
 	issuing.value = true
+	answered.value = preferente
 	const chosen = servicio.value // the patient may leave the question before the answer arrives
 	const asked = departures
 	// Its card in the list on screen: a list that arrives before the answer brings the server's own count.
@@ -157,6 +173,7 @@ async function answer(preferente, event) {
 		return
 	} finally {
 		issuing.value = false
+		answered.value = null
 	}
 	if (listed) {
 		listed.waiting += 1
@@ -216,9 +233,10 @@ onBeforeUnmount(() => {
 				<template v-if="step === 'home'">
 					<ScreenHeader
 						:establishment="establishment"
-						:clock="clock"
 						title="Toca la unidad a la que vienes"
-						:step="0" />
+						:step="0">
+						<time>{{ clock }}</time>
+					</ScreenHeader>
 					<div class="t-cards">
 						<ServicioCard
 							v-for="s in shown"
@@ -246,8 +264,11 @@ onBeforeUnmount(() => {
 					</div>
 				</template>
 				<template v-else-if="step === 'question'">
-					<header class="t-band" :style="{ background: servicio.color, color: readableOn(servicio.color) }">
-						<span>{{ servicio.name }}</span>
+					<ScreenHeader
+						class="t-band"
+						:establishment="establishment"
+						:title="servicio.name"
+						:step="1">
 						<NcButton
 							size="large"
 							variant="tertiary"
@@ -255,34 +276,40 @@ onBeforeUnmount(() => {
 							@click="goHome">
 							‹ Volver
 						</NcButton>
-					</header>
+					</ScreenHeader>
 					<div v-if="problem" class="t-error" role="alert">
 						<p>{{ problem }}</p>
-						<NcButton size="large" class="t-choice" @click="goHome">
+						<NcButton size="large" class="t-home" @click="goHome">
 							Volver al inicio
 						</NcButton>
 					</div>
-					<div v-if="!problem" class="t-q">
-						¿Tienes 60 años o más, una discapacidad o cuidas a una persona con discapacidad?
-					</div>
-					<div v-if="!problem" class="t-choices">
-						<NcButton
-							size="large"
-							variant="primary"
-							alignment="start"
-							class="t-choice"
-							:disabled="issuing"
-							@click="answer(true, $event)">
-							Sí
-						</NcButton>
-						<NcButton
-							size="large"
-							alignment="start"
-							class="t-choice"
-							:disabled="issuing"
-							@click="answer(false, $event)">
-							No
-						</NcButton>
+					<div v-else class="t-ask">
+						<div>
+							<h2 v-fit class="t-q">
+								¿Tienes 60 años o más, una discapacidad o cuidas a una persona con discapacidad?
+							</h2>
+						</div>
+						<ul class="t-why">
+							<li v-for="[drawing, word] in REASONS" :key="word">
+								<component :is="drawing" />{{ word }}
+							</li>
+						</ul>
+						<div class="t-choices">
+							<NcButton
+								v-for="{ word, preferente, meaning } in ANSWERS"
+								:key="word"
+								size="large"
+								:variant="preferente ? 'primary' : 'secondary'"
+								class="t-choice"
+								:aria-label="word"
+								:aria-describedby="`t-meaning-${preferente}`"
+								:disabled="issuing"
+								@click="answer(preferente, $event)">
+								<span>{{ word }}</span>
+								<span :id="`t-meaning-${preferente}`" class="meaning">{{ meaning }}</span>
+								<Spinner v-if="answered === preferente" inButton />
+							</NcButton>
+						</div>
 					</div>
 				</template>
 				<main v-else-if="step === 'ticket'" class="t-ticket" :style="{ background: servicio.color, color: readableOn(servicio.color) }">
@@ -343,8 +370,8 @@ onBeforeUnmount(() => {
 
 <style>
 /* The totem page takes its colours from Nextcloud's variables and its fonts from the theme: body text through
-   --font-face, headings through the theme's heading font. A unidad's colour is data, set on its card's block, its band
-   and its ticket. A button is an NcButton; its rules sit under .t-page .totem, so they win over NcButton's own sizes.
+   --font-face, headings through the theme's heading font. A unidad's colour is data, set on its card's block and
+   its ticket. A button is an NcButton; its rules sit under .t-page .totem, so they win over NcButton's own sizes.
    The totem page: portrait is designed at 1080x1920 and landscape at 1920x1080 (docs/mockups/redesign.html,
    ADR 0006). Every size is calc(N * var(--k)), one design pixel fitted to the container, so the screen
    fills any display; the layout switches on the container's aspect ratio, never on a pixel width. */
@@ -357,15 +384,29 @@ html, body { margin: 0; }
 .t-page .t-cards { flex: 1; min-height: 0; display: grid; grid-auto-rows: minmax(0, 1fr); gap: calc(26 * var(--k)); padding: calc(40 * var(--k)) calc(48 * var(--k)); }
 .t-page .t-pager { flex: none; display: flex; align-items: center; justify-content: space-between; gap: calc(24 * var(--k)); padding: 0 calc(48 * var(--k)) calc(40 * var(--k)); color: var(--color-text-maxcontrast); font-size: calc(38 * var(--k)); font-weight: 700; }
 .t-page .totem .t-pagebtn { min-height: calc(124 * var(--k)); padding: 0 calc(52 * var(--k)); background: var(--color-main-background); color: var(--color-main-text); border: calc(4 * var(--k)) solid var(--color-primary-element); border-radius: calc(24 * var(--k)); font: inherit; font-size: calc(44 * var(--k)); }
-.t-page .totem .t-pagebtn .button-vue__text { font-weight: 700; }
-.t-page .t-band { padding: calc(36 * var(--k)) calc(72 * var(--k)); display: flex; align-items: center; justify-content: space-between; gap: calc(24 * var(--k)); font-size: calc(64 * var(--k)); font-weight: 700; }
-.t-page .totem .t-back { font: inherit; font-size: calc(44 * var(--k)); font-weight: 700; border: calc(4 * var(--k)) solid currentColor; color: inherit; padding: calc(18 * var(--k)) calc(36 * var(--k)); min-height: calc(120 * var(--k)); }
-.t-page .t-q { padding: calc(56 * var(--k)) calc(72 * var(--k)) calc(40 * var(--k)); font-size: calc(68 * var(--k)); font-weight: 700; line-height: 1.15; }
-.t-page .t-choices { padding: 0 calc(72 * var(--k)) calc(72 * var(--k)); display: flex; flex-direction: column; gap: calc(36 * var(--k)); flex: 1; min-height: 0; }
-.t-page .totem .t-choice { flex: 1; width: auto; font: inherit; font-size: calc(76 * var(--k)); font-weight: 700; line-height: 1.1; padding: 0 calc(48 * var(--k)); }
+.t-page .totem .t-pagebtn .button-vue__text, .t-page .totem .t-back .button-vue__text { font-weight: 700; }
+.t-page .t-band .button-vue.t-back { flex: none; min-height: calc(110 * var(--k)); padding: 0 calc(52 * var(--k)); background: none; color: inherit; border: calc(4 * var(--k)) solid currentColor; border-radius: calc(24 * var(--k)); font: inherit; font-size: calc(44 * var(--k)); }
+/* The question: its text, the drawings and the answers in rows. The text takes at most --ask, and less when it is taller
+   than the room the drawings leave it (fit.js). */
+.t-page .t-ask { --ask: 68; flex: 1; min-height: 0; display: grid; grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr); gap: calc(36 * var(--k)); padding: calc(48 * var(--k)); line-height: 1.12; }
+.t-page .t-q { margin: 0; font-size: calc(min(var(--f), var(--ask)) * var(--k)); font-weight: 700; line-height: inherit; }
+.t-page .t-why { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(20 * var(--k)); margin: 0; padding: 0; list-style: none; font-size: calc(34 * var(--k)); font-weight: 700; text-align: center; }
+.t-page .t-why li { padding: calc(26 * var(--k)) calc(12 * var(--k)); background: var(--color-primary-element-light); color: var(--color-primary-element-light-text); border-radius: calc(26 * var(--k)); }
+.t-page .t-why svg { display: block; width: calc(104 * var(--k)); height: calc(104 * var(--k)); margin: 0 auto calc(10 * var(--k)); }
+/* Two equal answers. Neither changes under a pointer, as this rule ties with NcButton's hover and comes after it: on a
+   touch screen the hover stays where the last tap was. */
+.t-page .t-choices { display: grid; grid-auto-rows: minmax(0, 1fr); gap: calc(28 * var(--k)); min-height: 0; }
+.t-page .t-choice { --back: var(--color-main-background); --ink: var(--color-main-text); --word: 150; }
+.t-page .t-choice.button-vue--primary { --back: var(--color-primary-element); --ink: var(--color-primary-element-text); }
+.t-page .t-choices .button-vue.t-choice { flex-direction: column; align-items: flex-start; justify-content: center; gap: calc(14 * var(--k)); width: auto; min-height: 0; padding: 0 calc(64 * var(--k)); background: var(--back); color: var(--ink); border: calc(8 * var(--k)) solid var(--color-primary-element); border-radius: calc(36 * var(--k)); font: inherit; font-size: calc(var(--word) * var(--k)); font-weight: 900; line-height: 1; text-align: start; }
+/* The answer lays its parts out itself, not NcButton's wrappers. */
+.t-page .t-choice :is(.button-vue__wrapper, .button-vue__text) { display: contents; white-space: normal; font-weight: inherit; }
+.t-page .t-choice .meaning { font-size: calc(50 * var(--k)); font-weight: 700; }
+.t-page .t-choice .loading-icon { position: absolute; inset-block: 0; inset-inline-end: calc(64 * var(--k)); --color-loading-light: color-mix(in srgb, currentColor 38%, transparent); --color-loading-dark: currentColor; }
+.t-page .t-choice .loading-icon svg { width: calc(90 * var(--k)); height: calc(90 * var(--k)); }
 .t-page .t-error { display: flex; flex-direction: column; gap: calc(48 * var(--k)); margin: calc(56 * var(--k)) calc(72 * var(--k)) calc(72 * var(--k)); padding: calc(64 * var(--k)); background: var(--color-main-background); border: calc(8 * var(--k)) solid var(--color-error); color: var(--color-error-text); }
 .t-page .t-error p { margin: 0; font-size: calc(68 * var(--k)); font-weight: 700; line-height: 1.15; }
-.t-page .totem .t-error .t-choice { flex: none; min-height: calc(160 * var(--k)); }
+.t-page .totem .t-home { width: auto; min-height: calc(160 * var(--k)); padding: 0 calc(48 * var(--k)); font: inherit; font-size: calc(76 * var(--k)); font-weight: 700; line-height: 1.1; }
 .t-page .t-ticket { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: calc(72 * var(--k)); gap: calc(28 * var(--k)); }
 .t-page .t-ticket .lbl { font-size: calc(64 * var(--k)); }
 /* The label sizes fit the widest label, WWWW-G-nnn, set in DejaVu Sans Bold: what --font-face falls back to in a Linux
@@ -388,14 +429,14 @@ html, body { margin: 0; }
 	.t-page .t-card:is([data-count="2"], [data-count="4"], [data-count="5"]:nth-child(n + 4)) { grid-column: span 3; }
 	.t-page .t-pager { padding: 0 calc(56 * var(--k)) calc(28 * var(--k)); font-size: calc(32 * var(--k)); }
 	.t-page .totem .t-pagebtn { min-height: calc(100 * var(--k)); font-size: calc(38 * var(--k)); }
-	.t-page .t-band { padding: calc(20 * var(--k)) calc(64 * var(--k)); font-size: calc(52 * var(--k)); }
-	.t-page .totem .t-back { font-size: calc(36 * var(--k)); min-height: calc(96 * var(--k)); padding: calc(10 * var(--k)) calc(28 * var(--k)); }
-	.t-page .t-q { padding: calc(32 * var(--k)) calc(64 * var(--k)) calc(24 * var(--k)); font-size: calc(54 * var(--k)); }
-	.t-page .t-choices { flex-direction: row; padding: 0 calc(64 * var(--k)) calc(48 * var(--k)); gap: calc(32 * var(--k)); }
-	.t-page .totem .t-choice { font-size: calc(60 * var(--k)); padding: 0 calc(40 * var(--k)); }
+	.t-page .t-band .button-vue.t-back { min-height: calc(96 * var(--k)); font-size: calc(36 * var(--k)); }
+	/* The answers stand beside the question and its drawings. */
+	.t-page .t-ask { --ask: 80; grid-template: minmax(0, 1fr) auto / minmax(0, 1.1fr) minmax(0, 1fr); gap: calc(32 * var(--k)) calc(48 * var(--k)); padding: calc(40 * var(--k)) calc(56 * var(--k)); }
+	.t-page .t-choices { grid-area: 1 / 2 / 3 / 3; }
+	.t-page .t-choice { --word: 130; }
 	.t-page .t-error { margin: calc(32 * var(--k)) calc(64 * var(--k)) calc(48 * var(--k)); padding: calc(40 * var(--k)); gap: calc(32 * var(--k)); }
 	.t-page .t-error p { font-size: calc(54 * var(--k)); }
-	.t-page .totem .t-error .t-choice { min-height: calc(120 * var(--k)); }
+	.t-page .totem .t-home { min-height: calc(120 * var(--k)); padding: 0 calc(40 * var(--k)); font-size: calc(60 * var(--k)); }
 	.t-page .t-ticket { padding: calc(40 * var(--k)) calc(96 * var(--k)); gap: calc(14 * var(--k)); }
 	.t-page .t-ticket .lbl { font-size: calc(48 * var(--k)); }
 	.t-page .t-ticket .num { font-size: calc(204 * var(--k)); }
