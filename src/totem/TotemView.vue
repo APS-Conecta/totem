@@ -3,6 +3,7 @@
 import { loadState } from '@nextcloud/initial-state'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
+import Lock from 'vue-material-design-icons/Lock.vue'
 import { issueTurno, messageFrom, publicServicios, warnError } from '../api.js'
 import { readableOn } from '../lib/color.js'
 import { poll } from '../lib/poll.js'
@@ -217,9 +218,11 @@ onBeforeUnmount(() => {
 							size="large"
 							alignment="start"
 							class="t-bar"
-							:style="{ background: s.color, color: readableOn(s.color) }"
+							:style="s.isOpen ? { background: s.color, color: readableOn(s.color) } : null"
+							:disabled="!s.isOpen"
 							@click="choose(s, $event)">
-							<span>{{ s.name }}</span><span class="pre">{{ s.prefix }}</span>
+							<span class="name">{{ s.name }}</span><span class="pre">{{ s.prefix }}</span>
+							<span v-if="!s.isOpen" class="hours"><Lock />Cerrada. Atiende de {{ s.opens }} a {{ s.closes }}</span>
 						</NcButton>
 					</div>
 					<div v-if="pageCount > 1" class="t-pager">
@@ -356,6 +359,13 @@ html, body { margin: 0; }
 .t-page .totem .t-bar { flex: 1; width: auto; line-height: 1.05; border: 0; padding: 0 calc(56 * var(--k)); font: inherit; font-size: calc(72 * var(--k)); font-weight: 700; }
 .t-page .totem .t-bar .button-vue__text { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: calc(24 * var(--k)); margin: 0; padding: 0; white-space: normal; text-wrap: balance; text-align: start; }
 .t-page .t-bar .pre { font-size: calc(52 * var(--k)); font-weight: 400; letter-spacing: .06em; font-variant-numeric: tabular-nums; }
+/* A closed unidad: grey instead of its colour, at full strength (NcButton fades a disabled button), its hours on a row
+   of their own. The smaller name keeps that row inside the bar on a page of seven. */
+.t-page .totem .t-bar:disabled { background: var(--color-background-dark); color: var(--color-main-text); opacity: 1; font-size: calc(48 * var(--k)); }
+.t-page .totem .t-bar:disabled .button-vue__text { flex-wrap: wrap; row-gap: 0; line-height: 1.05; }
+.t-page .t-bar:disabled .name { flex: 1; }
+.t-page .t-bar .hours { flex: 0 0 100%; display: flex; align-items: center; gap: calc(12 * var(--k)); font-size: calc(36 * var(--k)); font-weight: 400; }
+.t-page .t-bar .lock-icon svg { width: 1.2em; height: 1.2em; }
 .t-page .t-pager { display: flex; gap: calc(14 * var(--k)); padding: calc(14 * var(--k)) calc(40 * var(--k)) 0; }
 .t-page .totem .t-pagebtn { flex: 1; font: inherit; font-size: calc(44 * var(--k)); font-weight: 700; min-height: calc(120 * var(--k)); }
 .t-page .t-foot { padding: calc(28 * var(--k)) calc(72 * var(--k)) calc(44 * var(--k)); font-size: calc(34 * var(--k)); color: var(--color-text-maxcontrast); display: flex; justify-content: space-between; }

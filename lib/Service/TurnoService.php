@@ -61,8 +61,7 @@ class TurnoService {
 		if (!$servicio->getActive()) {
 			throw new Refused('Esta unidad no está disponible.');
 		}
-		$time = $this->today->time();
-		if ($time < $servicio->getOpens() || $time > $servicio->getCloses()) {
+		if (!$servicio->isOpenAt($this->today->time())) {
 			throw new Refused(sprintf('%s atiende de %s a %s.', $name, $servicio->getOpens(), $servicio->getCloses()));
 		}
 		$quota = $servicio->getDailyQuota();
