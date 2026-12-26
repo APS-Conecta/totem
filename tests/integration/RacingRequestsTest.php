@@ -11,13 +11,10 @@ use OCA\Totem\Db\BoxMapper;
 use OCA\Totem\Db\Servicio;
 use OCA\Totem\Db\ServicioLinks;
 use OCA\Totem\Db\ServicioMapper;
-use OCA\Totem\Db\TotemMapper;
 use OCA\Totem\Db\Turno;
 use OCA\Totem\Db\TurnoMapper;
 use OCA\Totem\Domain\Estado;
 use OCA\Totem\Service\BoxService;
-use OCA\Totem\Service\TicketPrinting;
-use OCA\Totem\Service\TurnoService;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\Entity;
 use OCP\IDBConnection;
@@ -153,7 +150,7 @@ final class RacingRequestsTest extends IntegrationTestCase {
 			return $max;
 		});
 
-		$refusal = $this->refusal(fn () => $this->issuing()->issue($s->getId(), false));
+		$refusal = $this->refusal(fn () => $this->issuing($this->turnos)->issue($s->getId(), false));
 
 		$this->assertSame(3, $this->turnos->countForDay($s->getId(), self::DAY));
 		$this->assertSame(Estado::Waiting->value, $this->turnos->find($competitor->getId())->getEstado(), 'the competitor keeps its turno');
@@ -172,7 +169,7 @@ final class RacingRequestsTest extends IntegrationTestCase {
 			return $issued;
 		});
 
-		$refusal = $this->refusal(fn () => $this->issuing()->issue($s->getId(), false));
+		$refusal = $this->refusal(fn () => $this->issuing($this->turnos)->issue($s->getId(), false));
 
 		$this->assertSame(3, $this->turnos->countForDay($s->getId(), self::DAY));
 		$this->assertSame('Farmacia ya entregó todos los turnos de hoy.', $refusal);
@@ -191,7 +188,7 @@ final class RacingRequestsTest extends IntegrationTestCase {
 			return $stored;
 		});
 
-		$issued = $this->issuing()->issue($s->getId(), false);
+		$issued = $this->issuing($this->turnos)->issue($s->getId(), false);
 
 		$this->assertSame('FAR-G-003', $issued['label'], 'the Tótem issues the turno as usual');
 		$held = $this->turnos->findActiveForBox($boxId);
@@ -253,17 +250,6 @@ final class RacingRequestsTest extends IntegrationTestCase {
 			Server::get(ServicioLinks::class),
 			Server::get(ServicioMapper::class),
 			$this->turnos,
-		);
-	}
-
-	private function issuing(): TurnoService {
-		return new TurnoService(
-			Server::get(ServicioMapper::class),
-			$this->turnos,
-			$this->today(),
-			Server::get(TotemMapper::class),
-			Server::get(ServicioLinks::class),
-			Server::get(TicketPrinting::class),
 		);
 	}
 

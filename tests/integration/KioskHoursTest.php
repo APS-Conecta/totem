@@ -8,14 +8,9 @@ declare(strict_types=1);
 namespace OCA\Totem\Tests\Integration;
 
 use OCA\Totem\Controller\TurnoController;
-use OCA\Totem\Db\ServicioLinks;
 use OCA\Totem\Db\ServicioMapper;
-use OCA\Totem\Db\TotemMapper;
-use OCA\Totem\Db\TurnoMapper;
 use OCA\Totem\Service\ServicioService;
-use OCA\Totem\Service\TicketPrinting;
 use OCA\Totem\Service\TotemService;
-use OCA\Totem\Service\TurnoService;
 use OCP\AppFramework\Http;
 use OCP\IRequest;
 use OCP\Server;
@@ -66,8 +61,6 @@ final class KioskHoursTest extends IntegrationTestCase {
 
 	/** The totem's two calls, on the clock of {@see self::today()}. */
 	private function totemCalls(): TurnoController {
-		$turnos = new TurnoService(Server::get(ServicioMapper::class), Server::get(TurnoMapper::class), $this->today(), Server::get(TotemMapper::class), Server::get(ServicioLinks::class), Server::get(TicketPrinting::class));
-
-		return new TurnoController(Server::get(IRequest::class), $turnos, Server::get(ServicioService::class), Server::get(TotemService::class), $this->today());
+		return new TurnoController(Server::get(IRequest::class), $this->issuing(), Server::get(ServicioService::class), Server::get(TotemService::class), $this->today());
 	}
 }

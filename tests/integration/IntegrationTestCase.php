@@ -22,7 +22,9 @@ use OCA\Totem\Domain\Estado;
 use OCA\Totem\Exception\Refused;
 use OCA\Totem\Service\CallService;
 use OCA\Totem\Service\DisplayFeed;
+use OCA\Totem\Service\TicketPrinting;
 use OCA\Totem\Service\Today;
+use OCA\Totem\Service\TurnoService;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\IConfig;
 use OCP\IDateTimeZone;
@@ -142,6 +144,11 @@ abstract class IntegrationTestCase extends TestCase {
 	/** The calls a box makes, on the clock of {@see self::today()}, through the given TurnoMapper or the instance's. */
 	protected function calls(?TurnoMapper $turnos = null): CallService {
 		return new CallService(Server::get(BoxMapper::class), Server::get(ServicioLinks::class), Server::get(ServicioMapper::class), $turnos ?? Server::get(TurnoMapper::class), Server::get(LlamadoMapper::class), $this->today());
+	}
+
+	/** The turnos a Tótem issues, on the clock of {@see self::today()}, through the given TurnoMapper or the instance's. */
+	protected function issuing(?TurnoMapper $turnos = null): TurnoService {
+		return new TurnoService(Server::get(ServicioMapper::class), $turnos ?? Server::get(TurnoMapper::class), $this->today(), Server::get(TotemMapper::class), Server::get(ServicioLinks::class), Server::get(TicketPrinting::class));
 	}
 
 	/** The feed a Pantalla polls, on the clock of {@see self::today()}, reading Boxes through the given mapper or the instance's. */
