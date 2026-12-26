@@ -6,7 +6,7 @@
 export const GROUPS = ['Operación', 'Configuración']
 
 export const SECTIONS = [
-	{ id: 'box', group: 'Operación', name: 'Ventanilla' },
+	{ id: 'box', group: 'Operación', name: 'Atender' },
 	{ id: 'estadisticas', group: 'Operación', name: 'Estadísticas' },
 	{ id: 'servicios', group: 'Configuración', name: 'Unidades y ventanillas' },
 	{ id: 'pantallas', group: 'Configuración', name: 'Pantallas' },

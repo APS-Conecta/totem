@@ -30,6 +30,9 @@ class CallService {
 	/** Another box may win the turno this one chose, or a racing call on this box may give it back; choose again this many times. */
 	private const ATTEMPTS = 3;
 
+	/** How many of a servicio's next turnos the overview lists. */
+	private const NEXT_SHOWN = 5;
+
 	private const STILL_HOLDS = 'Finaliza la atención del turno actual o marca “No se presentó” antes de llamar otro.';
 
 	public function __construct(
@@ -153,12 +156,72 @@ class CallService {
 				'estado' => $held->getEstado(),
 				'since' => $held->getEstado() === Estado::InService->value ? $held->getServedAt() : $held->getCalledAt(),
 			],
-			'waiting' => array_map(fn (Turno $t) => $this->present($t) + [
-				'waitedMinutes' => max(0, intdiv($this->today->now() - $t->getCreatedAt(), 60)),
-			], $waiting),
+			'waiting' => array_map(fn (Turno $t) => $this->presentWaiting($t), $waiting),
 			'next' => $next,
 			'why' => $why,
 		];
+	}
+
+	/**
+	 * What the staff app shows of every queue at once: each servicio with its turnos waiting today and the next ones
+	 * in the order they are called, and each box with the label of the turno it holds. A servicio switched off is
+	 * listed while a box belongs to it or a turno waits in it.
+	 *
+	 * @param list<array{id: int, name: string, servicioIds: list<int>}> $boxes {@see BoxService::list()}
+	 * @return array{servicios: list<array<string, mixed>>, boxes: list<array{id: int, name: string, servicioIds: list<int>, holds: string|null}>}
+	 */
+	public function overview(array $boxes): array {
+		$own = array_map(static fn (array $box): ?int => $box['servicioIds'][0] ?? null, $boxes);
+		$servicios = [];
+		foreach ($this->servicios->findAll() as $s) {
+			$waiting = $this->turnos->findWaiting((int)$s->getId(), $this->today->day());
+			if ($s->getActive() || $waiting !== [] || in_array((int)$s->getId(), $own, true)) {
+				$servicios[] = [
+					'id' => (int)$s->getId(),
+					'name' => $s->getName(),
+					'color' => $s->getColor(),
+					'waiting' => count($waiting),
+					'longestMinutes' => $waiting === [] ? 0 : $this->waitedMinutes($waiting[0]),
+					'next' => array_map(fn (Turno $t) => $this->presentWaiting($t, $s), $this->nextOf((int)$s->getId(), $waiting)),
+				];
+			}
+		}
+
+		return [
+			'servicios' => $servicios,
+			'boxes' => array_map(function (array $box): array {
+				$held = $this->turnos->findActiveForBox($box['id']);
+
+				return $box + ['holds' => $held === null ? null : $this->present($held)['label']];
+			}, $boxes),
+		];
+	}
+
+	/**
+	 * The turnos the servicio calls next, in order: NextCall's candidate each time, as if the one before had been called.
+	 *
+	 * @param Turno[] $waiting
+	 * @return list<Turno> at most {@see self::NEXT_SHOWN}
+	 */
+	private function nextOf(int $servicioId, array $waiting): array {
+		$entities = [];
+		foreach ($waiting as $t) {
+			$entities[(int)$t->getId()] = $t;
+		}
+		$queued = array_map($this->queued(...), $entities);
+		$history = $queued === [] ? [] : $this->turnos->lastCalledPreferente($servicioId, $this->today->day(), 2);
+		$next = [];
+		while (count($next) < self::NEXT_SHOWN && ($candidate = NextCall::candidate(array_values($queued), $history)) !== null) {
+			$next[] = $entities[$candidate->id];
+			unset($queued[$candidate->id]);
+			$history = array_slice([$candidate->preferente, ...$history], 0, 2);
+		}
+
+		return $next;
+	}
+
+	private function queued(Turno $t): QueuedTurno {
+		return new QueuedTurno((int)$t->getId(), $t->getServicioId(), $t->getPreferente(), $t->getCreatedAt());
 	}
 
 	/**
@@ -174,7 +237,7 @@ class CallService {
 		$due = [];
 		foreach ($servicioIds as $servicioId) {
 			$waiting = $this->turnos->findWaiting($servicioId, $day);
-			$queued = array_map(static fn (Turno $t) => new QueuedTurno((int)$t->getId(), $t->getServicioId(), $t->getPreferente(), $t->getCreatedAt()), $waiting);
+			$queued = array_map($this->queued(...), $waiting);
 			$history = $this->turnos->lastCalledPreferente($servicioId, $day, 2);
 			$due[$servicioId] = NextCall::generalIsDue($history);
 			foreach ($waiting as $t) {
@@ -222,9 +285,21 @@ class CallService {
 		return $this->state($boxId);
 	}
 
-	/** @return array{id: int, label: string, servicio: string, color: string, preferente: bool} */
-	private function present(Turno $t): array {
-		$servicio = $this->servicios->find($t->getServicioId());
+	/** @return array{id: int, label: string, servicio: string, color: string, preferente: bool, waitedMinutes: int} */
+	private function presentWaiting(Turno $t, ?Servicio $servicio = null): array {
+		return $this->present($t, $servicio) + ['waitedMinutes' => $this->waitedMinutes($t)];
+	}
+
+	private function waitedMinutes(Turno $t): int {
+		return max(0, intdiv($this->today->now() - $t->getCreatedAt(), 60));
+	}
+
+	/**
+	 * @param Servicio|null $servicio the turno's, when the caller has it already
+	 * @return array{id: int, label: string, servicio: string, color: string, preferente: bool}
+	 */
+	private function present(Turno $t, ?Servicio $servicio = null): array {
+		$servicio ??= $this->servicios->find($t->getServicioId());
 
 		return [
 			'id' => (int)$t->getId(),

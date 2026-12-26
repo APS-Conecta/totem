@@ -12,7 +12,7 @@ Turnos para CESFAM, CECOSF y SAPU: el paciente saca su turno en el tótem, la ve
 
 - **Tótem** (`/apps/totem/totem`, y `/apps/totem/totem/<slug>` por cada tótem configurado; anónimo y táctil): la persona elige la unidad y si es preferente, y el ticket se imprime en la impresora de red que maneja el servidor o desde el navegador.
 - **Pantalla de sala** (`/apps/totem/display/<slug>`, anónima): muestra el llamado y los llamados recientes, y lo anuncia con campanillas y una voz en español incluida en el paquete, que funciona sin internet.
-- **Ventanilla** (`/apps/totem/box`, con sesión): un botón principal que sigue el estado del turno («Llamar siguiente», «Iniciar atención» y «Finalizar atención») y, con un turno llamado, «Llamar de nuevo» y «No se presentó».
+- **Atender** (`/apps/totem/box`, con sesión): cada unidad con cuántos turnos esperan, los próximos y sus ventanillas, para elegir la tuya; después, un botón principal que sigue el estado del turno («Llamar siguiente», «Iniciar atención» y «Finalizar atención») y, con un turno llamado, «Llamar de nuevo» y «No se presentó».
 - **Estadísticas** (`/apps/totem/estadisticas`) y **Configuración** (`/apps/totem/admin`), con sesión: conteos absolutos de turnos por día, semana o mes, con descarga CSV; y las unidades, las ventanillas, las pantallas y los tótems con sus impresoras.
 - No pide ni guarda el RUN ni ningún otro dato de la persona (`docs/adr/0004-no-patient-identification.md`).
 

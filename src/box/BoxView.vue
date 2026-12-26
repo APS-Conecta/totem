@@ -6,21 +6,53 @@
 				{{ error }}
 			</NcNoteCard>
 
-			<div v-if="!chosen" class="totem-box__picker">
-				<label for="totem-box-select">Ventanilla</label>
-				<select id="totem-box-select" class="totem-box__select" @change="pick($event.target.value)">
-					<option value="">
-						Elige tu ventanilla
-					</option>
-					<option v-for="b in boxes" :key="b.id" :value="b.id">
-						{{ b.name }}
-					</option>
-				</select>
-			</div>
+			<template v-if="!chosen">
+				<NcNoteCard v-if="offline" type="warning">
+					{{ OFFLINE }}
+				</NcNoteCard>
+				<template v-if="overview">
+					<PaneHeader title="Elige tu ventanilla" subtitle="Queda recordada en este equipo." />
+					<div class="totem-tiles">
+						<article
+							v-for="servicio in overview.servicios"
+							:key="servicio.id"
+							class="totem-tile"
+							:aria-labelledby="`totem-atender-${servicio.id}`">
+							<header :style="{ background: servicio.color, color: readableOn(servicio.color) }">
+								<h3 :id="`totem-atender-${servicio.id}`">
+									{{ servicio.name }}
+								</h3>
+							</header>
+							<dl class="totem-box__figures">
+								<div>
+									<dt>En espera</dt>
+									<dd>{{ servicio.waiting }}</dd>
+								</div>
+								<div>
+									<dt>Espera más larga</dt>
+									<dd>{{ servicio.longestMinutes }} min</dd>
+								</div>
+							</dl>
+							<div class="totem-box__desks">
+								<NcButton
+									v-for="b in boxesOf(servicio.id)"
+									:key="b.id"
+									class="totem-box__desk"
+									wide
+									@click="select(b)">
+									{{ b.name }}
+									<small :class="{ 'totem-tile__good': !b.holds }">{{ b.holds ? `Atiende ${b.holds}` : 'Libre' }}</small>
+								</NcButton>
+							</div>
+							<WaitingList :waiting="servicio.next" :nextId="servicio.next[0]?.id" />
+						</article>
+					</div>
+				</template>
+			</template>
 
 			<template v-else>
-				<NcNoteCard v-if="offline" type="warning">
-					Sin conexión con el servidor. Reintentando…
+				<NcNoteCard v-if="stateOffline" type="warning">
+					{{ OFFLINE }}
 				</NcNoteCard>
 
 				<PaneHeader :title="chosen.name" :subtitle="view ? view.box.servicios.join(', ') : ''">
@@ -100,9 +132,11 @@ import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import PaneHeader from '../staff/PaneHeader.vue'
 import WaitingList from './WaitingList.vue'
 import { box, messageFrom, warnError } from '../api.js'
+import { readableOn } from '../lib/color.js'
 import { poll } from '../lib/poll.js'
 
 const STORAGE_KEY = 'totem.box'
+const OFFLINE = 'Sin conexión con el servidor. Reintentando…'
 
 /** The sidebar opens by itself where there is room beside the content; on a phone it waits to be asked. */
 const isWide = () => !window.matchMedia || window.matchMedia('(min-width: 1024px)').matches
@@ -134,8 +168,16 @@ function remembered() {
 export default {
 	name: 'BoxView',
 	components: { NcAppContent, NcAppSidebar, NcButton, NcNoteCard, PaneHeader, WaitingList },
+	props: {
+		/** The queues and the ventanillas (GET /console/boxes); null until the first answer. */
+		overview: { type: Object, default: null },
+		/** Whether the overview is not being answered. */
+		offline: { type: Boolean, default: false },
+	},
+
+	emits: ['refresh'],
 	data() {
-		return { boxes: [], chosen: null, view: null, now: Date.now(), busy: false, error: '', offline: false, showWaiting: isWide() }
+		return { OFFLINE, chosen: null, view: null, now: Date.now(), busy: false, error: '', stateOffline: false, showWaiting: isWide() }
 	},
 
 	computed: {
@@ -167,18 +209,23 @@ export default {
 		},
 	},
 
-	async mounted() {
-		try {
-			this.boxes = await box.boxes()
-		} catch (exception) {
-			warnError('box list failed', exception)
-			this.error = 'No se pudo cargar la lista de ventanillas. Recarga la página.'
-			return
-		}
-		const stored = this.boxes.find((b) => String(b.id) === remembered())
-		if (stored) {
-			this.select(stored)
-		}
+	watch: {
+		overview: {
+			immediate: true,
+			handler(overview, before) {
+				if (this.chosen && !overview.boxes.some((b) => b.id === this.chosen.id)) {
+					this.leave() // deleted meanwhile
+				} else if (overview && !before) {
+					const stored = overview.boxes.find((b) => String(b.id) === remembered())
+					if (stored) {
+						this.select(stored)
+					}
+				}
+			},
+		},
+	},
+
+	mounted() {
 		this.ticker = setInterval(() => {
 			this.now = Date.now()
 		}, 1000)
@@ -190,11 +237,15 @@ export default {
 	},
 
 	methods: {
-		pick(value) {
-			const found = this.boxes.find((b) => String(b.id) === value)
-			if (found) {
-				this.select(found)
-			}
+		readableOn,
+
+		/**
+		 * The ventanillas that belong to the unidad: it is the first of their servicioIds.
+		 *
+		 * @param servicioId
+		 */
+		boxesOf(servicioId) {
+			return this.overview.boxes.filter((b) => b.servicioIds[0] === servicioId)
 		},
 
 		select(found) {
@@ -215,6 +266,7 @@ export default {
 				if (this.chosen?.id === id) {
 					this.show(answer)
 				}
+				this.$emit('refresh')
 			} catch (exception) {
 				warnError('box action failed', exception)
 				const message = await messageFrom(exception, 'No se pudo completar la acción. Inténtalo de nuevo.')
@@ -237,10 +289,15 @@ export default {
 		},
 
 		change() {
+			this.leave()
+			this.$emit('refresh')
+		},
+
+		leave() {
 			this.stopPolling()
 			this.chosen = null
 			this.view = null
-			this.offline = false
+			this.stateOffline = false
 			this.busy = false
 			this.error = ''
 		},
@@ -255,8 +312,8 @@ export default {
 			this.poller = poll({
 				load: () => box.state(id),
 				onData: (state) => this.show(state),
-				onOffline: () => { this.offline = true },
-				onOnline: () => { this.offline = false },
+				onOffline: () => { this.stateOffline = true },
+				onOnline: () => { this.stateOffline = false },
 				every: 3000,
 			})
 		},
@@ -270,28 +327,72 @@ export default {
 </script>
 
 <style scoped>
-.totem-box__picker {
+.totem-box__figures {
+	display: flex;
+	flex-wrap: wrap;
+	gap: calc(var(--default-grid-baseline) * 2) calc(var(--default-grid-baseline) * 6);
+}
+
+.totem-box__figures > div {
+	display: flex;
+	flex-direction: column-reverse;
+}
+
+/* Nextcloud gives every dt a width. */
+.totem-box__figures dt {
+	width: auto;
+}
+
+.totem-box__figures dd {
+	font-size: 2em;
+	font-weight: 700;
+	line-height: 1.1;
+	text-align: start;
+	font-variant-numeric: tabular-nums;
+}
+
+.totem-box__desks {
 	display: flex;
 	flex-direction: column;
 	gap: calc(var(--default-grid-baseline) * 2);
-	max-width: 60ch;
 }
 
-.totem-box__picker label {
-	font-size: var(--font-size-small);
-	color: var(--color-text-maxcontrast);
+.totem-box__desk {
+	min-height: calc(var(--default-clickable-area) * 1.5);
 }
 
-.totem-box__select {
-	box-sizing: border-box;
+.totem-box__desk :deep(.button-vue__text) {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 0 calc(var(--default-grid-baseline) * 3);
 	width: 100%;
-	min-height: var(--default-clickable-area);
-	padding-inline: calc(var(--default-grid-baseline) * 3);
-	font: inherit;
-	color: var(--color-main-text);
-	background: var(--color-main-background);
-	border: 2px solid var(--color-border-maxcontrast);
-	border-radius: var(--border-radius-element);
+	font-weight: 700;
+	white-space: normal;
+}
+
+.totem-box__desk small {
+	font-size: var(--font-size-small);
+	font-weight: normal;
+	font-variant-numeric: tabular-nums;
+}
+
+/* The tile gives the list its margin and its colour already, and is narrower than the sidebar. */
+.totem-tile > .totem-side {
+	padding-inline: 0;
+}
+
+.totem-tile :deep(.totem-waiting__dot) {
+	display: none;
+}
+
+.totem-tile :deep(.totem-waiting__row) {
+	flex-wrap: wrap;
+	column-gap: calc(var(--default-grid-baseline) * 2);
+	row-gap: 0;
+	padding-inline: var(--default-grid-baseline);
+	white-space: nowrap;
 }
 
 .totem-box__current {

@@ -28,6 +28,7 @@ It is never verified and no reason is stored, by design (Ley 20.584 / 21.168 int
 ## Other
 - The kiosk's list carries, for each unidad it offers, its `id`, `name`, `prefix`, `color`, its hours (`opens`, `closes`), whether it is open at that moment (`isOpen`) and how many turnos wait in it today (`waiting`), and nothing else. So anyone who can reach the kiosk learns how busy each unidad is; the number names nobody (ADR-0004).
 - The display feed carries `pantalla` (its `name`, `volume` and `voice`), the `day`, the `llamados` (each with its `id`, `label`, `spoken`, `servicio`, `color`, `preferente`, `box`, `boxServicio` (the name of the ventanilla's own unidad when it calls for one it helps, else null) and `calledAt`) and the `cursor`, and nothing else; none of them is patient data.
+- The console's overview (`GET /console/boxes`) carries the `servicios` (each with its `id`, `name`, `color`, how many turnos wait in it today (`waiting`), the `longestMinutes` one of them has waited, and the `next` five: `id`, `label`, `servicio`, `color`, `preferente` and `waitedMinutes`) and the `boxes` (each with its `id`, `name`, `servicioIds` and the label of the turno it `holds`, else null), and nothing else; a label is a turno's number and names nobody (ADR-0004).
 - The statistics answer carries servicio names, colors and whole-number counts only (ADR-0007); a CSV cell that could run as a spreadsheet formula is defused.
 - The bundled voice model runs in the browser; no text leaves the machine.
 - `totem_llamado` is append-only: the display feed and the audit trail.

@@ -5,9 +5,8 @@
 // keeps «Guardar unidad» in view. On a wide window every configuration section opens its first item by itself.
 
 const { test, expect } = require('@playwright/test')
-const { call, login, nameField, sidebarOf, world } = require('./helpers')
+const { call, login, nameField, sidebarOf, tileOf, world } = require('./helpers')
 
-const tileOf = (page, w) => page.getByRole('article', { name: w.servicio.name, exact: true })
 const saveButton = (page) => sidebarOf(page).locator('button[type="submit"]')
 
 /**
@@ -48,7 +47,7 @@ test.describe('a unidad', () => {
 	test('its tile is of its colour, with the name and the prefix in the text that reads on it', async ({ page }) => {
 		await page.goto('/apps/totem/admin#servicios')
 
-		const header = tileOf(page, w).locator('header')
+		const header = tileOf(page, w.servicio.name).locator('header')
 		await expect(header).toHaveCSS('background-color', 'rgb(11, 110, 105)')
 		await expect(header.getByRole('heading', { name: w.servicio.name })).toHaveCSS('color', 'rgb(255, 255, 255)')
 		await expect(header.getByText(w.prefix, { exact: true })).toHaveCSS('color', 'rgb(255, 255, 255)')
@@ -56,7 +55,7 @@ test.describe('a unidad', () => {
 
 	async function openEditor(page) {
 		await page.goto('/apps/totem/admin#servicios')
-		await tileOf(page, w).getByRole('button', { name: `Editar ${w.servicio.name}` }).click()
+		await tileOf(page, w.servicio.name).getByRole('button', { name: `Editar ${w.servicio.name}` }).click()
 	}
 
 	test('its editor shows the Tótem\'s card, which follows the name, the prefix, the colour and the hours before they are saved', async ({ page }) => {
@@ -159,8 +158,8 @@ test.describe('the editor of a configuration section', () => {
 			await expect(sidebarOf(page)).toHaveCount(0)
 			if (section === 'servicios') {
 				// The list changes under a closed editor.
-				await tileOf(page, w).getByRole('button', { name: `Agregar ventanilla a ${w.servicio.name}` }).click()
-				await expect(tileOf(page, w).getByRole('listitem')).toHaveCount(2)
+				await tileOf(page, w.servicio.name).getByRole('button', { name: `Agregar ventanilla a ${w.servicio.name}` }).click()
+				await expect(tileOf(page, w.servicio.name).getByRole('listitem')).toHaveCount(2)
 				const added = (await call(page, 'GET', '/apps/totem/boxes')).find((box) => box.servicioIds[0] === w.servicio.id && box.id !== w.box.id)
 				await call(page, 'DELETE', `/apps/totem/boxes/${added.id}`)
 			}

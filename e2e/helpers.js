@@ -3,8 +3,8 @@
 // Shared plumbing for the end-to-end tests: log in as the instance's admin, talk to the admin
 // endpoints with the session's request token, build (and tear down) a small world of one
 // servicio, one box and one pantalla with names that cannot collide with an earlier run, open a
-// kiosk page as a patient or a Pantalla that counts its chimes, make a llamado, and take a turno at the
-// Tótem past its double-tap windows.
+// kiosk page as a patient or a Pantalla that counts its chimes, choose a ventanilla, make a llamado, and take a
+// turno at the Tótem past its double-tap windows.
 
 const { chromium, expect } = require('@playwright/test')
 const { channel, contextOptions, soundBlockedOptions } = require('./browser')
@@ -270,6 +270,25 @@ async function freeServicio(page, { name, prefix }) {
 }
 
 /**
+ * The tile of the unidad named `name`, in «Atender» or in «Unidades y ventanillas».
+ *
+ * @param page
+ * @param name
+ */
+const tileOf = (page, name) => page.getByRole('article', { name, exact: true })
+
+/**
+ * Opens «Atender» on a computer that remembers no ventanilla and chooses `w`'s, under its unidad.
+ *
+ * @param page
+ * @param w
+ */
+async function chooseVentanilla(page, w) {
+	await page.goto('/apps/totem/box')
+	await tileOf(page, w.servicio.name).getByRole('button', { name: w.box.name }).click()
+}
+
+/**
  * Issues a turno of `w`'s servicio.
  *
  * @param page
@@ -318,4 +337,4 @@ async function callNew(page, w, preferente = false) {
 const sidebarOf = (page) => page.getByRole('complementary')
 const nameField = (page) => sidebarOf(page).getByLabel('Nombre', { exact: true })
 
-module.exports = { FEED, LIST, TURNOS, answerQuestion, call, callNew, callNext, chimes, freeServicio, issue, kiosk, launchSoundBlocked, login, nameField, nextPrefix, openDisplay, openQuestion, pausedTotem, sidebarOf, takeTurno, world }
+module.exports = { FEED, LIST, TURNOS, answerQuestion, call, callNew, callNext, chimes, chooseVentanilla, freeServicio, issue, kiosk, launchSoundBlocked, login, nameField, nextPrefix, openDisplay, openQuestion, pausedTotem, sidebarOf, takeTurno, tileOf, world }

@@ -12,7 +12,7 @@
 // tests); the three surfaces under test are driven the way people use them.
 
 const { test, expect } = require('@playwright/test')
-const { login, takeTurno, world } = require('./helpers')
+const { chooseVentanilla, login, takeTurno, world } = require('./helpers')
 
 test('a preferente turno taken on the totem is called from the box and shown on the display', async ({ browser, page }) => {
 	await login(page)
@@ -30,8 +30,7 @@ test('a preferente turno taken on the totem is called from the box and shown on 
 		await room.goto('/apps/totem/display/' + w.screen.slug)
 
 		// The staff member: picks the box, calls the next turno.
-		await page.goto('/apps/totem/box')
-		await page.getByLabel('Ventanilla', { exact: true }).selectOption({ label: w.box.name })
+		await chooseVentanilla(page, w)
 		await page.getByRole('button', { name: 'Llamar siguiente' }).click()
 		await expect(page.getByText(`${w.prefix}-P-001`).first()).toBeVisible()
 
