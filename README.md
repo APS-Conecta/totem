@@ -37,6 +37,7 @@ totem/
 ├── CONTEXT.md        glosario del dominio, en inglés
 ├── Dockerfile.test   imagen PHP 8.2 de las pruebas unitarias y del estilo
 ├── Makefile          pruebas, estilo, instancia desechable y voz
+├── NOVEDADES.md      novedades de cada versión, en español
 ├── compose.dev.yaml  instancia desechable: Nextcloud 34, PostgreSQL 18 e impresora simulada
 └── LICENSE           AGPL-3.0-or-later
 ```
@@ -89,7 +90,7 @@ El CI (`.github/workflows/ci.yml`) corre estas suites en cada pull request, una 
 
 El flujo `.github/workflows/release.yml` compila los bundles y empaqueta `totem.tar.gz` en cada pull request. Una etiqueta `v*` igual a `v` más la versión de `appinfo/info.xml` publica la versión: dentro del entorno protegido `release`, que exige una revisión, el flujo firma `SHA256SUMS` y publica `totem.tar.gz`, `info.xml`, `SHA256SUMS` y `SHA256SUMS.minisig`. Los bundles de `js/` se compilan al publicar; la voz de `js/tts/` viaja versionada en cada paquete (`docs/adr/0005-bundled-offline-tts.md`).
 
-1. Subir la versión de `appinfo/info.xml` en un pull request y fusionarlo; `npm version --no-git-tag-version <versión>` lleva la misma versión a `package.json` y `package-lock.json`.
+1. Subir la versión de `appinfo/info.xml` en un pull request que agregue a `NOVEDADES.md` la sección `## <versión> - AAAA-MM-DD` con lo que nota una persona (sin ella, `release.yml` falla), y fusionarlo; `npm version --no-git-tag-version <versión>` lleva la misma versión a `package.json` y `package-lock.json`.
 2. Crear la etiqueta desde `main` y subirla; solo una persona administradora de la organización puede crear una etiqueta `v*`:
 
    ```
