@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <info xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://apps.nextcloud.com/schema/apps/info.xsd">
     <id>totem</id>
-    <name>Totem</name>
-    <summary>Totem de turnos para la atención de CESFAM, CECOSF y SAPU</summary>
-    <description><![CDATA[Turnos de atención para la sala de espera: el paciente saca su turno en un totem táctil con dos toques (servicio y atención preferente), el funcionario lo llama desde su box y la pantalla de sala lo muestra y lo anuncia con tonos y voz.
+    <name>Tótem</name>
+    <summary>Tótem de turnos para la atención de CESFAM, CECOSF y SAPU</summary>
+    <description><![CDATA[Turnos de atención para la sala de espera: el paciente saca su turno en un tótem táctil con dos toques (servicio y atención preferente), el funcionario lo llama desde su box y la pantalla de sala lo muestra y lo anuncia con tonos y voz.
 
 No pide ni guarda el RUN ni ningún dato del paciente: un turno es un número, un servicio y una hora.]]></description>
     <version>0.5.2</version>
@@ -20,7 +20,7 @@ No pide ni guarda el RUN ni ningún dato del paciente: un turno es un número, u
     </dependencies>
     <navigations>
         <navigation>
-            <name>Totem</name>
+            <name>Tótem</name>
             <route>totem.page.box</route>
         </navigation>
     </navigations>
