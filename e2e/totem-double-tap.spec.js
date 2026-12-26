@@ -7,11 +7,10 @@
 // page's wall clock can be moved apart from it.
 
 const { test, expect } = require('@playwright/test')
-const { LIST, answerQuestion, call, kiosk, login, openQuestion, world } = require('./helpers')
+const { LIST, TURNOS, answerQuestion, call, kiosk, login, openQuestion, pausedTotem, world } = require('./helpers')
 
 const HOME = 'Toca la unidad a la que vienes'
 const QUESTION = '¿Tienes 60 años o más, una discapacidad o cuidas a una persona con discapacidad?'
-const TURNOS = /\/apps\/totem\/turnos/
 
 /**
  * Clicks each [locator, timeStamp] in turn within one task of the page, as the browser does for taps it dispatches
@@ -155,7 +154,7 @@ for (const [way, reach] of WAYS_HOME) {
 			await tapAt(totem, [card, tapped + 500])
 
 			await expect(totem.getByText(QUESTION)).toBeVisible()
-			await expect(totem.locator('.t-band')).toContainText(w.servicio.name)
+			await expect(totem.locator('.t-head')).toContainText(w.servicio.name)
 		} finally {
 			await patient.close()
 			await w.cleanup()
@@ -169,19 +168,6 @@ for (const [way, reach] of WAYS_HOME) {
 // the taps after it carry time stamps measured from that moment.
 
 const NOTICE = 'Sin conexión'
-
-/** A fresh totem with the world's servicio on it, on a paused clock that only the test moves. */
-async function pausedTotem(browser, page) {
-	await login(page)
-	const w = await world(page)
-	const { patient, screen: totem } = await kiosk(browser, '/apps/totem/totem')
-	await patient.clock.install()
-	await totem.reload() // the page's timers now run on the installed clock
-	const card = totem.getByRole('button', { name: new RegExp(w.servicio.name) })
-	await expect(card).toBeVisible()
-	await patient.clock.pauseAt(await totem.evaluate(() => Date.now() + 1000))
-	return { w, patient, totem, card }
-}
 
 /** Moves the clock on by `ms`, the patient touching the totem (no button) every 20 s, which keeps the question up. */
 async function touchingFor(patient, totem, ms) {
@@ -255,7 +241,7 @@ test('a servicio card tapped as the notice clears off the home screen chooses it
 		await tapAt(totem, [card, cleared])
 
 		await expect(totem.getByText(QUESTION)).toBeVisible()
-		await expect(totem.locator('.t-band')).toContainText(w.servicio.name)
+		await expect(totem.locator('.t-head')).toContainText(w.servicio.name)
 	} finally {
 		await patient.close()
 		await w.cleanup()

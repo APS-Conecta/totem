@@ -6,8 +6,9 @@ import { vFit } from './fit.js'
 defineProps({
 	/** The centre's name. */
 	establishment: { type: String, required: true },
-	title: { type: String, required: true },
-	/** The step the patient is on, from 0: it and the ones before it are lit. */
+	/** None on the turno's screen and without connection. */
+	title: { type: String, default: '' },
+	/** The step the patient is on, from 0: it and the ones before it are lit. Below 0 there are no steps. */
 	step: { type: Number, required: true },
 })
 
@@ -18,8 +19,8 @@ const STEPS = ['Elige tu unidad', 'Responde', 'Retira tu ticket']
 <template>
 	<header class="t-head">
 		<p><span>{{ establishment }}</span><slot /></p>
-		<div><h1 v-fit>{{ title }}</h1></div>
-		<ol>
+		<div v-if="title"><h1 v-fit>{{ title }}</h1></div>
+		<ol v-if="step >= 0">
 			<li
 				v-for="(name, i) in STEPS"
 				:key="name"

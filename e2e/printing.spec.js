@@ -208,7 +208,7 @@ test.describe('on the totem screen', () => {
 			await takeTurno(screen, w.servicio.name, 'Sí')
 
 			await expect(screen.locator('.t-ticket')).toContainText(`${w.prefix}-P-001`)
-			await expect(screen.locator('.t-ticket')).toContainText('Retira tu ticket impreso')
+			await expect(screen.locator('.t-ticket')).toContainText('Retira tu ticket y espera tu llamado.')
 			await expect.poll(async () => (await printerReceived()).count).toBe(1)
 			expect((await printerReceived()).text).toContain(`${w.prefix}-P-001`)
 			expect(await screen.evaluate(() => window.__prints)).toBe(0)
@@ -241,7 +241,7 @@ test.describe('on the totem screen', () => {
 			try {
 				await takeTurno(screen, w.servicio.name, 'No')
 
-				await expect(screen.locator('.t-ticket')).toContainText('Retira tu ticket impreso')
+				await expect(screen.locator('.t-ticket')).toContainText('Retira tu ticket y espera tu llamado.')
 				await expect.poll(() => screen.evaluate(() => window.__prints)).toBe(1)
 				expect((await printerReceived()).count).toBe(0)
 				// A thermal roll prints black on white whatever the theme, in the browser's light and dark schemes alike.

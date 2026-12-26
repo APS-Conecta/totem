@@ -8,7 +8,7 @@
 // (with its chip).
 
 const { test, expect } = require('@playwright/test')
-const { FEED, LIST, answerQuestion, call, callNew, callNext, freeServicio, issue, kiosk, login, openQuestion, world } = require('./helpers')
+const { FEED, LIST, TURNOS, answerQuestion, call, callNew, callNext, freeServicio, issue, kiosk, login, openQuestion, world } = require('./helpers')
 
 const TOTEM_SIZES = [[1080, 1920], [720, 1280], [768, 1024], [1920, 1080], [1366, 768], [1024, 1024], [3840, 2160], [1280, 800], [800, 1280]]
 const DISPLAY_SIZES = [[1920, 1080], [1366, 768], [1024, 768], [2560, 1080], [1080, 1920], [800, 480], [3840, 2160], [1280, 800], [800, 1280]]
@@ -172,6 +172,38 @@ function questionShare(k) {
 	return wrong
 }
 
+/**
+ * How the turno shares the screen: the paper ticket, what to do next when it was printed, and «Terminar». `wrong` names
+ * each thing out of its place, empty when none is. `k` is the totem's design pixel.
+ */
+function turnShare(k) {
+	const box = (el) => el.getBoundingClientRect()
+	const wrong = []
+	const check = (holds, what) => holds || wrong.push(what)
+	const ticket = document.querySelector('.t-ticket')
+	const paper = box(ticket)
+	const next = document.querySelector('.t-why')
+	const end = box(document.querySelector('.totem button'))
+	const number = ticket.querySelector('.num')
+	const text = document.createRange()
+	text.selectNodeContents(number)
+
+	check(text.getClientRects().length === 1, 'the number in more than one line')
+	check(box(text).width >= 0.9 * box(number.parentElement).width, `the number ${box(text).width} wide of ${box(number.parentElement).width}`)
+	for (const part of ticket.querySelectorAll('*')) {
+		const { top, right, bottom, left } = box(part)
+		check(top >= paper.top - 1 && right <= paper.right + 1 && bottom <= paper.bottom + 1 && left >= paper.left - 1, `${part.className || part.tagName} out of the ticket`)
+	}
+	if (innerWidth > innerHeight && next) {
+		check(box(next).left >= paper.right && box(next).bottom <= end.top && end.left >= paper.right, 'what to do next beside the ticket')
+	} else {
+		check((next ? paper.bottom <= box(next).top && box(next).bottom <= end.top : paper.bottom <= end.top), 'the parts under the ticket')
+	}
+	check(paper.top - box(document.querySelector('.t-head')).bottom <= 60 * k, 'the space over the ticket')
+	check(innerHeight - end.bottom <= 60 * k && innerWidth - end.right <= 60 * k, 'the space around «Terminar»')
+	return wrong
+}
+
 // The longest name a unidad is to have (#226), and the longest the server takes for a ventanilla.
 const LONG_NAME = 'Atención Odontológica de Niños y Adolescentes del Sector WMW'
 const LONG_BOX = 'Ventanilla 123'
@@ -245,13 +277,13 @@ function fill(k) {
 	return bad
 }
 
-/** The pixels the display's one notice leaves empty under the header and at the other edges, and what leaves the notice. */
-function fillWhole() {
+/** The pixels a screen's one `notice` leaves empty under its `header` and at the other edges, and what leaves the notice. */
+function fillWhole([header, notice]) {
 	const box = (el) => el.getBoundingClientRect()
-	const notice = document.querySelector('.d-idle')
+	notice = document.querySelector(notice)
 	const { top, right, bottom, left } = box(notice)
 	return {
-		gaps: [top - box(document.querySelector('.d-top')).bottom, innerWidth - right, innerHeight - bottom, left].map((gap) => Math.abs(Math.round(gap))),
+		gaps: [top - box(document.querySelector(header)).bottom, innerWidth - right, innerHeight - bottom, left].map((gap) => Math.abs(Math.round(gap))),
 		outside: [...notice.children].filter((el) => box(el).top < top || box(el).bottom > bottom).map((el) => el.textContent),
 	}
 }
@@ -350,7 +382,10 @@ test.describe('screens adapt to any size', () => {
 
 				await answerQuestion(patient, answer)
 				await expect(patient.getByText('Tu turno')).toBeVisible()
+				await expect(patient.locator('[aria-current=step]')).toHaveText('Retira tu ticket')
+				await expect(patient.locator('.t-why li')).toHaveText(['Guarda tu ticket', 'Espera en la sala', 'Mira la pantalla'])
 				expect(await patient.evaluate(audit, k), `ticket after ${answer}`).toEqual([])
+				expect(await patient.evaluate(turnShare, k), `ticket after ${answer}`).toEqual([])
 			}
 		})
 	}
@@ -387,6 +422,58 @@ test.describe('screens adapt to any size', () => {
 				expect(Math.max(...margins), `${listed} unidades`).toBeLessThanOrEqual(60)
 				expect(covered, `${listed} unidades`).toBeGreaterThan(0.85)
 			}
+			await context.close()
+		})
+	}
+
+	for (const [width, height] of TOTEM_SIZES) {
+		test(`totem at ${width}x${height}: a long name on the ticket, the ticket that did not print, the refusal, the lost connection and no unidad`, async ({ browser }) => {
+			const k = designPixel(width, height)
+			const context = await browser.newContext({ locale: 'es-CL', viewport: { width, height } })
+			const patient = await context.newPage()
+			let list = { json: [{ ...unidades(1)[0], name: LONG_NAME }] }
+			let turno
+			await patient.route(LIST, (route) => route.fulfill(list))
+			await patient.route(TURNOS, (route) => route.fulfill(turno))
+			const take = async (answer) => {
+				turno = answer
+				await patient.goto('/apps/totem/totem')
+				await openQuestion(patient, LONG_NAME)
+				await answerQuestion(patient, 'Sí')
+			}
+			const buttons = patient.locator('.totem').getByRole('button')
+
+			for (const [printed, says, steps] of [
+				[true, 'Retira tu ticket y espera tu llamado.', 3],
+				[false, 'No se pudo imprimir. Acércate a SOME.', 0],
+			]) {
+				await take({ json: { id: 1, label: `${PREFIX}-P-128`, servicio: LONG_NAME, preferente: true, printed } })
+				await expect(patient.locator('.t-ticket')).toContainText(says)
+				await expect(patient.locator('.t-ticket')).toContainText(LONG_NAME)
+				await expect(patient.locator('.t-why li')).toHaveCount(steps)
+				await expect(buttons).toHaveText(['Terminar'])
+				expect(await patient.evaluate(audit, k), says).toEqual([])
+				expect(await patient.evaluate(turnShare, k), says).toEqual([])
+			}
+
+			const alert = patient.getByRole('alert')
+			const expectNotice = async (notice, texts, actions) => {
+				await expect(notice.locator('h2, p')).toHaveText(texts)
+				await expect(buttons).toHaveText(actions)
+				expect(await patient.evaluate(audit, k), texts[0]).toEqual([])
+				expect(await patient.evaluate(fillWhole, ['.t-head', '.t-msg']), texts[0]).toEqual({ gaps: [0, 0, 0, 0], outside: [] })
+			}
+			const refusal = `Hoy ya no quedan turnos para ${LONG_NAME}.`
+			await take({ status: 422, json: { message: refusal } })
+			await expectNotice(alert, [refusal], ['Volver al inicio'])
+
+			list = { status: 500, json: {} }
+			await patient.goto('/apps/totem/totem')
+			await expectNotice(alert, ['Sin conexión', 'Acércate a SOME.', 'Reintentando…'], [])
+
+			list = { json: [] }
+			await patient.goto('/apps/totem/totem')
+			await expectNotice(patient.locator('.t-msg'), ['Aún no hay unidades', 'Agrégalas en Tótem, Unidades y ventanillas.'], [])
 			await context.close()
 		})
 	}
@@ -451,7 +538,7 @@ test.describe('screens adapt to any size', () => {
 
 			const openWhole = async (response, shown) => {
 				await open(response, shown)
-				expect(await room.evaluate(fillWhole), shown).toEqual({ gaps: [0, 0, 0, 0], outside: [] })
+				expect(await room.evaluate(fillWhole, ['.d-top', '.d-idle']), shown).toEqual({ gaps: [0, 0, 0, 0], outside: [] })
 			}
 
 			await openWhole({ json: feedOf(0) }, 'Espera aquí tu llamado')
