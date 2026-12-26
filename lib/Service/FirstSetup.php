@@ -73,7 +73,9 @@ class FirstSetup {
 			}
 			$this->boxes->create(['name' => 'Ventanilla 1', 'servicioIds' => [$servicio['id']]]);
 			$prefixes[] = $prefix;
-			$colors[] = $color;
+			if (SectorDefaults::namedColor($name) === null) {
+				$colors[] = $color;
+			}
 		}
 		$this->pantallas->create(['name' => 'Pantalla 1']);
 		$this->totems->create(['name' => 'Tótem 1']);

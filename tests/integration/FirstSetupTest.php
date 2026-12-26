@@ -74,6 +74,14 @@ final class FirstSetupTest extends IntegrationTestCase {
 		);
 	}
 
+	public function testASectorNamedAfterAColourCountsOnceWhenTheColoursStartAgain(): void {
+		$this->firstSetup('Sector Azul', 'Sector Sol', 'Sector Luna', 'Sector Norte', 'Sector Sur', 'Sector Este', 'Sector Oeste', 'Sector Mar', 'Sector Rio');
+
+		$colors = array_column(Server::get(ServicioService::class)->list(), 'color', 'name');
+		$this->assertCount(9, $colors);
+		$this->assertSame('#1f5fbf', $colors['Sector Rio']);
+	}
+
 	public function testASecondRunBringsNothingBack(): void {
 		$this->firstSetup('Sector Sol');
 		$boxes = Server::get(BoxService::class);
