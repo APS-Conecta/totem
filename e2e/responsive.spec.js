@@ -3,12 +3,13 @@
 // The screens must adapt (docs/adr/0006): nobody knows what screen a clinic will have. For each
 // screen size and each state of the totem and the display, no text may leave the screen, no text
 // may be wider than its box, and no list row may overflow. Includes a stress case at the layouts'
-// design limits: a 4-letter prefix of the widest letter, a 28-character servicio and a 13-character box.
+// design limits: a 4-letter prefix of the widest letter, a 60-character servicio, of several words or of one, and a
+// 13-character box.
 // Each ticket and current turno is audited both general (WWWW-G-nnn, the widest label) and preferente
 // (with its chip).
 
 const { test, expect } = require('@playwright/test')
-const { FEED, LIST, TURNOS, answerQuestion, call, callNew, callNext, freeServicio, issue, kiosk, login, openQuestion, world } = require('./helpers')
+const { FEED, LIST, LONG_NAME, LONG_WORD, TURNOS, answerQuestion, call, callNew, callNext, freeServicio, issue, kiosk, login, openQuestion, takeTurno, world } = require('./helpers')
 
 const TOTEM_SIZES = [[1080, 1920], [720, 1280], [768, 1024], [1920, 1080], [1366, 768], [1024, 1024], [3840, 2160], [1280, 800], [800, 1280]]
 const DISPLAY_SIZES = [[1920, 1080], [1366, 768], [1024, 768], [2560, 1080], [1080, 1920], [800, 480], [3840, 2160], [1280, 800], [800, 1280]]
@@ -20,7 +21,7 @@ const BOX = 'Ventanilla 12'
 /** One design pixel of a totem or a display this size: upright it is drawn at 1080x1920, across at 1920x1080. */
 const designPixel = (width, height) => (width > height ? Math.min(width / 1920, height / 1080) : Math.min(width / 1080, height / 1920))
 
-/** Problems on the current page, as short strings: empty means the layout holds. `k` is a totem's design pixel. */
+/** Problems on the current page, as short strings: empty means the layout holds. `k` is the screen's design pixel. */
 function audit(k) {
 	const bad = []
 	const W = window.innerWidth
@@ -48,6 +49,10 @@ function audit(k) {
 		if (el.scrollWidth > el.clientWidth + 2 && style.overflowX === 'visible' && el.clientWidth > 0) {
 			bad.push('wider ' + label)
 		}
+		// A sixtieth of the height of a screen across.
+		if (parseFloat(style.fontSize) < 18 * k - 0.1 && !el.closest('.t-sr')) {
+			bad.push('too small to read ' + label)
+		}
 	}
 	for (const row of document.querySelectorAll('.d-list')) {
 		const box = row.getBoundingClientRect()
@@ -61,7 +66,7 @@ function audit(k) {
 		if (button.scrollHeight > button.clientHeight + 2) {
 			bad.push('clipped ' + button.textContent.trim().slice(0, 16))
 		}
-		if (k && button.getBoundingClientRect().height < 96 * k - 0.5) {
+		if (button.getBoundingClientRect().height < 96 * k - 0.5) {
 			bad.push('too low to touch ' + button.textContent.trim().slice(0, 16))
 		}
 	}
@@ -75,9 +80,9 @@ function audit(k) {
 const UPRIGHT = { 1: [1, 130], 2: [2, 90], 3: [3, 90], 4: [4, 74], 5: [5, 70], 6: [6, 66] }
 const ACROSS = { 1: [1, 140], 2: [1, 110], 3: [1, 88], 4: [2, 72], 5: [2, 54], 6: [2, 54] }
 
-const NAMES = ['Atención Odontológica WMWMWM', 'SOME', 'Farmacia', 'Toma de Muestras', 'Vacunatorio', 'Sector Azul', 'Sector Verde', 'Sector Rojo', 'Sector Amarillo']
+const NAMES = [LONG_NAME, 'SOME', LONG_WORD, 'Toma de Muestras', 'Vacunatorio', 'Sector Azul', 'Sector Verde', 'Sector Rojo', 'Sector Amarillo']
 
-/** The first `n` of nine unidades: the longest name with the widest prefix, a long queue, and one closed. */
+/** The first `n` of nine unidades: the longest name with the widest prefix, a long queue, and one closed, whose name is one long word. */
 function unidades(n) {
 	return NAMES.slice(0, n).map((name, i) => ({
 		id: i + 1,
@@ -107,15 +112,26 @@ function share([k, largest]) {
 		margins: [top - box(document.querySelector('.t-head')).bottom, (pager ? box(pager).top : innerHeight) - bottom, left, innerWidth - right].map((gap) => Math.round(gap / k)),
 		covered,
 		thin: cards.filter((card) => Number(getComputedStyle(card.querySelector('.name')).fontWeight) < 700).map((card) => card.textContent),
+		// The words cut in two lines, of those that fit in one: all but the longest word.
+		broken: cards.flatMap((card) => {
+			const text = card.querySelector('.name').firstChild
+			return [...text.data.matchAll(/\S+/g)].filter(({ 0: word, index }) => {
+				const range = document.createRange()
+				range.setStart(text, index)
+				range.setEnd(text, index + word.length)
+				return word.length < 60 && range.getClientRects().length > 1
+			}).map(([word]) => word)
+		}),
 		wrong: cards.flatMap((card) => {
 			const name = card.querySelector('.name')
 			const text = name.parentElement
 			const room = text.parentElement
+			const drawn = text.style.getPropertyValue('--f')
 			const size = Math.round(parseFloat(getComputedStyle(name).fontSize) / k)
 			const fitsAt = (n) => {
-				name.style.fontSize = `${n * k}px`
-				const fits = name.scrollWidth <= name.clientWidth && box(text).height <= box(room).height + 0.5
-				name.style.fontSize = ''
+				text.style.setProperty('--f', n)
+				const fits = name.scrollWidth <= name.clientWidth && text.offsetHeight <= room.clientHeight
+				text.style.setProperty('--f', drawn)
 				return fits
 			}
 			return fitsAt(size) && (size === largest || (size < largest && !fitsAt(size + 1.5))) ? [] : [`${name.textContent} at ${size}`]
@@ -204,8 +220,7 @@ function turnShare(k) {
 	return wrong
 }
 
-// The longest name a unidad is to have (#226), and the longest the server takes for a ventanilla.
-const LONG_NAME = 'Atención Odontológica de Niños y Adolescentes del Sector WMW'
+// The longest name the server takes for a ventanilla.
 const LONG_BOX = 'Ventanilla 123'
 
 /** The display's feed (lib/Service/DisplayFeed.php) once `n` turnos were called, the newest with `extra`. */
@@ -217,7 +232,7 @@ function feedOf(n, extra = {}) {
 			id: i + 1,
 			label: `${PREFIX}-G-${120 + i}`,
 			spoken: '',
-			servicio: i % 2 ? 'Farmacia' : LONG_NAME,
+			servicio: [LONG_NAME, 'Farmacia', LONG_WORD][i % 3],
 			color: ['#1b7f4b', '#f2c230', '#1f5fbf'][i % 3],
 			preferente: false,
 			box: LONG_BOX,
@@ -266,7 +281,15 @@ function fill(k) {
 			if (box(text).top < box(band).top - 1 || box(text).bottom > box(band).bottom + 1 || box(text).right > box(band).right + 1) {
 				bad.push('cut ' + text.textContent.trim().slice(0, 16))
 			}
+			if (text.scrollWidth > text.clientWidth && getComputedStyle(text).textOverflow === 'ellipsis') {
+				bad.push('shortened ' + text.textContent.trim().slice(0, 16))
+			}
 		}
+	}
+	// Every ventanilla has the same name here: the unidad's gives way to it, in every row alike.
+	const sizes = new Set(rows.map((row) => getComputedStyle(row.querySelector('b')).fontSize))
+	if (sizes.size > 1) {
+		bad.push(`ventanillas of ${[...sizes]}`)
 	}
 	// The number is as wide as its band lets it, or as large as the mock-up makes it.
 	const text = document.createRange()
@@ -288,6 +311,22 @@ function fillWhole([header, notice]) {
 	}
 }
 
+/**
+ * Every page `page` opens from here on is in Noto Sans at `percent` of its width, once that font arrives.
+ *
+ * @param page
+ * @param percent
+ */
+function useWideFont(page, percent) {
+	return page.addInitScript((percent) => {
+		document.addEventListener('DOMContentLoaded', () => {
+			document.head.append(Object.assign(document.createElement('style'), {
+				textContent: `@font-face { font-family: Wide; src: url(/core/fonts/NotoSans-Bold-latin.woff2?wide); size-adjust: ${percent}%; } :root, body { --font-face: Wide, sans-serif !important; }`,
+			}))
+		})
+	}, percent)
+}
+
 test.describe('screens adapt to any size', () => {
 	test.setTimeout(240_000)
 	let page
@@ -297,8 +336,8 @@ test.describe('screens adapt to any size', () => {
 		page = await (await browser.newContext({ locale: 'es-CL' })).newPage()
 		await login(page)
 		await freeServicio(page, { prefix: PREFIX })
-		// 28 characters, the longest a servicio name may be.
-		w = await world(page, { servicioName: (run) => 'Atención Odontológica ' + run.slice(-6), boxName: BOX, prefix: PREFIX })
+		// 60 characters, the longest a servicio name may be.
+		w = await world(page, { servicioName: (run) => LONG_NAME.slice(0, 54) + run.slice(-6), boxName: BOX, prefix: PREFIX })
 		// A few calls so the display has a list; each display test calls its own current turno.
 		for (let i = 0; i < 4; i++) {
 			await callNew(page, w, i % 2 === 0)
@@ -390,14 +429,48 @@ test.describe('screens adapt to any size', () => {
 		})
 	}
 
-	test('the question names a unidad of one long word inside the screen, beside «‹ Volver»', async ({ browser }) => {
-		const { patient, screen } = await kiosk(browser, '/apps/totem/totem')
-		await screen.route(LIST, (route) => route.fulfill({ json: [{ ...unidades(1)[0], name: 'WMWMWMWMWMWMWMWMWMWMWMWMWMWM' }] }))
-		await screen.reload()
-		await openQuestion(screen, 'WMWM')
-		await expect(screen.getByRole('heading', { level: 1 })).toHaveText('WMWMWMWMWMWMWMWMWMWMWMWMWMWM')
-		expect(await screen.evaluate(audit, designPixel(1080, 1920))).toEqual([])
-		expect(await screen.evaluate(questionShare, designPixel(1080, 1920))).toEqual([])
+	for (const [width, height] of TOTEM_SIZES) {
+		test(`totem at ${width}x${height}: the question names a unidad of 60 characters, in a wide font too`, async ({ browser }) => {
+			const k = designPixel(width, height)
+			for (const wide of [false, true]) {
+				const { patient, screen } = await kiosk(browser, 'about:blank')
+				await screen.setViewportSize({ width, height })
+				if (wide) {
+					// As wide as DejaVu Sans, which a kiosk with no other font shows.
+					await useWideFont(screen, 115)
+				}
+				for (const name of [LONG_NAME, LONG_WORD]) {
+					await screen.route(LIST, (route) => route.fulfill({ json: [{ ...unidades(1)[0], name }] }))
+					await screen.goto('/apps/totem/totem')
+					await openQuestion(screen, name)
+					await expect(screen.getByRole('heading', { level: 1 })).toHaveText(name)
+					expect(await screen.evaluate(audit, k), `${name}, wide: ${wide}`).toEqual([])
+					expect(await screen.evaluate(questionShare, k), `${name}, wide: ${wide}`).toEqual([])
+				}
+				await patient.close()
+			}
+		})
+	}
+
+	test('the paper the browser prints shows a name of 60 characters whole', async ({ browser }) => {
+		const { patient, screen } = await kiosk(browser, 'about:blank')
+		let name
+		await screen.route(LIST, (route) => route.fulfill({ json: [{ ...unidades(1)[0], name }] }))
+		await screen.route(TURNOS, (route) => route.fulfill({ json: { id: 1, label: 'SOL-P-128', servicio: name, preferente: true, printed: null } }))
+		for (name of [LONG_NAME, LONG_WORD]) {
+			await screen.emulateMedia({ media: 'screen' })
+			await screen.goto('/apps/totem/totem')
+			await takeTurno(screen, name, 'Sí')
+			await expect(screen.locator('.paper .srv')).toHaveText(name)
+			await screen.emulateMedia({ media: 'print' })
+			expect(await screen.locator('.paper .srv').evaluate((el) => {
+				const paper = el.parentElement.getBoundingClientRect()
+				const text = document.createRange()
+				text.selectNodeContents(el)
+				const ink = text.getBoundingClientRect()
+				return ink.width > 0 && ink.left >= paper.left && ink.right <= paper.right && ink.bottom <= paper.bottom
+			}), name).toBe(true)
+		}
 		await patient.close()
 	})
 
@@ -417,7 +490,7 @@ test.describe('screens adapt to any size', () => {
 				expect(await patient.evaluate(audit, k), `${listed} unidades`).toEqual([])
 
 				const { margins, covered, ...rest } = await patient.evaluate(share, [k, largest])
-				expect(rest, `${listed} unidades`).toEqual({ rows, thin: [], wrong: [] })
+				expect(rest, `${listed} unidades`).toEqual({ rows, thin: [], broken: [], wrong: [] })
 				expect(Math.min(...margins), `${listed} unidades`).toBeGreaterThan(0)
 				expect(Math.max(...margins), `${listed} unidades`).toBeLessThanOrEqual(60)
 				expect(covered, `${listed} unidades`).toBeGreaterThan(0.85)
@@ -431,25 +504,27 @@ test.describe('screens adapt to any size', () => {
 			const k = designPixel(width, height)
 			const context = await browser.newContext({ locale: 'es-CL', viewport: { width, height } })
 			const patient = await context.newPage()
-			let list = { json: [{ ...unidades(1)[0], name: LONG_NAME }] }
+			let list
 			let turno
 			await patient.route(LIST, (route) => route.fulfill(list))
 			await patient.route(TURNOS, (route) => route.fulfill(turno))
-			const take = async (answer) => {
+			const take = async (answer, name = LONG_NAME) => {
+				list = { json: [{ ...unidades(1)[0], name }] }
 				turno = answer
 				await patient.goto('/apps/totem/totem')
-				await openQuestion(patient, LONG_NAME)
+				await openQuestion(patient, name)
 				await answerQuestion(patient, 'Sí')
 			}
 			const buttons = patient.locator('.totem').getByRole('button')
 
-			for (const [printed, says, steps] of [
-				[true, 'Retira tu ticket y espera tu llamado.', 3],
-				[false, 'No se pudo imprimir. Acércate a SOME.', 0],
+			for (const [name, printed, says, steps] of [
+				[LONG_NAME, true, 'Retira tu ticket y espera tu llamado.', 3],
+				[LONG_WORD, true, 'Retira tu ticket y espera tu llamado.', 3],
+				[LONG_NAME, false, 'No se pudo imprimir. Acércate a SOME.', 0],
 			]) {
-				await take({ json: { id: 1, label: `${PREFIX}-P-128`, servicio: LONG_NAME, preferente: true, printed } })
+				await take({ json: { id: 1, label: `${PREFIX}-P-128`, servicio: name, preferente: true, printed } }, name)
 				await expect(patient.locator('.t-ticket')).toContainText(says)
-				await expect(patient.locator('.t-ticket')).toContainText(LONG_NAME)
+				await expect(patient.locator('.t-ticket')).toContainText(name)
 				await expect(patient.locator('.t-why li')).toHaveCount(steps)
 				await expect(buttons).toHaveText(['Terminar'])
 				expect(await patient.evaluate(audit, k), says).toEqual([])
@@ -487,17 +562,11 @@ test.describe('screens adapt to any size', () => {
 		})
 		await patient.route(LIST, (route) => route.fulfill({ json: unidades(6) }))
 		// The totem's font is a wide one that arrives after the cards.
-		await patient.route('**/NotoSans-Bold-latin.woff2?late', async (route) => {
+		await patient.route('**/NotoSans-Bold-latin.woff2?wide', async (route) => {
 			await held
 			await route.continue()
 		})
-		await patient.addInitScript(() => {
-			document.addEventListener('DOMContentLoaded', () => {
-				document.head.append(Object.assign(document.createElement('style'), {
-					textContent: '@font-face { font-family: Late; src: url(/core/fonts/NotoSans-Bold-latin.woff2?late); size-adjust: 160%; } :root, body { --font-face: Late, sans-serif !important; }',
-				}))
-			})
-		})
+		await useWideFont(patient, 160)
 		await patient.goto('/apps/totem/totem', { waitUntil: 'domcontentloaded' }) // the page's load waits for the font
 		const name = patient.locator('.t-card .name').first()
 		await expect(name).toBeVisible()
@@ -518,7 +587,7 @@ test.describe('screens adapt to any size', () => {
 				const label = await callKind(preferente)
 				await room.goto('/apps/totem/display/' + w.screen.slug)
 				await expect(room.getByRole('status')).toContainText(label)
-				expect(await room.evaluate(audit), kind).toEqual([])
+				expect(await room.evaluate(audit, k), kind).toEqual([])
 				expect(await room.evaluate(fill, k), kind).toEqual([])
 			}
 		})
@@ -533,7 +602,7 @@ test.describe('screens adapt to any size', () => {
 				answer = response
 				await room.goto('/apps/totem/display/sala')
 				await expect(room.getByRole('status')).toContainText(shown)
-				expect(await room.evaluate(audit), shown).toEqual([])
+				expect(await room.evaluate(audit, k), shown).toEqual([])
 			}
 
 			const openWhole = async (response, shown) => {
@@ -547,6 +616,7 @@ test.describe('screens adapt to any size', () => {
 				[1, {}],
 				[7, {}],
 				[7, { servicio: LONG_NAME, preferente: true, label: `${PREFIX}-P-123`, boxServicio: LONG_NAME }],
+				[7, { servicio: LONG_WORD, preferente: true, label: `${PREFIX}-P-124`, boxServicio: LONG_WORD }],
 				[7, { servicio: 'SOME', label: 'SOM-G-001', box: 'Box 1' }],
 			]) {
 				await open({ json: feedOf(n, extra) }, extra.label ?? `${PREFIX}-G-${119 + n}`)
@@ -556,7 +626,7 @@ test.describe('screens adapt to any size', () => {
 
 			answer = { status: 500, json: {} }
 			await expect(room.getByText('Sin conexión', { exact: true })).toBeVisible()
-			expect(await room.evaluate(audit), 'offline').toEqual([])
+			expect(await room.evaluate(audit, k), 'offline').toEqual([])
 			expect(await room.evaluate(fill, k), 'offline').toEqual([])
 
 			await openWhole({ status: 404, json: {} }, 'Esta pantalla no existe. Revisa la dirección en Tótem, Pantallas.')

@@ -4,9 +4,12 @@
 /** More design pixels than any style lets a fitted text take: the style caps `--f` with its own largest size. */
 const LARGEST = 256
 
+/** A word too long for its line at this many design pixels breaks, as nobody reads a smaller one from where they stand. */
+const SMALLEST = 18
+
 /**
  * Sets `--f` on `el`, the largest whole number of design pixels at which it fits inside its parent. The parent takes
- * its room from the layout, never from `el`, and has no padding.
+ * its room from the layout, or grows with `el` up to a limit, and has no padding.
  *
  * @param {HTMLElement} el The text, whose style sizes it from `--f`.
  */
@@ -15,17 +18,25 @@ function fit(el) {
 		el.style.setProperty('--f', size)
 		return el.scrollWidth <= el.clientWidth && el.offsetHeight <= el.parentElement.clientHeight
 	}
-	let low = 1
-	let high = LARGEST
-	while (low < high) {
-		const middle = Math.ceil((low + high) / 2)
-		if (fits(middle)) {
-			low = middle
-		} else {
-			high = middle - 1
+	const largest = () => {
+		let low = 1
+		let high = LARGEST
+		while (low < high) {
+			const middle = Math.ceil((low + high) / 2)
+			if (fits(middle)) {
+				low = middle
+			} else {
+				high = middle - 1
+			}
 		}
+		el.style.setProperty('--f', low)
+		return low
 	}
-	el.style.setProperty('--f', low)
+	el.style.overflowWrap = ''
+	if (largest() < SMALLEST) {
+		el.style.overflowWrap = 'anywhere'
+		largest()
+	}
 }
 
 const observers = new WeakMap()

@@ -79,7 +79,7 @@
 				<div class="totem-preview" inert>
 					<ServicioCard :servicio="card" :count="4" />
 				</div>
-				<NcTextField v-model="form.name" label="Nombre" maxlength="28" />
+				<NcTextField v-model="form.name" label="Nombre" maxlength="60" />
 				<div class="totem-row">
 					<NcTextField
 						v-model="form.prefix"

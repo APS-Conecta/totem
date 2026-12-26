@@ -143,7 +143,7 @@ describe('ServiciosView form', () => {
 		const wrapper = await mountView()
 		await openNew(wrapper)
 
-		expect(field(wrapper, 'Nombre').maxLength).toBe(28)
+		expect(field(wrapper, 'Nombre').maxLength).toBe(60)
 		expect(field(wrapper, 'Prefijo').maxLength).toBe(4)
 		expect(field(wrapper, 'Cupo diario').type).toBe('number')
 		expect(field(wrapper, 'Abre').type).toBe('time')
@@ -166,7 +166,7 @@ describe('ServiciosView live card', () => {
 		await openNew(wrapper)
 
 		await wrapper.find('input[type="color"]').setValue('#1d5a8a')
-		await wrapper.find('input[maxlength="28"]').setValue('Vacunatorio')
+		await wrapper.find('input[maxlength="60"]').setValue('Vacunatorio')
 		await wrapper.find('input[maxlength="4"]').setValue('vac')
 		await wrapper.findAll('input[type="time"]').at(1).setValue('13:45')
 
@@ -256,7 +256,7 @@ describe('ServiciosView saving', () => {
 		admin.servicios.save.mockResolvedValue({ ...FARMACIA, id: 3 })
 		const wrapper = await mountView()
 		await openNew(wrapper)
-		await wrapper.find('input[maxlength="28"]').setValue('Vacunatorio')
+		await wrapper.find('input[maxlength="60"]').setValue('Vacunatorio')
 		await wrapper.find('input[maxlength="4"]').setValue('vac')
 		await wrapper.find('input[type="color"]').setValue('#1d5a8a')
 		admin.servicios.list.mockClear()
@@ -283,7 +283,7 @@ describe('ServiciosView saving', () => {
 		admin.servicios.save.mockResolvedValue(AZUL)
 		const wrapper = await mountView()
 		await openNew(wrapper)
-		await wrapper.find('input[maxlength="28"]').setValue('Sector Azul')
+		await wrapper.find('input[maxlength="60"]').setValue('Sector Azul')
 		await wrapper.find('input[maxlength="4"]').setValue('azu')
 		await field(wrapper, 'Es un sector').click()
 
