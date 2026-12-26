@@ -43,7 +43,7 @@
 
 			<div class="d-foot">
 				<span class="clock">{{ clock }}</span>
-				<span v-if="offline" class="d-offline">Sin conexión con el servidor. Reintentando…</span>
+				<span v-if="failure" class="d-failure">{{ failure }}</span>
 			</div>
 		</div>
 	</div>
@@ -64,7 +64,7 @@ const KEEP = 200
 
 const slug = loadState('totem', 'slug', '')
 const calls = ref([]) // every llamado of the Día the feed last named, oldest first
-const offline = ref(false)
+const failure = ref('') // why the last ask got no feed
 const pulse = ref(false)
 const clock = ref(timeNow())
 
@@ -140,9 +140,14 @@ function onData(data) {
 const polling = poll({
 	load: () => readFeed(slug, cursor),
 	onData,
-	onOffline: () => { offline.value = true },
+	// Only a 404 says that the address is of no pantalla; it can be created later, so the page keeps asking.
+	onError: (error) => {
+		failure.value = error.response?.status === 404
+			? 'Esta pantalla no existe. Revisa la dirección en Tótem, Pantallas.'
+			: 'Sin conexión con el servidor. Reintentando…'
+	},
 	onOnline: () => {
-		offline.value = false
+		failure.value = ''
 		reconnected = true
 	},
 	every: 2000,
@@ -199,7 +204,7 @@ onBeforeUnmount(() => {
 .d-row .sw { width: calc(18 * var(--k)); height: calc(60 * var(--k)); flex: none; }
 .d-row .b { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 400; font-size: calc(48 * var(--k)); color: var(--color-text-maxcontrast); }
 .d-foot { grid-column: 1 / -1; background: var(--color-background-dark); display: flex; align-items: center; justify-content: space-between; gap: calc(32 * var(--k)); padding: 0 calc(48 * var(--k)); font-size: calc(34 * var(--k)); color: var(--color-text-maxcontrast); min-width: 0; }
-.d-offline { color: var(--color-warning-text); white-space: nowrap; }
+.d-failure { color: var(--color-warning-text); line-height: 1.2; }
 @container scr (aspect-ratio <= 1) {
 	.display { --k: min(100cqw / 1080, 100cqh / 1920); grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 56fr) minmax(0, 44fr) calc(84 * var(--k)); }
 	.d-now { grid-row: 1; padding: 0 calc(56 * var(--k)); }
