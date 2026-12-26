@@ -45,8 +45,8 @@ async function mountTotem() {
 	return wrapper
 }
 
-/** What a button is called here: a servicio card by its name, any other by its text. */
-const called = (b) => (b.find('.name').exists() ? b.find('.name') : b).text()
+/** What a button is called here: a servicio card by its name, an answer by its accessible name, any other by its text. */
+const called = (b) => b.attributes('aria-label') ?? (b.find('.name').exists() ? b.find('.name') : b).text()
 const buttons = (wrapper) => wrapper.findAll('button').map(called)
 const button = (wrapper, text) => wrapper.findAll('button').find((b) => called(b) === text)
 const pastDoubleTap = () => vi.advanceTimersByTimeAsync(500)
@@ -344,22 +344,24 @@ describe('paging many servicios', () => {
 })
 
 describe('question screen', () => {
-	it('asks the one preferente question under the servicio band', async () => {
+	it('asks the one preferente question under the unidad\'s name', async () => {
 		const wrapper = await openQuestion()
 
-		expect(wrapper.text()).toContain('Farmacia')
+		expect(wrapper.find('h1').text()).toBe('Farmacia')
+		expect(wrapper.find('[aria-current="step"]').text()).toBe('Responde')
 		expect(wrapper.text()).toContain('¿Tienes 60 años o más, una discapacidad o cuidas a una persona con discapacidad?')
 		expect(buttons(wrapper)).toEqual(['‹ Volver', 'Sí', 'No'])
 		expect(wrapper.text()).not.toContain('Toca la unidad a la que vienes')
 		expect(issueTurno).not.toHaveBeenCalled()
 	})
 
-	it('colors the band with the servicio color and a readable text color', async () => {
+	it('says what each answer means, and shows three drawings with their words that a screen reader skips', async () => {
 		const wrapper = await openQuestion()
-		const band = wrapper.find('header')
 
-		expect(band.element.style.backgroundColor).toBe('rgb(27, 110, 194)')
-		expect(band.element.style.color).toBe('rgb(255, 255, 255)')
+		const answers = wrapper.findAll('.t-choices button')
+		expect(answers.map((b) => document.getElementById(b.attributes('aria-describedby')).textContent.trim())).toEqual(['Atención preferente', 'Atención general'])
+		expect(wrapper.findAll('.t-why li').map((li) => li.text())).toEqual(['60 años o más', 'Discapacidad', 'Cuidas a alguien'])
+		expect(wrapper.findAll('.t-why li > [aria-hidden="true"] svg')).toHaveLength(3)
 	})
 
 	it('goes back to the home screen with "‹ Volver"', async () => {
@@ -651,7 +653,7 @@ describe('when the server refuses the turno', () => {
 		const alert = wrapper.find('[role="alert"]')
 
 		expect(alert.text()).toContain('Hoy ya no quedan turnos para Farmacia.')
-		expect(wrapper.text()).toContain('Farmacia') // still under the servicio band
+		expect(wrapper.text()).toContain('Farmacia') // still under the unidad's name
 		expect(window.print).not.toHaveBeenCalled()
 		expect(wrapper.text()).not.toContain('Sin conexión')
 

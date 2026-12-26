@@ -8,7 +8,7 @@
 // (with its chip).
 
 const { test, expect } = require('@playwright/test')
-const { LIST, answerQuestion, call, callNew, callNext, freeServicio, issue, login, openQuestion, world } = require('./helpers')
+const { LIST, answerQuestion, call, callNew, callNext, freeServicio, issue, kiosk, login, openQuestion, world } = require('./helpers')
 
 const TOTEM_SIZES = [[1080, 1920], [720, 1280], [768, 1024], [1920, 1080], [1366, 768], [1024, 1024], [3840, 2160], [1280, 800], [800, 1280]]
 const DISPLAY_SIZES = [[1920, 1080], [1366, 768], [1024, 768], [2560, 1080], [1080, 1920], [800, 480], [3840, 2160]]
@@ -136,6 +136,55 @@ function share([k, largest]) {
 	}
 }
 
+// The drawings beside the question, each with its word.
+const REASONS = ['60 años o más', 'Discapacidad', 'Cuidas a alguien']
+
+/**
+ * How the question shares the screen with its drawings and its two answers: `wrong` names each thing out of its place,
+ * empty when none is. `k` is the totem's design pixel.
+ */
+function questionShare(k) {
+	const box = (el) => el.getBoundingClientRect()
+	const across = innerWidth > innerHeight
+	const wrong = []
+	const check = (holds, what) => holds || wrong.push(what)
+	const probe = document.querySelector('.t-page').appendChild(document.createElement('i'))
+	const theme = (name) => {
+		probe.style.color = `var(--color-${name})`
+		return getComputedStyle(probe).color
+	}
+	const asked = box(document.querySelector('.t-q'))
+	const reasons = [...document.querySelectorAll('.t-why li')]
+	const why = box(document.querySelector('.t-why'))
+	const buttons = [...document.querySelectorAll('.t-choices button')]
+	const [yes, no] = buttons.map(box)
+	const type = (el) => ['fontSize', 'borderTopWidth'].map((name) => getComputedStyle(el)[name]).join()
+
+	check(asked.top >= box(document.querySelector('.t-head')).bottom, 'the question under the header')
+	check(asked.bottom <= why.top, 'the drawings under the question')
+	for (const reason of reasons) {
+		const drawing = reason.querySelector('svg')
+		check(drawing && box(drawing).height >= 80 * k && box(drawing).bottom <= box(reason).bottom, `the drawing of ${reason.textContent}`)
+		check(reason.scrollHeight <= reason.clientHeight, `the word ${reason.textContent}`)
+	}
+	check(across ? yes.left >= Math.max(asked.right, why.right) : yes.top >= why.bottom, 'the answers')
+	check(yes.bottom <= no.top && Math.abs(yes.left - no.left) < 0.5, 'No under Sí')
+	check(Math.abs(yes.width - no.width) < 0.5 && Math.abs(yes.height - no.height) < 0.5, 'the size of the answers')
+	check(yes.height >= 250 * k, 'the height of the answers')
+	check(type(buttons[0]) === type(buttons[1]), 'the type of the answers')
+	check(innerHeight - no.bottom <= 60 * k, 'the space under the answers')
+	for (const [button, back, ink] of [[buttons[0], 'primary-element', 'primary-element-text'], [buttons[1], 'main-background', 'main-text']]) {
+		const style = getComputedStyle(button)
+		check(style.backgroundColor === theme(back) && style.color === theme(ink), `the colours of ${button.textContent}`)
+	}
+	for (const el of document.querySelectorAll('.t-root button *')) {
+		const says = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())
+		check(!says || getComputedStyle(el).fontWeight >= 700, `the weight of ${el.textContent.trim()}`)
+	}
+	probe.remove()
+	return wrong
+}
+
 test.describe('screens adapt to any size', () => {
 	test.setTimeout(240_000)
 	let page
@@ -216,8 +265,17 @@ test.describe('screens adapt to any size', () => {
 				expect(await patient.evaluate(audit, k), 'home').toEqual([])
 
 				await openQuestion(patient, w.servicio.name)
-				await expect(patient.getByRole('button', { name: answer, exact: true })).toBeVisible()
+				await expect(patient.getByRole('heading', { level: 1 })).toHaveText(w.servicio.name)
+				await expect(patient.locator('[aria-current=step]')).toHaveText('Responde')
+				await expect(patient.locator('.t-why li')).toHaveText(REASONS)
+				await expect(patient.locator('.t-why').getByRole('img'), 'drawings a screen reader meets').toHaveCount(0)
+				await expect(patient.getByRole('button', { name: 'Sí', exact: true })).toHaveAccessibleDescription('Atención preferente')
+				await expect(patient.getByRole('button', { name: 'No', exact: true })).toHaveAccessibleDescription('Atención general')
 				expect(await patient.evaluate(audit, k), 'question').toEqual([])
+				// Under the pointer an answer looks as it does at rest.
+				await patient.addStyleTag({ content: '.t-root * { transition: none !important; }' })
+				await patient.getByRole('button', { name: answer, exact: true }).hover()
+				expect(await patient.evaluate(questionShare, k), 'question').toEqual([])
 
 				await answerQuestion(patient, answer)
 				await expect(patient.getByText('Tu turno')).toBeVisible()
@@ -225,6 +283,17 @@ test.describe('screens adapt to any size', () => {
 			}
 		})
 	}
+
+	test('the question names a unidad of one long word inside the screen, beside «‹ Volver»', async ({ browser }) => {
+		const { patient, screen } = await kiosk(browser, '/apps/totem/totem')
+		await screen.route(LIST, (route) => route.fulfill({ json: [{ ...unidades(1)[0], name: 'WMWMWMWMWMWMWMWMWMWMWMWMWMWM' }] }))
+		await screen.reload()
+		await openQuestion(screen, 'WMWM')
+		await expect(screen.getByRole('heading', { level: 1 })).toHaveText('WMWMWMWMWMWMWMWMWMWMWMWMWMWM')
+		expect(await screen.evaluate(audit, designPixel(1080, 1920))).toEqual([])
+		expect(await screen.evaluate(questionShare, designPixel(1080, 1920))).toEqual([])
+		await patient.close()
+	})
 
 	for (const [width, height] of TOTEM_SIZES) {
 		test(`totem at ${width}x${height}: the cards of one to nine unidades fill the home screen`, async ({ browser }) => {
