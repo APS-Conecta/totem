@@ -46,4 +46,9 @@ class Servicio extends Entity {
 		$this->addType('active', 'boolean');
 		$this->addType('isSector', 'boolean');
 	}
+
+	/** Whether a patient may take a turno at this HH:MM: both the opening and the closing minute count as open. */
+	public function isOpenAt(string $time): bool {
+		return $time >= $this->opens && $time <= $this->closes;
+	}
 }
