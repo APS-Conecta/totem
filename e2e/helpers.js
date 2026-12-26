@@ -229,19 +229,66 @@ async function openDisplay(browser, w) {
 const chimes = (room) => room.evaluate(() => window.__chimes)
 
 /**
+ * A unidad is never deleted, only switched off: move the `name` or the `prefix` a spec asks for off whatever unidad
+ * of an earlier test or run holds it.
+ *
+ * @param page
+ * @param root0
+ * @param root0.name
+ * @param root0.prefix
+ */
+async function freeServicio(page, { name, prefix }) {
+	for (const s of await call(page, 'GET', '/apps/totem/servicios')) {
+		if (s.name === name || s.prefix === prefix) {
+			await call(page, 'PUT', `/apps/totem/servicios/${s.id}`, { ...s, name: `Previa ${s.id}`, prefix: nextPrefix(), active: false })
+		}
+	}
+}
+
+/**
+ * Issues a turno of `w`'s servicio.
+ *
+ * @param page
+ * @param w
+ * @param preferente
+ */
+const issue = (page, w, preferente) => call(page, 'POST', '/apps/totem/turnos', { servicioId: w.servicio.id, preferente })
+
+/**
+ * Calls the next turno at `w`'s box, free and with an issued turno; answers the called one.
+ * A turno still waiting when its Día ends is never called: the box then finds none, and a new one is issued.
+ *
+ * @param page
+ * @param w
+ * @param preferente the kind of the new turno
+ */
+async function callNext(page, w, preferente) {
+	const callUrl = `/apps/totem/console/${w.box.id}/call`
+	try {
+		return (await call(page, 'POST', callUrl)).current
+	} catch (error) {
+		if (!error.message.includes('No hay turnos en espera.')) {
+			throw error
+		}
+		await issue(page, w, preferente)
+		return (await call(page, 'POST', callUrl)).current
+	}
+}
+
+/**
  * Frees the box of its called turno, takes a new one and calls it; answers its label.
  *
  * @param page
  * @param w
+ * @param preferente
  */
-async function callNew(page, w) {
+async function callNew(page, w, preferente = false) {
 	const { current } = await call(page, 'GET', `/apps/totem/console/${w.box.id}/state`)
 	if (current?.estado === 'called') {
 		await call(page, 'POST', `/apps/totem/console/${w.box.id}/absent`)
 	}
-	const turno = await call(page, 'POST', '/apps/totem/turnos', { servicioId: w.servicio.id, preferente: false })
-	await call(page, 'POST', `/apps/totem/console/${w.box.id}/call`)
-	return turno.label
+	await issue(page, w, preferente)
+	return (await callNext(page, w, preferente)).label
 }
 
-module.exports = { FEED, answerQuestion, call, callNew, chimes, kiosk, launchSoundBlocked, login, nextPrefix, openDisplay, openQuestion, takeTurno, world }
+module.exports = { FEED, answerQuestion, call, callNew, callNext, chimes, freeServicio, issue, kiosk, launchSoundBlocked, login, nextPrefix, openDisplay, openQuestion, takeTurno, world }
