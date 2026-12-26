@@ -17,8 +17,11 @@ const PREFIX = 'WWWW'
 // 13 of the 14 characters a box name may hold.
 const BOX = 'Ventanilla 12'
 
-/** Problems on the current page, as short strings: empty means the layout holds. */
-function audit() {
+/** One design pixel of a totem this size: upright it is drawn at 1080x1920, across at 1920x1080. */
+const designPixel = (width, height) => (width > height ? Math.min(width / 1920, height / 1080) : Math.min(width / 1080, height / 1920))
+
+/** Problems on the current page, as short strings: empty means the layout holds. `k` is a totem's design pixel. */
+function audit(k) {
 	const bad = []
 	const W = window.innerWidth
 	const H = window.innerHeight
@@ -71,9 +74,7 @@ function audit() {
 		if (button.scrollHeight > button.clientHeight + 2) {
 			bad.push('clipped ' + button.textContent.trim().slice(0, 16))
 		}
-		// One design pixel of the totem, upright at 1080x1920 and across at 1920x1080.
-		const k = W > H ? Math.min(W / 1920, H / 1080) : Math.min(W / 1080, H / 1920)
-		if (button.closest('.totem') && button.getBoundingClientRect().height < 96 * k - 0.5) {
+		if (k && button.getBoundingClientRect().height < 96 * k - 0.5) {
 			bad.push('too low to touch ' + button.textContent.trim().slice(0, 16))
 		}
 	}
@@ -104,9 +105,8 @@ function unidades(n) {
 }
 
 /** How the cards share the home screen, and each name whose size is not the largest that fits it, up to `largest`. */
-function share(largest) {
+function share([k, largest]) {
 	const box = (el) => el.getBoundingClientRect()
-	const k = parseFloat(getComputedStyle(document.querySelector('.t-head h1')).fontSize) / (innerWidth > innerHeight ? 68 : 88)
 	const cards = [...document.querySelectorAll('.t-card')]
 	const top = Math.min(...cards.map((card) => box(card).top))
 	const bottom = Math.max(...cards.map((card) => box(card).bottom))
@@ -203,6 +203,7 @@ test.describe('screens adapt to any size', () => {
 
 	for (const [width, height] of TOTEM_SIZES) {
 		test(`totem at ${width}x${height}: home, question and ticket`, async ({ browser }) => {
+			const k = designPixel(width, height)
 			const patient = await (await browser.newContext({ locale: 'es-CL', viewport: { width, height } })).newPage()
 			await patient.addInitScript(() => {
 				window.print = () => {}
@@ -212,21 +213,22 @@ test.describe('screens adapt to any size', () => {
 			for (const answer of ['No', 'Sí']) {
 				await patient.goto('/apps/totem/totem')
 				await expect(card).toBeVisible()
-				expect(await patient.evaluate(audit), 'home').toEqual([])
+				expect(await patient.evaluate(audit, k), 'home').toEqual([])
 
 				await openQuestion(patient, w.servicio.name)
 				await expect(patient.getByRole('button', { name: answer, exact: true })).toBeVisible()
-				expect(await patient.evaluate(audit), 'question').toEqual([])
+				expect(await patient.evaluate(audit, k), 'question').toEqual([])
 
 				await answerQuestion(patient, answer)
 				await expect(patient.getByText('Tu turno')).toBeVisible()
-				expect(await patient.evaluate(audit), `ticket after ${answer}`).toEqual([])
+				expect(await patient.evaluate(audit, k), `ticket after ${answer}`).toEqual([])
 			}
 		})
 	}
 
 	for (const [width, height] of TOTEM_SIZES) {
 		test(`totem at ${width}x${height}: the cards of one to nine unidades fill the home screen`, async ({ browser }) => {
+			const k = designPixel(width, height)
 			const context = await browser.newContext({ locale: 'es-CL', viewport: { width, height } })
 			const patient = await context.newPage()
 			let listed
@@ -237,9 +239,9 @@ test.describe('screens adapt to any size', () => {
 				await patient.goto('/apps/totem/totem')
 				await expect(patient.locator('.t-card')).toHaveCount(onPage)
 				await expect(patient.getByText('Página 1 de 2')).toHaveCount(listed > 6 ? 1 : 0)
-				expect(await patient.evaluate(audit), `${listed} unidades`).toEqual([])
+				expect(await patient.evaluate(audit, k), `${listed} unidades`).toEqual([])
 
-				const { margins, covered, ...rest } = await patient.evaluate(share, largest)
+				const { margins, covered, ...rest } = await patient.evaluate(share, [k, largest])
 				expect(rest, `${listed} unidades`).toEqual({ rows, thin: [], wrong: [] })
 				expect(Math.min(...margins), `${listed} unidades`).toBeGreaterThan(0)
 				expect(Math.max(...margins), `${listed} unidades`).toBeLessThanOrEqual(60)
@@ -269,7 +271,7 @@ test.describe('screens adapt to any size', () => {
 				}))
 			})
 		})
-		await patient.goto('/apps/totem/totem')
+		await patient.goto('/apps/totem/totem', { waitUntil: 'domcontentloaded' }) // the page's load waits for the font
 		const name = patient.locator('.t-card .name').first()
 		await expect(name).toBeVisible()
 		const size = () => name.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
@@ -277,7 +279,7 @@ test.describe('screens adapt to any size', () => {
 
 		release()
 		await expect.poll(size).toBeLessThan(before)
-		expect((await patient.evaluate(share, ACROSS[6][1])).wrong).toEqual([])
+		expect((await patient.evaluate(share, [1, ACROSS[6][1]])).wrong).toEqual([])
 		await context.close()
 	})
 

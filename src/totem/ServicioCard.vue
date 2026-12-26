@@ -49,10 +49,10 @@ defineProps({
 .button-vue.t-card.t-card:disabled { background: var(--color-background-dark); box-shadow: none; filter: none; opacity: 1; }
 /* The card lays its parts out itself, not NcButton's wrappers. */
 .button-vue.t-card :is(.button-vue__wrapper, .button-vue__text) { display: contents; }
-.t-card .pre { flex: none; display: flex; width: calc(var(--block) * var(--k)); background: var(--color-background-darker); font-weight: 900; text-align: center; white-space: nowrap; }
-.t-card .pre .room { margin: calc(16 * var(--k)); }
+.t-card .pre { flex: none; display: flex; width: calc(var(--block) * var(--k)); background: var(--color-background-darker); font-weight: 900; text-align: center; }
+.t-card .pre .room { margin: calc(16 * var(--k)); white-space: nowrap; }
 .t-card .pre .room > span { font-size: calc(min(var(--f), var(--pre)) * var(--k)); }
-.t-card .room { flex: 1; min-width: 0; margin: calc(20 * var(--k)) calc(40 * var(--k)); display: flex; flex-direction: column; justify-content: center; }
+.t-card .room { flex: 1; white-space: normal; min-width: 0; margin: calc(20 * var(--k)) calc(40 * var(--k)); display: flex; flex-direction: column; justify-content: center; }
 .t-card .name { display: block; font-size: calc(min(var(--f), var(--name)) * var(--k)); font-weight: 700; text-wrap: balance; }
 .t-card .facts { display: flex; flex-wrap: wrap; gap: 0 calc(26 * var(--k)); margin-top: calc(12 * var(--k)); font-size: calc(var(--facts) * var(--k)); font-weight: 600; color: var(--color-text-maxcontrast); }
 .t-card .hours { display: flex; align-items: center; gap: calc(12 * var(--k)); color: var(--color-main-text); }

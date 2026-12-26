@@ -109,31 +109,29 @@ test('the display calls a turno in the theme\'s colours and fonts, on the unidad
 	}
 })
 
-/**
- * The colours at a screen's lower and upper left corners, the lower one's darkest channel, and the colour the browser
- * itself paints a page with no background in.
- */
+/** The colours at a screen's upper and lower left corners, and the one the browser itself paints a page with no background in. */
 async function coloursAt(page) {
-	const { canvas, text, bottom } = await page.evaluate(() => {
+	const { canvas, texts, height } = await page.evaluate(() => {
 		const probe = document.body.appendChild(document.createElement('div'))
 		probe.style.backgroundColor = 'Canvas'
 		const colours = {
 			canvas: getComputedStyle(probe).backgroundColor,
-			text: getComputedStyle(document.elementFromPoint(5, innerHeight - 5)).color,
-			bottom: innerHeight - 5,
+			texts: [5, innerHeight - 5].map((y) => getComputedStyle(document.elementFromPoint(5, y)).color),
+			height: innerHeight,
 		}
 		probe.remove()
 		return colours
 	})
-	const background = await backgroundAt(page, 5, bottom)
-	const darkest = await page.evaluate((colour) => {
-		const pixel = new OffscreenCanvas(1, 1).getContext('2d')
-		pixel.fillStyle = colour
-		pixel.fillRect(0, 0, 1, 1)
-		return Math.min(...pixel.getImageData(0, 0, 1, 1).data)
-	}, background)
-	return { canvas, text, background, darkest, top: await backgroundAt(page, 5, 5) }
+	return { canvas, texts, top: await backgroundAt(page, 5, 5), bottom: await backgroundAt(page, 5, height - 5) }
 }
+
+/** The darkest channel, 0 to 255, of `colour` as the browser paints it. */
+const darkest = (page, colour) => page.evaluate((css) => {
+	const pixel = new OffscreenCanvas(1, 1).getContext('2d')
+	pixel.fillStyle = css
+	pixel.fillRect(0, 0, 1, 1)
+	return Math.min(...pixel.getImageData(0, 0, 1, 1).data)
+}, colour)
 
 /** What a device set to `colorScheme` shows at `path`: `before` the app's script runs and `after` the app has mounted. */
 async function look(browser, path, colorScheme) {
@@ -166,18 +164,17 @@ async function look(browser, path, colorScheme) {
 
 const WHITE = 'rgb(255, 255, 255)'
 
-// The kiosk's white cards lie on a tint of the theme's colour, near white; the display is white. `least` is how light
-// the page is at its darkest channel, of 255.
-for (const [name, path, least] of [
-	['the default kiosk', () => '/apps/totem/totem', 240],
-	['a kiosk with an address', () => `/apps/totem/totem/${totem.slug}`, 240],
-	['the display', () => `/apps/totem/display/${w.screen.slug}`, 255],
+// The kiosk is the theme's colour at the top, its header, and near white at the bottom; the display is white at the top.
+for (const [name, path, corner, least] of [
+	['the default kiosk', () => '/apps/totem/totem', 'bottom', 240],
+	['a kiosk with an address', () => `/apps/totem/totem/${totem.slug}`, 'bottom', 240],
+	['the display', () => `/apps/totem/display/${w.screen.slug}`, 'top', 255],
 ]) {
-	test(`${name} is as light on a device in dark mode as on one in light mode`, async ({ browser }) => {
+	test(`${name} is as light on a device in dark mode as on one in light mode`, async ({ browser, page }) => {
 		const dark = await look(browser, path(), 'dark')
 		expect(dark.after.canvas).toBe(WHITE)
-		expect(dark.after.darkest).toBeGreaterThanOrEqual(least)
-		expect(dark.before).toMatchObject({ canvas: WHITE, background: WHITE })
+		expect(await darkest(page, dark.after[corner])).toBeGreaterThanOrEqual(least)
+		expect(dark.before).toMatchObject({ canvas: WHITE, top: WHITE, bottom: WHITE })
 
 		expect(dark).toEqual(await look(browser, path(), 'light'))
 	})
