@@ -4,15 +4,17 @@
 // llamado made meanwhile. It shows them all but plays one Aviso, for the newest; later answers
 // announce each new llamado. The outage is the page's own feed requests failing (page.route), the
 // llamados are made through the console API, and the Avisos are counted as chimes (openDisplay).
+// The address of no Pantalla is no outage (#230): its own test is the last one.
 //
 // The Pantalla has sound but no voice, so an Aviso is the chime alone. The announcer rings a queued
 // chime 2.4 s after the one before it (the chime's 2.2 s plus 200 ms), so a count still unchanged
 // after AVISO_GAP_MS has no Aviso waiting behind it.
 
 const { test, expect } = require('@playwright/test')
-const { FEED, callNew, chimes, launchSoundBlocked, login, openDisplay, world } = require('./helpers')
+const { FEED, call, callNew, chimes, launchSoundBlocked, login, openDisplay, world } = require('./helpers')
 
 const OFFLINE = 'Sin conexión con el servidor. Reintentando…'
+const MISSING = 'Esta pantalla no existe. Revisa la dirección en Tótem, Pantallas.'
 const AVISO_GAP_MS = 3_000
 // poll's backoff doubles from 2 s while the feed fails, so the answer after an outage can take a while.
 const BACK_ONLINE = { timeout: 20_000 }
@@ -49,6 +51,7 @@ test.describe('the Pantalla after a feed outage', () => {
 		await expect(card).toContainText(before)
 
 		await cutFeed(room)
+		await expect(card).toContainText(before)
 		const missed = [await callNew(page, w), await callNew(page, w), await callNew(page, w)]
 		await restoreFeed(room)
 
@@ -103,4 +106,34 @@ test.describe('the Pantalla after a feed outage', () => {
 			await blocked.close()
 		}
 	})
+})
+
+test('the address of no Pantalla says so, and shows the Pantalla created there without a reload', async ({ browser, page }) => {
+	await login(page)
+	const w = await world(page)
+	const { name, slug, servicioIds, volume, voice } = w.screen
+	const create = () => call(page, 'POST', '/apps/totem/pantallas', { name, servicioIds, volume, voice })
+	const remove = (id) => call(page, 'DELETE', `/apps/totem/pantallas/${id}`)
+	let created
+	try {
+		await remove(w.screen.id)
+		const room = await openDisplay(browser, w)
+		const notice = room.getByText(MISSING)
+		for (const [width, height] of [[1080, 1920], [1920, 1080]]) {
+			await room.setViewportSize({ width, height })
+			await expect(notice).toBeInViewport({ ratio: 1 })
+		}
+		await expect(room.getByText('Sin conexión')).toHaveCount(0)
+
+		created = await create()
+		expect(created.slug).toBe(slug)
+		const called = await callNew(page, w)
+		await expect(room.getByRole('status')).toContainText(called, BACK_ONLINE)
+		await expect(notice).toBeHidden()
+	} finally {
+		if (created) {
+			await remove(created.id)
+		}
+		await w.cleanup()
+	}
 })

@@ -28,6 +28,9 @@ function llamado(id, label, box = 'Box 2', extra = {}) {
 		...extra,
 	}
 }
+const MISSING = 'Esta pantalla no existe. Revisa la dirección en Tótem, Pantallas.'
+const OFFLINE = 'Sin conexión con el servidor. Reintentando…'
+const refusal = (status) => Object.assign(new Error('refused'), { response: { status } })
 const feed = (llamados, cursor = llamados.at(-1)?.id ?? 0, day = DAY) => ({ pantalla, day, llamados, cursor })
 
 async function open(first) {
@@ -184,13 +187,45 @@ describe('DisplayView', () => {
 		await vi.advanceTimersByTimeAsync(2000)
 		await flushPromises()
 
-		expect(wrapper.text()).toContain('Sin conexión con el servidor. Reintentando…')
+		expect(wrapper.text()).toContain(OFFLINE)
 		expect(wrapper.get('[role="status"]').text()).toContain('FAR-P-012')
 
 		readFeed.mockResolvedValueOnce(feed([], 1))
 		await vi.advanceTimersByTimeAsync(4000)
 		await flushPromises()
 		expect(wrapper.text()).not.toContain('Sin conexión')
+	})
+
+	it('says that the pantalla does not exist when the feed answers 404, and shows it once it is created', async () => {
+		readFeed.mockRejectedValueOnce(refusal(404))
+		const wrapper = mount(DisplayView)
+		await flushPromises()
+		expect(wrapper.get('.d-foot').text()).toContain(MISSING)
+		expect(wrapper.text()).not.toContain('Sin conexión')
+
+		readFeed.mockResolvedValueOnce(feed([llamado(1, 'FAR-P-012')]))
+		await vi.advanceTimersByTimeAsync(4000)
+		await flushPromises()
+		expect(wrapper.get('[role="status"]').text()).toContain('FAR-P-012')
+		expect(wrapper.text()).not.toContain(MISSING)
+	})
+
+	it('says what the last ask met when the cause changes while the feed fails', async () => {
+		const wrapper = await open(feed([llamado(1, 'FAR-P-012')]))
+		let wait = 2000
+		for (const [error, notice, other] of [
+			[refusal(500), OFFLINE, MISSING],
+			[refusal(404), MISSING, OFFLINE],
+			[new Error('down'), OFFLINE, MISSING],
+		]) {
+			readFeed.mockRejectedValueOnce(error)
+			await vi.advanceTimersByTimeAsync(wait)
+			await flushPromises()
+			wait *= 2
+			expect(wrapper.get('.d-foot').text()).toContain(notice)
+			expect(wrapper.text()).not.toContain(other)
+			expect(wrapper.get('[role="status"]').text()).toContain('FAR-P-012')
+		}
 	})
 
 	it('starts over when the feed names a new Día: no current call, no earlier calls, nothing announced', async () => {
