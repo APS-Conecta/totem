@@ -4,17 +4,9 @@
 // middle and the sidebar on the right. Names carry the run's id so nothing collides with an earlier run.
 
 const { test, expect } = require('@playwright/test')
-const { call, callNew, chooseVentanilla, issue, login, nextPrefix, tileOf, world } = require('./helpers')
+const { SECTIONS, call, callNew, chooseVentanilla, issue, login, menu, nextPrefix, tileOf, world } = require('./helpers')
 
-const SECTIONS = [
-	{ link: 'Atender', path: '/apps/totem/box', title: 'Elige tu ventanilla' },
-	{ link: 'Estadísticas', path: '/apps/totem/estadisticas', title: 'Estadísticas' },
-	{ link: 'Unidades y ventanillas', path: '/apps/totem/admin#servicios', title: 'Unidades y ventanillas' },
-	{ link: 'Pantallas', path: '/apps/totem/admin#pantallas', title: 'Pantallas' },
-	{ link: 'Tótems', path: '/apps/totem/admin#totems', title: 'Tótems' },
-]
 const here = (page) => new URL(page.url()).pathname + new URL(page.url()).hash
-const menu = (page) => page.getByRole('navigation', { name: 'Tótem' })
 
 const ACCOUNTS = '/ocs/v2.php/cloud/users'
 const AS_ADMIN = { 'OCS-APIRequest': 'true', Authorization: 'Basic ' + Buffer.from('admin:admin').toString('base64') }
