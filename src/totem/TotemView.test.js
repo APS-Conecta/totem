@@ -222,7 +222,7 @@ describe('keeping the servicios fresh', () => {
 })
 
 describe('home header', () => {
-	it('is a plain div: Nextcloud\'s core CSS pins every <footer> element to the bottom of the window, out of the layout', async () => {
+	it('uses no <footer> element: Nextcloud\'s core CSS pins every one to the bottom of the window, out of the layout', async () => {
 		const wrapper = await mountTotem()
 		expect(wrapper.element.querySelector('footer')).toBeNull()
 	})
