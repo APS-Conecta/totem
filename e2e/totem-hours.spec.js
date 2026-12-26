@@ -89,15 +89,15 @@ test('on a full page of closed unidades each name, prefix, lock and hours fit th
 		await expect(screen.locator('.t-card .hours')).toHaveText(Array(6).fill(HOURS))
 		for (const [width, height] of [[1080, 1920], [720, 1280], [768, 1024], [800, 1280], [1920, 1080], [1366, 768], [1280, 800], [1024, 1024]]) {
 			await screen.setViewportSize({ width, height })
-			const fit = await screen.locator('.t-card').evaluateAll((cards) => cards.map((el) => {
+			// The page fits each text to its card's new size when it draws its next frame (src/totem/fit.js).
+			await expect.poll(() => screen.locator('.t-card').evaluateAll((cards) => cards.map((el) => {
 				const box = el.getBoundingClientRect()
 				const parts = [...el.querySelectorAll('.name, .pre, .lock-icon, .hours')]
 				return parts.length === 4 && parts.every((part) => {
 					const r = part.getBoundingClientRect()
 					return r.left >= box.left && r.right <= box.right && r.top >= box.top && r.bottom <= box.bottom && part.scrollWidth <= part.clientWidth + 2
 				})
-			}))
-			expect(fit, `${width}x${height}`).toEqual(Array(6).fill(true))
+			})), `${width}x${height}`).toEqual(Array(6).fill(true))
 		}
 	} finally {
 		await patient.close()
