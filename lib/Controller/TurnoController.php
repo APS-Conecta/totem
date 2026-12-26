@@ -9,6 +9,7 @@ namespace OCA\Totem\Controller;
 use APS\Common\Refuses;
 use OCA\Totem\AppInfo\Application;
 use OCA\Totem\Service\ServicioService;
+use OCA\Totem\Service\Today;
 use OCA\Totem\Service\TotemService;
 use OCA\Totem\Service\TurnoService;
 use OCP\AppFramework\Controller;
@@ -32,6 +33,7 @@ class TurnoController extends Controller {
 		private TurnoService $turnos,
 		private ServicioService $servicios,
 		private TotemService $totems,
+		private Today $today,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
@@ -53,6 +55,6 @@ class TurnoController extends Controller {
 			return $this->missing('Este tótem ya no existe.');
 		}
 
-		return new JSONResponse($this->servicios->forTotem($only));
+		return new JSONResponse($this->servicios->forTotem($this->today->time(), $only));
 	}
 }

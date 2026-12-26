@@ -28,17 +28,26 @@ class ServicioService {
 	}
 
 	/**
-	 * What the totem may offer a patient: the active servicios, and only what a button needs. A totem that
+	 * What the totem shows a patient: the active servicios, and only what a button needs. A totem that
 	 * lists unidades offers just those (`$onlyIds`); none listed means all.
 	 *
+	 * @param string $time HH:MM on the server's clock ({@see Today::time()}), which decides `isOpen`
 	 * @param list<int> $onlyIds
-	 * @return list<array{id: int, name: string, prefix: string, color: string}>
+	 * @return list<array{id: int, name: string, prefix: string, color: string, opens: string, closes: string, isOpen: bool}>
 	 */
-	public function forTotem(array $onlyIds = []): array {
+	public function forTotem(string $time, array $onlyIds = []): array {
 		$offered = [];
 		foreach ($this->servicios->findAll() as $s) {
 			if ($s->getActive() && ($onlyIds === [] || in_array((int)$s->getId(), $onlyIds, true))) {
-				$offered[] = ['id' => (int)$s->getId(), 'name' => $s->getName(), 'prefix' => $s->getPrefix(), 'color' => $s->getColor()];
+				$offered[] = [
+					'id' => (int)$s->getId(),
+					'name' => $s->getName(),
+					'prefix' => $s->getPrefix(),
+					'color' => $s->getColor(),
+					'opens' => $s->getOpens(),
+					'closes' => $s->getCloses(),
+					'isOpen' => $s->isOpenAt($time),
+				];
 			}
 		}
 

@@ -9,16 +9,25 @@ namespace OCA\Totem\Tests\Unit\Controller;
 use OCA\Totem\Controller\TurnoController;
 use OCA\Totem\Exception\Refused;
 use OCA\Totem\Service\ServicioService;
+use OCA\Totem\Service\Today;
 use OCA\Totem\Service\TotemService;
 use OCA\Totem\Service\TurnoService;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Http;
 
 class TurnoControllerTest extends ControllerTestCase {
+	/** The server's clock, at 10:00. */
+	private function clock(): Today {
+		$today = $this->createStub(Today::class);
+		$today->method('time')->willReturn('10:00');
+
+		return $today;
+	}
+
 	public function testItIssuesATurnoAndAnswersItsLabel(): void {
 		$turnos = $this->createMock(TurnoService::class);
 		$turnos->expects($this->once())->method('issue')->with(3, true)->willReturn(['id' => 1, 'label' => 'FAR-P-001', 'servicio' => 'Farmacia', 'preferente' => true]);
-		$controller = new TurnoController($this->request(), $turnos, $this->createMock(ServicioService::class), $this->createMock(TotemService::class));
+		$controller = new TurnoController($this->request(), $turnos, $this->createMock(ServicioService::class), $this->createMock(TotemService::class), $this->clock());
 
 		$response = $controller->create(3, true);
 
@@ -29,7 +38,7 @@ class TurnoControllerTest extends ControllerTestCase {
 	public function testTheTotemTheTicketIsTakenAtTravelsToTheService(): void {
 		$turnos = $this->createMock(TurnoService::class);
 		$turnos->expects($this->once())->method('issue')->with(3, false, 'sala')->willReturn(['id' => 1, 'label' => 'FAR-G-001', 'servicio' => 'Farmacia', 'preferente' => false, 'printed' => true]);
-		$controller = new TurnoController($this->request(), $turnos, $this->createMock(ServicioService::class), $this->createMock(TotemService::class));
+		$controller = new TurnoController($this->request(), $turnos, $this->createMock(ServicioService::class), $this->createMock(TotemService::class), $this->clock());
 
 		$this->assertTrue($controller->create(3, false, 'sala')->getData()['printed']);
 	}
@@ -37,7 +46,7 @@ class TurnoControllerTest extends ControllerTestCase {
 	public function testARefusalIsA422WithItsSentence(): void {
 		$turnos = $this->createMock(TurnoService::class);
 		$turnos->method('issue')->willThrowException(new Refused('Farmacia atiende de 07:30 a 16:30.'));
-		$controller = new TurnoController($this->request(), $turnos, $this->createMock(ServicioService::class), $this->createMock(TotemService::class));
+		$controller = new TurnoController($this->request(), $turnos, $this->createMock(ServicioService::class), $this->createMock(TotemService::class), $this->clock());
 
 		$response = $controller->create(3, true);
 
@@ -48,7 +57,7 @@ class TurnoControllerTest extends ControllerTestCase {
 	public function testAnUnknownServicioIsA404(): void {
 		$turnos = $this->createMock(TurnoService::class);
 		$turnos->method('issue')->willThrowException(new DoesNotExistException('x'));
-		$controller = new TurnoController($this->request(), $turnos, $this->createMock(ServicioService::class), $this->createMock(TotemService::class));
+		$controller = new TurnoController($this->request(), $turnos, $this->createMock(ServicioService::class), $this->createMock(TotemService::class), $this->clock());
 
 		$this->assertSame(Http::STATUS_NOT_FOUND, $controller->create(99, false)->getStatus());
 	}
@@ -56,7 +65,7 @@ class TurnoControllerTest extends ControllerTestCase {
 	public function testTheTotemListsTheServiciosItMayOffer(): void {
 		$servicios = $this->createMock(ServicioService::class);
 		$servicios->method('forTotem')->willReturn([['id' => 1, 'name' => 'Farmacia', 'prefix' => 'FAR', 'color' => '#0b6e69']]);
-		$controller = new TurnoController($this->request(), $this->createMock(TurnoService::class), $servicios, $this->createMock(TotemService::class));
+		$controller = new TurnoController($this->request(), $this->createMock(TurnoService::class), $servicios, $this->createMock(TotemService::class), $this->clock());
 
 		$this->assertSame('Farmacia', $controller->servicios()->getData()[0]['name']);
 	}
@@ -65,16 +74,16 @@ class TurnoControllerTest extends ControllerTestCase {
 		$totems = $this->createMock(TotemService::class);
 		$totems->expects($this->once())->method('offeredBy')->with('sala')->willReturn([1]);
 		$servicios = $this->createMock(ServicioService::class);
-		$servicios->expects($this->once())->method('forTotem')->with([1])->willReturn([['id' => 1, 'name' => 'Farmacia', 'prefix' => 'FAR', 'color' => '#0b6e69']]);
-		$controller = new TurnoController($this->request(), $this->createMock(TurnoService::class), $servicios, $totems);
+		$servicios->expects($this->once())->method('forTotem')->with('10:00', [1])->willReturn([['id' => 1, 'name' => 'Farmacia', 'prefix' => 'FAR', 'color' => '#0b6e69']]);
+		$controller = new TurnoController($this->request(), $this->createMock(TurnoService::class), $servicios, $totems, $this->clock());
 
 		$this->assertSame('Farmacia', $controller->servicios('sala')->getData()[0]['name']);
 	}
 
 	public function testTheDefaultKioskIsOfferedEveryActiveUnidad(): void {
 		$servicios = $this->createMock(ServicioService::class);
-		$servicios->expects($this->once())->method('forTotem')->with([])->willReturn([]);
-		$controller = new TurnoController($this->request(), $this->createMock(TurnoService::class), $servicios, $this->createMock(TotemService::class));
+		$servicios->expects($this->once())->method('forTotem')->with('10:00', [])->willReturn([]);
+		$controller = new TurnoController($this->request(), $this->createMock(TurnoService::class), $servicios, $this->createMock(TotemService::class), $this->clock());
 
 		$controller->servicios();
 	}
@@ -82,7 +91,7 @@ class TurnoControllerTest extends ControllerTestCase {
 	public function testAnUnknownTotemIsA404WithASentence(): void {
 		$totems = $this->createMock(TotemService::class);
 		$totems->method('offeredBy')->willThrowException(new DoesNotExistException('x'));
-		$controller = new TurnoController($this->request(), $this->createMock(TurnoService::class), $this->createMock(ServicioService::class), $totems);
+		$controller = new TurnoController($this->request(), $this->createMock(TurnoService::class), $this->createMock(ServicioService::class), $totems, $this->clock());
 
 		$response = $controller->servicios('borrado');
 
