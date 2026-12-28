@@ -144,7 +144,19 @@
 						v-if="others.length"
 						v-model="box.helps"
 						legend="También atiende"
-						:servicios="others" />
+						:servicios="others"
+						@update:modelValue="box.own = $event.includes(box.own) ? box.own : null" />
+					<label v-if="box.helps.length" class="totem-label">
+						<span>Pertenece a</span>
+						<select v-model="box.own" class="totem-input">
+							<option :value="null">
+								{{ sidebarName }}
+							</option>
+							<option v-for="servicio in others.filter(({ id }) => box.helps.includes(id))" :key="servicio.id" :value="servicio.id">
+								{{ servicio.name }}
+							</option>
+						</select>
+					</label>
 					<ConfirmDelete
 						label="Eliminar ventanilla"
 						:question="`¿Eliminar ${savedName(box)}?`"
@@ -189,11 +201,12 @@ const blankForm = () => ({ id: null, name: '', prefix: '', dailyQuota: '', opens
 
 let drafts = 0
 /**
- * A box as the form holds it: `helps` are the servicios after its own, `key` names it until it has an id.
+ * A box as the form holds it: `helps` are the servicios after its own, `own` is the one of them it is given to (null:
+ * it stays in the open one), `key` names it until it has an id.
  *
  * @param box
  */
-const boxForm = ({ id, name, servicioIds }) => ({ key: id ?? `new-${++drafts}`, id, name, helps: servicioIds.slice(1) })
+const boxForm = ({ id, name, servicioIds }) => ({ key: id ?? `new-${++drafts}`, id, name, own: null, helps: servicioIds.slice(1) })
 
 /**
  * "Ventanilla" and the lowest number no name of `boxes` holds.
@@ -315,7 +328,7 @@ export default {
 					if (!form.boxes.includes(box)) {
 						continue
 					}
-					const servicioIds = [id, ...box.helps]
+					const servicioIds = [...new Set([box.own ?? id, id, ...box.helps])]
 					const stored = this.boxes.find((candidate) => candidate.id === box.id)
 					if (stored?.name === box.name && String(stored.servicioIds) === String(servicioIds)) {
 						continue

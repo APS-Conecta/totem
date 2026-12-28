@@ -4,7 +4,7 @@
 // middle and the sidebar on the right. Names carry the run's id so nothing collides with an earlier run.
 
 const { test, expect } = require('@playwright/test')
-const { SECTIONS, call, callNew, chooseVentanilla, closeEditor, issue, login, menu, nextPrefix, tileOf, world } = require('./helpers')
+const { SECTIONS, call, callNew, chooseVentanilla, closeEditor, issue, login, menu, nextPrefix, openUnidad, saveUnidad, sidebarOf, tileOf, ventanilla, world } = require('./helpers')
 
 const here = (page) => new URL(page.url()).pathname + new URL(page.url()).hash
 
@@ -172,11 +172,7 @@ test.describe('configuration in the sidebar', () => {
 
 test.describe('a unidad and its ventanillas', () => {
 	const BOXES = /\/apps\/totem\/boxes$/
-	const sidebarOf = (page) => page.getByRole('complementary')
-	const openUnidad = (page, name) => tileOf(page, name).getByRole('button', { name: `Editar ${name}` }).click()
 	const namesIn = (page) => sidebarOf(page).getByLabel('Nombre de la ventanilla')
-	const ventanilla = (page, name) => sidebarOf(page).getByRole('group', { name, exact: true })
-	const save = (page) => sidebarOf(page).getByRole('button', { name: 'Guardar unidad' }).click()
 	const boxesOf = async (page, servicioId) => (await call(page, 'GET', '/apps/totem/boxes')).filter((box) => box.servicioIds[0] === servicioId)
 
 	/** Opens a new unidad with this name and prefix, and the two ventanillas the editor proposes; saves nothing. */
@@ -208,7 +204,7 @@ test.describe('a unidad and its ventanillas', () => {
 			await fillNew(page, name, prefix)
 			await expect(ventanilla(page, 'Ventanilla 1')).toBeVisible()
 			await expect(ventanilla(page, 'Ventanilla 2')).toBeVisible()
-			await save(page)
+			await saveUnidad(page)
 
 			await expect(sidebarOf(page).getByText('Guardado.')).toBeVisible()
 			await expect(tileOf(page, name).getByRole('listitem')).toHaveText(['Ventanilla 1', 'Ventanilla 2'])
@@ -246,7 +242,7 @@ test.describe('a unidad and its ventanillas', () => {
 			const help = ventanilla(page, own.box.name).getByRole('group', { name: 'También atiende' })
 			await expect(help.getByText(own.servicio.name, { exact: true })).toHaveCount(0)
 			await help.getByText(helped.servicio.name, { exact: true }).click()
-			await save(page)
+			await saveUnidad(page)
 
 			await expect(sidebarOf(page).getByText('Guardado.')).toBeVisible()
 			await expect(tileOf(page, own.servicio.name).getByRole('listitem')).toHaveText(new RegExp(`${own.box.name}\\s*También ${helped.servicio.name}`))
@@ -285,13 +281,13 @@ test.describe('a unidad and its ventanillas', () => {
 		try {
 			await fillNew(page, name, prefix)
 			await ventanilla(page, 'Ventanilla 2').getByLabel('Nombre de la ventanilla').fill('ventanilla 1')
-			await save(page)
+			await saveUnidad(page)
 
 			await expect(sidebarOf(page).getByRole('alert')).toHaveText('Ya existe una ventanilla con ese nombre.')
 			await expect(sidebarOf(page).getByText('Guardado.')).toHaveCount(0)
 			await expect(namesIn(page)).toHaveCount(2)
 			await ventanilla(page, 'ventanilla 1').getByLabel('Nombre de la ventanilla').fill('Preferente')
-			await save(page)
+			await saveUnidad(page)
 
 			await expect(sidebarOf(page).getByText('Guardado.')).toBeVisible()
 			await expect(tileOf(page, name).getByRole('listitem')).toHaveText(['Preferente', 'Ventanilla 1'])
