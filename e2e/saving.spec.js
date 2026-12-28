@@ -52,9 +52,11 @@ const refuse = refuseWith(TAKEN)
 const disconnect = (route) => route.abort()
 const answerGone = (route) => route.fulfill({ status: 404 })
 
-const pressDelete = (label) => async (page) => {
-	await sidebarOf(page).getByRole('button', { name: label }).click()
-	await sidebarOf(page).getByRole('button', { name: 'Sí, eliminar' }).click()
+function pressDelete(label) {
+	return async (page) => {
+		await sidebarOf(page).getByRole('button', { name: label }).click()
+		await sidebarOf(page).getByRole('button', { name: 'Sí, eliminar' }).click()
+	}
 }
 const HOLDS_TURNO = 'Esta ventanilla tiene un turno en curso.'
 const NO_ANSWER = 'No se pudo imprimir: la impresora no respondió. Revisa que esté encendida y conectada a la red.'

@@ -153,11 +153,14 @@ export default {
 		},
 
 		async remove() {
+			const asked = this.form
+			const undone = `eliminar «${this.savedName}»`
+			const fallback = 'No se pudo eliminar la pantalla.'
 			this.forgetOutcome()
 			try {
-				await admin.pantallas.remove(this.form.id)
+				await admin.pantallas.remove(asked.id)
 			} catch (error) {
-				this.error = await reasonFor(error, { gone: 'Esta pantalla ya no existe.', fallback: 'No se pudo eliminar la pantalla.' })
+				this.tellFailure(asked, await reasonFor(error, { gone: 'Esta pantalla ya no existe.', fallback }), fallback, undone)
 				if (isGone(error)) {
 					await this.load()
 				}

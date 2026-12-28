@@ -5,7 +5,8 @@ import { admin } from '../api.js'
 import { isGone, reasonFor } from './reason.js'
 
 /**
- * How the three configuration forms save, and what they say about it (SaveButton, FormOutcome). The view brings
+ * How the three configuration forms save, and what they say about it and about any other failure of theirs
+ * (SaveButton, FormOutcome). The view brings
  * `form` (its `id` is null until the record exists), `editing` (whether that form is on screen), `formOf(record)`,
  * `load()`, and its records under the name they have in `admin`.
  */
@@ -55,9 +56,26 @@ export default {
 		},
 
 		/**
+		 * Say why something a form asked for failed: in that form while it is on screen, and otherwise as a notice.
+		 *
+		 * @param sent the form
+		 * @param reason
+		 * @param fallback the sentence that only repeats what `undone` says, which the notice leaves out
+		 * @param undone what the notice says could not be done, with the record's name ("eliminar «Sala 1»")
+		 */
+		tellFailure(sent, reason, fallback, undone) {
+			if (this.editing && this.isOpen(sent)) {
+				this.error = reason
+				return
+			}
+			const textContent = `No se pudo ${undone}.${reason === fallback ? '' : ` ${reason}`}`
+			// An element, since Nextcloud's toast parses a string as HTML: tags typed in a name would be lost.
+			window.OCP.Toast.error(Object.assign(document.createElement('span'), { textContent }))
+		},
+
+		/**
 		 * Send the open form once and put the answer in the list. An answer that arrives once another record is
-		 * open changes the list only. A failure shows in the form while it is on screen, and otherwise as a notice
-		 * that names what was not saved.
+		 * open changes the list only. `tellFailure` says what was not saved.
 		 *
 		 * @param plural the records' name in `admin` and in the view ("boxes")
 		 * @param record what to send, under its id (null creates it)
@@ -83,17 +101,8 @@ export default {
 					this.isSaved = true
 				}
 			} catch (error) {
-				const reason = await reasonFor(error, sentences)
-				if (this.editing && this.isOpen(sent)) {
-					this.error = reason
-				} else {
-					const name = this[plural].find((record) => record.id === id)?.name ?? body.name
-					// The fallback only repeats that it was not saved.
-					const why = reason === sentences.fallback ? '' : ` ${reason}`
-					const textContent = `No se pudo guardar ${sentences.record ?? `«${name}»`}.${why}`
-					// An element, since Nextcloud's toast parses a string as HTML: tags typed in a name would be lost.
-					window.OCP.Toast.error(Object.assign(document.createElement('span'), { textContent }))
-				}
+				const name = this[plural].find((record) => record.id === id)?.name ?? body.name
+				this.tellFailure(sent, await reasonFor(error, sentences), sentences.fallback, `guardar ${sentences.record ?? `«${name}»`}`)
 				if (isGone(error)) {
 					await this.load()
 				}

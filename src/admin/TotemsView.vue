@@ -235,11 +235,14 @@ export default {
 		},
 
 		async remove() {
+			const asked = this.form
+			const undone = `eliminar «${this.sidebarName}»`
+			const fallback = 'No se pudo eliminar el tótem.'
 			this.forgetOutcome()
 			try {
-				await admin.totems.remove(this.form.id)
+				await admin.totems.remove(asked.id)
 			} catch (error) {
-				this.error = await reasonFor(error, { gone: 'Este tótem ya no existe.', fallback: 'No se pudo eliminar el tótem.' })
+				this.tellFailure(asked, await reasonFor(error, { gone: 'Este tótem ya no existe.', fallback }), fallback, undone)
 				if (isGone(error)) {
 					await this.load()
 				}
@@ -252,16 +255,19 @@ export default {
 
 		/** Print a sample ticket, so the admin sees the printer works before a patient needs it. */
 		async testPrint() {
+			const asked = this.form
+			const undone = `probar la impresión de «${this.sidebarName}»`
+			const fallback = 'No se pudo probar la impresión.'
 			this.forgetOutcome()
 			try {
-				const { printed, totem } = await admin.totems.testPrint(this.form.id)
+				const { printed, totem } = await admin.totems.testPrint(asked.id)
 				if (printed) {
 					this.notice = `Ticket de prueba enviado a ${totem.printerHost}:${totem.printerPort}.`
 				} else {
-					this.error = 'No se pudo imprimir: la impresora no respondió. Revisa que esté encendida y conectada a la red.'
+					this.tellFailure(asked, 'No se pudo imprimir: la impresora no respondió. Revisa que esté encendida y conectada a la red.', fallback, undone)
 				}
 			} catch (error) {
-				this.error = await reasonFor(error, { gone: 'Este tótem ya no existe.', fallback: 'No se pudo probar la impresión.' })
+				this.tellFailure(asked, await reasonFor(error, { gone: 'Este tótem ya no existe.', fallback }), fallback, undone)
 			}
 			await this.load()
 		},
