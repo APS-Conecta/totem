@@ -9,6 +9,7 @@
 // (with its chip).
 
 const { test, expect } = require('@playwright/test')
+const { inflateSync } = require('node:zlib')
 const { FEED, LIST, LONG_NAME, LONG_WORD, TURNOS, answerQuestion, call, callNew, callNext, freeServicio, issue, kiosk, login, openQuestion, takeTurno, world } = require('./helpers')
 
 const TOTEM_SIZES = [[1080, 1920], [720, 1280], [768, 1024], [1920, 1080], [1366, 768], [1024, 1024], [3840, 2160], [1280, 800], [800, 1280]]
@@ -355,6 +356,20 @@ function inkOf(locator) {
 	})
 }
 
+/**
+ * What the browser prints on 80 mm paper of `height`: for each page with text, its lines, each as the glyphs drawn.
+ *
+ * @param page
+ * @param height
+ */
+async function printed(page, height) {
+	const pdf = (await page.pdf({ width: '80mm', height })).toString('latin1')
+	return [...pdf.matchAll(/FlateDecode[^>]*>>\s*stream\r?\n([^]*?)\r?\nendstream/g)]
+		.map(([, stream]) => inflateSync(Buffer.from(stream, 'latin1')).toString('latin1').match(/^BT$[^]*?^ET$/gm))
+		.filter(Boolean)
+		.map((lines) => lines.map((line) => line.match(/<\w+>(?= Tj)/g).join('')))
+}
+
 test.describe('screens adapt to any size', () => {
 	test.setTimeout(240_000)
 	let page
@@ -498,19 +513,32 @@ test.describe('screens adapt to any size', () => {
 				await takeTurno(screen, name, 'Sí')
 				await expect(screen.locator('.paper .srv')).toHaveText(name)
 				await expect(number).toHaveText(label)
+				await screen.locator('.paper .est').evaluate((el, name) => el.replaceChildren(name), name)
 				const before = await size()
 				await screen.emulateMedia({ media: 'print' })
 				const paper = await screen.locator('.paper').evaluate((el) => el.getBoundingClientRect().toJSON())
 				const ink = await inkOf(screen.locator('.paper .srv'))
 				expect(ink.width > 0 && ink.left >= paper.left && ink.right <= paper.right && ink.bottom <= paper.bottom, name).toBe(true)
 				// Millimetres from the edge of the roll: of its 80, the printer reaches the 72 in the middle.
+				const mm = (px) => px * 25.4 / 96
+				// Every line and the dashed one, from the paper's own padding: 28 of the 384 units its 80 mm hold.
+				const all = await inkOf(screen.locator('.paper'))
+				expect(mm(all.left), 'the left edge of the widest line').toBeGreaterThanOrEqual(4)
+				expect(mm(all.right), 'the right edge of the widest line').toBeLessThanOrEqual(76)
+				expect(mm(all.top), 'the top of the first line').toBeCloseTo(28 * 80 / 384, 1)
 				const { left: from, right: to } = await inkOf(number)
-				const [left, right] = [from, to].map((px) => px * 25.4 / 96)
+				const [left, right] = [from, to].map(mm)
 				expect(left, 'the left edge of the number').toBeGreaterThanOrEqual(4)
 				expect(right, 'the right edge of the number').toBeLessThanOrEqual(76)
-				expect(right - left, 'the width of the number').toBeGreaterThan(60)
+				expect(right - left, 'the width of the number').toBeGreaterThan(68)
 				// The browser does not measure again when it prints: the number has its size before.
 				expect(await size(), 'the size of the number').toBe(before)
+				// Paper shorter than the ticket: the ticket goes on to the next page, every line once.
+				const [whole, ...more] = await printed(screen, '400mm')
+				expect(more, 'pages after the first on paper longer than the ticket').toEqual([])
+				const pages = await printed(screen, '60mm')
+				expect(pages.flat(), 'the lines on paper of 60 mm').toEqual(whole)
+				expect(pages.length, 'the pages of 60 mm').toBeGreaterThan(1)
 			}
 			await patient.close()
 		})

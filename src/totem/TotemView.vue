@@ -456,18 +456,21 @@ html, body { margin: 0; }
    thermal roll prints black on white whatever the theme, so the paper keeps those two colours: each is the fallback
    of a variable that neither Nextcloud nor this app sets (--paper-background, --paper-text), the form the shared
    style check reads as a colour kept as a var() fallback. The screen lays it out unseen, so that the number has the
-   largest size that fits (fit.js) when the browser prints. The number's width stays in the 72 mm that the printer
-   reaches: Nextcloud's margin puts the paper 2 mm to the right. */
+   largest size that fits (fit.js) when the browser prints. Of the 80 mm the printer reaches the 72 in the middle: the
+   paper starts at the page's corner, and its padding keeps every line inside them. Nextcloud's body and #content are
+   `fixed`, and #content has a margin: when the browser prints, neither leaves a box. The paper is not `fixed` there
+   either, as the browser prints a fixed element on one page only and a longer ticket would lose its end. */
 @media screen { .paper { position: fixed; visibility: hidden; } }
 @page { size: 80mm auto; margin: 0; }
 @media print {
 	html, body { background: var(--paper-background, white); }
 	.t-root { display: none; }
+	body, #content { display: contents; }
 }
-.paper { display: flex; --p: calc(80mm / 384); width: 80mm; background: var(--paper-background, white); color: var(--paper-text, black); text-align: center; padding: calc(28 * var(--p)) calc(22 * var(--p)); flex-direction: column; align-items: center; gap: calc(10 * var(--p)); }
+.paper { display: flex; --p: calc(80mm / 384); width: 80mm; background: var(--paper-background, white); color: var(--paper-text, black); text-align: center; padding: calc(28 * var(--p)) calc(22 * var(--p)); flex-direction: column; align-items: center; gap: calc(10 * var(--p)); overflow-wrap: anywhere; }
 .paper .est { font-size: calc(18 * var(--p)); }
-.paper .big { width: calc(324 * var(--p)); font-size: calc(var(--f) * var(--p)); font-weight: 700; line-height: 1; margin-top: calc(12 * var(--p)); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.paper .srv { font-size: calc(34 * var(--p)); font-weight: 700; overflow-wrap: anywhere; }
+.paper .big { width: 100%; font-size: calc(var(--f) * var(--p)); font-weight: 700; line-height: 1; margin-top: calc(12 * var(--p)); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.paper .srv { font-size: calc(34 * var(--p)); font-weight: 700; }
 .paper .pref { border: calc(3 * var(--p)) solid currentColor; padding: calc(4 * var(--p)) calc(14 * var(--p)); font-size: calc(22 * var(--p)); font-weight: 700; }
 .paper hr { width: 100%; border: 0; border-top: calc(2 * var(--p)) dashed currentColor; margin: calc(10 * var(--p)) 0; }
 .paper .fine { font-size: calc(18 * var(--p)); }
