@@ -32,7 +32,8 @@ function llamado(id, label, box = 'Box 2', extra = {}) {
 }
 const MISSING = 'Esta pantalla no existe. Revisa la dirección en Tótem, Pantallas.'
 const OFFLINE = 'Sin conexión'
-const refusal = (status) => Object.assign(new Error('refused'), { response: { status } })
+const refusal = (status, data) => Object.assign(new Error('refused'), { response: { status, data } })
+const NO_PANTALLA = { message: 'Esa pantalla no existe.' }
 const feed = (llamados, cursor = llamados.at(-1)?.id ?? 0, day = DAY) => ({ pantalla, day, llamados, cursor })
 
 async function open(first) {
@@ -236,7 +237,7 @@ describe('DisplayView', () => {
 	})
 
 	it('says that the pantalla does not exist when the feed answers 404, and shows it once it is created', async () => {
-		readFeed.mockRejectedValueOnce(refusal(404))
+		readFeed.mockRejectedValueOnce(refusal(404, NO_PANTALLA))
 		const wrapper = mount(DisplayView)
 		await flushPromises()
 		expect(wrapper.get('[role="status"]').text()).toBe(MISSING)
@@ -254,7 +255,8 @@ describe('DisplayView', () => {
 		let wait = 2000
 		for (const [error, shown, said] of [
 			[refusal(500), 'FAR-P-012', [OFFLINE]],
-			[refusal(404), MISSING, []],
+			[refusal(404, NO_PANTALLA), MISSING, []],
+			[refusal(404, '<!DOCTYPE html>'), 'FAR-P-012', [OFFLINE]],
 			[new Error('down'), 'FAR-P-012', [OFFLINE]],
 		]) {
 			readFeed.mockRejectedValueOnce(error)

@@ -257,7 +257,7 @@ describe('PantallasView small view', () => {
 
 	it.each([
 		['Sin conexión', new Error('Network Error')],
-		['Esta pantalla no existe.', { response: { status: 404 } }],
+		['Esta pantalla no existe.', { response: { status: 404, data: { message: 'Esa pantalla no existe.' } } }],
 	])('says «%s» as the pantalla\'s page does, until the server answers', async (says, error) => {
 		vi.useFakeTimers()
 		try {
