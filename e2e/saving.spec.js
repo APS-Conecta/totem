@@ -285,14 +285,14 @@ test.describe('with another record to open', () => {
 	test('a new tótem refused after another record was opened is named as it was typed', async ({ page }) => {
 		await page.goto('/apps/totem/admin#totems')
 		await page.getByRole('button', { name: 'Nuevo tótem' }).click()
-		await nameField(page).fill(`Nuevo ${w.prefix}`)
+		await nameField(page).fill(`Nuevo <b>${w.prefix}</b>`)
 		const saves = await holdSaves(page, 'totems', refuse)
 		await pressTwice(saveButton(page))
 
 		await pick(page, otherTotem.name)
 		saves.release()
 
-		await expectNotice(page, `No se pudo guardar «Nuevo ${w.prefix}». ${TAKEN}`)
+		await expectNotice(page, `No se pudo guardar «Nuevo <b>${w.prefix}</b>». ${TAKEN}`)
 		await expect(sidebarOf(page).getByRole('alert')).toHaveCount(0)
 	})
 })
