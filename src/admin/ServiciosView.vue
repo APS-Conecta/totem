@@ -323,6 +323,8 @@ export default {
 					// From here a failure is this ventanilla's.
 					sentences.gone = `${this.savedName(box)} ya no existe.`
 					sentences.fallback = `No se pudo guardar ${this.savedName(box)}.`
+					// Each unidad can have its «Ventanilla 1».
+					sentences.record = `«${this.savedName(box)}» de «${servicio.name}»`
 					const saved = await admin.boxes.save(box.id, { name: box.name, servicioIds })
 					box.id = saved.id
 					this.putInList('boxes', saved)
