@@ -712,7 +712,7 @@ test.describe('screens adapt to any size', () => {
 			expect(await room.evaluate(audit, k), 'offline').toEqual([])
 			expect(await room.evaluate(fill, k), 'offline').toEqual([])
 
-			await openWhole({ status: 404, json: {} }, 'Esta pantalla no existe. Revisa la dirección en Tótem, Pantallas.')
+			await openWhole({ status: 404, json: { message: 'Esa pantalla no existe.' } }, 'Esta pantalla no existe. Revisa la dirección en Tótem, Pantallas.')
 			await context.close()
 		})
 	}
