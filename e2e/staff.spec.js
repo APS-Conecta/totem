@@ -510,8 +510,9 @@ test.describe('the staff app fits any screen', () => {
 				const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
 				expect(overflow, `${section.link} overflows the page`).toBeLessThanOrEqual(0)
 
+				// What stands inside an inert element is a picture: nobody can tap it.
 				const small = await page.evaluate((least) => [...document.querySelectorAll('.totem-pane button, .totem-pane a.button-vue')]
-					.filter((el) => el.offsetParent !== null && getComputedStyle(el).visibility !== 'hidden')
+					.filter((el) => !el.closest('[inert]') && el.offsetParent !== null && getComputedStyle(el).visibility !== 'hidden')
 					.map((el) => ({ text: el.textContent.trim().slice(0, 24), height: Math.round(el.getBoundingClientRect().height) }))
 					.filter((el) => el.height > 0 && el.height < least - 0.5), minimum)
 				expect(small, `${section.link} has controls under ${minimum}px`).toEqual([])
