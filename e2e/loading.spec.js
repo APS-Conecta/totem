@@ -22,10 +22,12 @@ test.afterEach(async ({ page }) => {
 })
 
 /** How far the middle of `inner` is from the middle of the box between `top` and `bottom`, across and down. */
-const offCentre = (inner, { left, right, top, bottom }) => Math.max(
-	Math.abs(inner.x + inner.width / 2 - (left + right) / 2),
-	Math.abs(inner.y + inner.height / 2 - (top + bottom) / 2),
-)
+function offCentre(inner, { left, right, top, bottom }) {
+	return Math.max(
+		Math.abs(inner.x + inner.width / 2 - (left + right) / 2),
+		Math.abs(inner.y + inner.height / 2 - (top + bottom) / 2),
+	)
+}
 
 // The kiosk and the display have no Nextcloud bars: their startup screen is the whole window.
 for (const { name, path, mount, started, width, height, whole } of [

@@ -64,7 +64,7 @@
 							:aria-label="`Agregar ventanilla a ${servicio.name}`"
 							@click="addBox(servicio)">
 							<template #icon>
-								<NcLoadingIcon v-if="adding.includes(servicio.id)" />
+								<Spinner v-if="adding.includes(servicio.id)" label="" inButton />
 								<Plus v-else :size="20" />
 							</template>
 							Ventanilla
@@ -168,7 +168,6 @@
 <script>
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
-import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import Pencil from 'vue-material-design-icons/Pencil.vue'
@@ -181,6 +180,7 @@ import ListNotice from './ListNotice.vue'
 import SaveButton from './SaveButton.vue'
 import ServicioChecks from './ServicioChecks.vue'
 import { admin, messageFrom, warnError } from '../api.js'
+import { Spinner } from '../aps/spinner.js'
 import { COLORS, contrastRatio, hasLegibleText, readableOn } from '../lib/color.js'
 import { isGone, reasonFor } from './reason.js'
 import withSaving from './withSaving.js'
@@ -211,7 +211,7 @@ function nextName(boxes) {
 
 export default {
 	name: 'ServiciosView',
-	components: { ConfigSection, ConfirmDelete, FormOutcome, ListNotice, NcButton, NcCheckboxRadioSwitch, NcLoadingIcon, NcNoteCard, NcTextField, Pencil, Plus, SaveButton, ServicioCard, ServicioChecks },
+	components: { ConfigSection, ConfirmDelete, FormOutcome, ListNotice, NcButton, NcCheckboxRadioSwitch, NcNoteCard, NcTextField, Pencil, Plus, SaveButton, ServicioCard, ServicioChecks, Spinner },
 	mixins: [withSaving],
 	data() {
 		return {
