@@ -9,7 +9,7 @@
 // (#108): the phrase is fixed per Playwright worker, servicio «Farmacia N» after the worker and box «Ventanilla».
 
 const { test, expect } = require('@playwright/test')
-const { FEED, call, callNew, chimes, freeServicio, login, openDisplay, world } = require('./helpers')
+const { FEED, call, callNew, chimes, freeServicio, login, openDisplay, recordVoiceWorkers, world } = require('./helpers')
 
 // No number in it: said as itself, or as «ventanilla» while it is the instance's only box: one word either way.
 // Another worker's box, or one a run left behind, may exist: the phrase is matched with both.
@@ -28,44 +28,6 @@ async function recordVoiceBuffers(room) {
 				return start(...args)
 			}
 			return source
-		}
-	})
-}
-
-/** Record every bundled-voice worker the room starts in window.__voiceWorkers: its voice, whether it loaded, the phrases it was asked to say, whether it answered with audio, whether it was ended. */
-async function recordVoiceWorkers(room) {
-	await room.addInitScript(() => {
-		window.__voiceWorkers = []
-		const Native = window.Worker
-		window.Worker = class extends Native {
-			constructor(...args) {
-				super(...args)
-				this.record = { voice: null, ready: false, said: [], spoke: false, terminated: false }
-				window.__voiceWorkers.push(this.record)
-				this.addEventListener('message', ({ data }) => {
-					if (data?.type === 'ready') {
-						this.record.ready = true
-					}
-					if (data?.type === 'audio') {
-						this.record.spoke = true
-					}
-				})
-			}
-
-			postMessage(message, ...rest) {
-				if (message?.type === 'init') {
-					this.record.voice = message.voice
-				}
-				if (message?.type === 'say') {
-					this.record.said.push(message.text)
-				}
-				return super.postMessage(message, ...rest)
-			}
-
-			terminate() {
-				this.record.terminated = true
-				return super.terminate()
-			}
 		}
 	})
 }

@@ -262,6 +262,48 @@ async function countChimes(page) {
 }
 
 /**
+ * Record every bundled-voice worker the room starts in window.__voiceWorkers: its voice, whether it loaded, the phrases it was asked to say, whether it answered with audio, whether it was ended.
+ *
+ * @param room
+ */
+async function recordVoiceWorkers(room) {
+	await room.addInitScript(() => {
+		window.__voiceWorkers = []
+		const Native = window.Worker
+		window.Worker = class extends Native {
+			constructor(...args) {
+				super(...args)
+				this.record = { voice: null, ready: false, said: [], spoke: false, terminated: false }
+				window.__voiceWorkers.push(this.record)
+				this.addEventListener('message', ({ data }) => {
+					if (data?.type === 'ready') {
+						this.record.ready = true
+					}
+					if (data?.type === 'audio') {
+						this.record.spoke = true
+					}
+				})
+			}
+
+			postMessage(message, ...rest) {
+				if (message?.type === 'init') {
+					this.record.voice = message.voice
+				}
+				if (message?.type === 'say') {
+					this.record.said.push(message.text)
+				}
+				return super.postMessage(message, ...rest)
+			}
+
+			terminate() {
+				this.record.terminated = true
+				return super.terminate()
+			}
+		}
+	})
+}
+
+/**
  * The display of `w`'s Pantalla on a touch screen, its chimes counted.
  *
  * @param browser
@@ -427,4 +469,4 @@ const sidebarOf = (page) => page.getByRole('complementary')
 const nameField = (page) => sidebarOf(page).getByLabel('Nombre', { exact: true })
 const closeEditor = (page) => sidebarOf(page).getByRole('button', { name: 'Cerrar barra lateral' }).click()
 
-module.exports = { APP_SCRIPTS, FEED, LIST, LONG_NAME, LONG_WORD, SECTIONS, STATS, TURNOS, answerQuestion, call, callNew, callNext, chimes, chooseVentanilla, closeEditor, countChimes, countPrints, freeServicio, issue, kiosk, launchSoundBlocked, login, menu, nameField, nextPrefix, onEachView, openDisplay, openQuestion, pausedTotem, sidebarOf, takeTurno, textInside, tileOf, titleOf, world }
+module.exports = { APP_SCRIPTS, FEED, LIST, LONG_NAME, LONG_WORD, SECTIONS, STATS, TURNOS, answerQuestion, call, callNew, callNext, chimes, chooseVentanilla, closeEditor, countChimes, countPrints, freeServicio, issue, kiosk, launchSoundBlocked, login, menu, nameField, nextPrefix, onEachView, openDisplay, openQuestion, pausedTotem, recordVoiceWorkers, sidebarOf, takeTurno, textInside, tileOf, titleOf, world }

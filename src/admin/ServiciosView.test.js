@@ -460,6 +460,60 @@ describe('ServiciosView ventanillas', () => {
 		expect(admin.boxes.save.mock.calls).toEqual([[30, { name: 'Ventanilla 3', servicioIds: [1] }]])
 	})
 
+	const choice = (wrapper, name) => group(wrapper, name).find('select')
+	const give = (wrapper, name, unidad) => choice(wrapper, name).findAll('option').find((option) => option.text() === unidad).setValue()
+	const chosen = (wrapper, name) => choice(wrapper, name).element.selectedOptions[0].textContent.trim()
+
+	it('offers "Pertenece a" only for a ventanilla that attends more than one, with those it attends and the open one chosen', async () => {
+		admin.servicios.list.mockResolvedValue([FARMACIA, MUESTRAS, AZUL])
+		const wrapper = await mountView()
+
+		await open(wrapper)
+
+		expect(choice(wrapper, 'Ventanilla 1').exists()).toBe(false)
+		expect(group(wrapper, 'Ventanilla 3').find('label:has(select)').text()).toMatch(/^Pertenece a/)
+		expect(choice(wrapper, 'Ventanilla 3').findAll('option').map((option) => option.text())).toEqual(['Farmacia', 'Toma de Muestras'])
+		expect(chosen(wrapper, 'Ventanilla 3')).toBe('Farmacia')
+	})
+
+	it('saves the chosen unidad first, then the open one and the rest, and lists the ventanilla there', async () => {
+		admin.servicios.list.mockResolvedValue([FARMACIA, MUESTRAS, AZUL])
+		admin.boxes.list.mockResolvedValue([{ ...VENTANILLA3, servicioIds: [1, 2, 4] }])
+		admin.boxes.save.mockImplementation(async (id, body) => ({ id, ...body }))
+		const wrapper = await mountView()
+		await open(wrapper)
+
+		await give(wrapper, 'Ventanilla 3', 'Sector Azul')
+		await submit(wrapper)
+
+		expect(admin.boxes.save.mock.calls).toEqual([[30, { name: 'Ventanilla 3', servicioIds: [4, 1, 2] }]])
+		expect(listed(wrapper)).toEqual([[], [], ['Ventanilla 3 También Farmacia, Toma de Muestras']])
+		expect(groups(wrapper)).toEqual([])
+	})
+
+	it('goes back to the open unidad when the chosen one is unticked, and not when another is', async () => {
+		admin.servicios.list.mockResolvedValue([FARMACIA, MUESTRAS, AZUL])
+		admin.boxes.list.mockResolvedValue([{ ...VENTANILLA3, servicioIds: [1, 2, 4] }])
+		const wrapper = await mountView()
+		await open(wrapper)
+		const [muestras, azul] = group(wrapper, 'Ventanilla 3').findAll('input[type="checkbox"]').map(({ element }) => element)
+
+		await give(wrapper, 'Ventanilla 3', 'Toma de Muestras')
+		azul.click()
+		await flushPromises()
+		expect(chosen(wrapper, 'Ventanilla 3')).toBe('Toma de Muestras')
+
+		azul.click()
+		await flushPromises()
+		muestras.click()
+		await flushPromises()
+		expect(chosen(wrapper, 'Ventanilla 3')).toBe('Farmacia')
+
+		muestras.click()
+		await flushPromises()
+		expect(chosen(wrapper, 'Ventanilla 3')).toBe('Farmacia')
+	})
+
 	it('names the ventanilla that no longer exists when saving it, and reads the lists again', async () => {
 		admin.boxes.save.mockRejectedValue(refusal(404))
 		const wrapper = await mountView()
