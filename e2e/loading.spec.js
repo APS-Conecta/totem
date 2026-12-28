@@ -7,7 +7,7 @@
 const { test, expect } = require('@playwright/test')
 const { APP_SCRIPTS, STATS, login, world } = require('./helpers')
 
-const FAILURE = '«Totem» no se pudo cargar. Recarga la página y, si sigue igual, avisa al administrador.'
+const FAILURE = '«Tótem» no se pudo cargar. Recarga la página y, si sigue igual, avisa al administrador.'
 
 let w
 

@@ -119,7 +119,7 @@ class MetadataTest extends TestCase {
 			$markup = trim((string)preg_replace('/<\?php.*?\?>/s', '', $template));
 			$message = "$page must print the shared startup screen in its mount point, and nothing beside it";
 
-			$this->assertStringContainsString(sprintf('<div id="totem-%s"><?php print_unescaped(\APS\Common\StartupScreen::html(\'Totem\')); ?></div>', $page), $template, $message);
+			$this->assertStringContainsString(sprintf('<div id="totem-%s"><?php print_unescaped(\APS\Common\StartupScreen::html(\'Tótem\')); ?></div>', $page), $template, $message);
 			$this->assertSame(sprintf('<div id="totem-%s"></div>', $page), $markup, $message);
 		}
 	}
