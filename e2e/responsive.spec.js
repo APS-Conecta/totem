@@ -311,6 +311,23 @@ function fillWhole([header, notice]) {
 	}
 }
 
+/** The style that draws a page in the font of `src`, called `family`, with the descriptors of `more`. */
+const fontStyle = (family, src, more = '') => `@font-face { font-family: "${family}"; src: ${src}; ${more} } :root, body { --font-face: "${family}", sans-serif !important; }`
+
+// The fonts of a kiosk with Linux: DejaVu Sans is the widest.
+const KIOSK_FONTS = ['DejaVu Sans Bold', 'Liberation Sans Bold']
+
+/**
+ * The open page is in `font` from here on, one that this computer has: fails when it has not.
+ *
+ * @param page
+ * @param font
+ */
+async function useFont(page, font) {
+	await page.addStyleTag({ content: fontStyle(font, `local("${font}")`) })
+	await page.evaluate((font) => document.fonts.load(`700 1em "${font}"`), font)
+}
+
 /**
  * Every page `page` opens from here on is in Noto Sans at `percent` of its width, once that font arrives.
  *
@@ -318,13 +335,24 @@ function fillWhole([header, notice]) {
  * @param percent
  */
 function useWideFont(page, percent) {
-	return page.addInitScript((percent) => {
+	return page.addInitScript((textContent) => {
 		document.addEventListener('DOMContentLoaded', () => {
-			document.head.append(Object.assign(document.createElement('style'), {
-				textContent: `@font-face { font-family: Wide; src: url(/core/fonts/NotoSans-Bold-latin.woff2?wide); size-adjust: ${percent}%; } :root, body { --font-face: Wide, sans-serif !important; }`,
-			}))
+			document.head.append(Object.assign(document.createElement('style'), { textContent }))
 		})
-	}, percent)
+	}, fontStyle('Wide', 'url(/core/fonts/NotoSans-Bold-latin.woff2?wide)', `size-adjust: ${percent}%;`))
+}
+
+/**
+ * The rectangle that the text of `locator` is drawn in, whatever the width of its box.
+ *
+ * @param locator
+ */
+function inkOf(locator) {
+	return locator.evaluate((el) => {
+		const text = document.createRange()
+		text.selectNodeContents(el)
+		return text.getBoundingClientRect().toJSON()
+	})
 }
 
 test.describe('screens adapt to any size', () => {
@@ -452,27 +480,41 @@ test.describe('screens adapt to any size', () => {
 		})
 	}
 
-	test('the paper the browser prints shows a name of 60 characters whole', async ({ browser }) => {
-		const { patient, screen } = await kiosk(browser, 'about:blank')
-		let name
-		await screen.route(LIST, (route) => route.fulfill({ json: [{ ...unidades(1)[0], name }] }))
-		await screen.route(TURNOS, (route) => route.fulfill({ json: { id: 1, label: 'SOL-P-128', servicio: name, preferente: true, printed: null } }))
-		for (name of [LONG_NAME, LONG_WORD]) {
-			await screen.emulateMedia({ media: 'screen' })
-			await screen.goto('/apps/totem/totem')
-			await takeTurno(screen, name, 'Sí')
-			await expect(screen.locator('.paper .srv')).toHaveText(name)
-			await screen.emulateMedia({ media: 'print' })
-			expect(await screen.locator('.paper .srv').evaluate((el) => {
-				const paper = el.parentElement.getBoundingClientRect()
-				const text = document.createRange()
-				text.selectNodeContents(el)
-				const ink = text.getBoundingClientRect()
-				return ink.width > 0 && ink.left >= paper.left && ink.right <= paper.right && ink.bottom <= paper.bottom
-			}), name).toBe(true)
-		}
-		await patient.close()
-	})
+	for (const font of [null, ...KIOSK_FONTS]) {
+		test(`the paper the browser prints shows the widest number and a name of 60 characters whole, in ${font ?? 'its own font'}`, async ({ browser }) => {
+			const { patient, screen } = await kiosk(browser, 'about:blank')
+			const label = `${PREFIX}-P-128`
+			let name
+			await screen.route(LIST, (route) => route.fulfill({ json: [{ ...unidades(1)[0], name }] }))
+			await screen.route(TURNOS, (route) => route.fulfill({ json: { id: 1, label, servicio: name, preferente: true, printed: null } }))
+			const number = screen.locator('.paper .big')
+			const size = () => number.evaluate((el) => getComputedStyle(el).fontSize)
+			for (name of [LONG_NAME, LONG_WORD]) {
+				await screen.emulateMedia({ media: 'screen' })
+				await screen.goto('/apps/totem/totem')
+				if (font) {
+					await useFont(screen, font)
+				}
+				await takeTurno(screen, name, 'Sí')
+				await expect(screen.locator('.paper .srv')).toHaveText(name)
+				await expect(number).toHaveText(label)
+				const before = await size()
+				await screen.emulateMedia({ media: 'print' })
+				const paper = await screen.locator('.paper').evaluate((el) => el.getBoundingClientRect().toJSON())
+				const ink = await inkOf(screen.locator('.paper .srv'))
+				expect(ink.width > 0 && ink.left >= paper.left && ink.right <= paper.right && ink.bottom <= paper.bottom, name).toBe(true)
+				// Millimetres from the edge of the roll: of its 80, the printer reaches the 72 in the middle.
+				const { left: from, right: to } = await inkOf(number)
+				const [left, right] = [from, to].map((px) => px * 25.4 / 96)
+				expect(left, 'the left edge of the number').toBeGreaterThanOrEqual(4)
+				expect(right, 'the right edge of the number').toBeLessThanOrEqual(76)
+				expect(right - left, 'the width of the number').toBeGreaterThan(60)
+				// The browser does not measure again when it prints: the number has its size before.
+				expect(await size(), 'the size of the number').toBe(before)
+			}
+			await patient.close()
+		})
+	}
 
 	for (const [width, height] of TOTEM_SIZES) {
 		test(`totem at ${width}x${height}: the cards of one to nine unidades fill the home screen`, async ({ browser }) => {
@@ -494,6 +536,15 @@ test.describe('screens adapt to any size', () => {
 				expect(Math.min(...margins), `${listed} unidades`).toBeGreaterThan(0)
 				expect(Math.max(...margins), `${listed} unidades`).toBeLessThanOrEqual(60)
 				expect(covered, `${listed} unidades`).toBeGreaterThan(0.85)
+			}
+			// On the last list, the one of two pages, the pager's buttons keep their whole word.
+			for (const font of [null, ...KIOSK_FONTS]) {
+				if (font) {
+					await useFont(patient, font)
+				}
+				expect(await patient.locator('.t-pager .button-vue__text').evaluateAll((words) => words
+					.filter((word) => word.scrollWidth <= word.clientWidth && word.getBoundingClientRect().right <= innerWidth)
+					.map((word) => word.textContent.trim())), font ?? 'its own font').toEqual(['Anterior', 'Siguiente'])
 			}
 			await context.close()
 		})
