@@ -487,7 +487,8 @@ describe('ServiciosView ventanillas', () => {
 		await submit(wrapper)
 
 		expect(admin.boxes.save.mock.calls).toEqual([[30, { name: 'Ventanilla 3', servicioIds: [4, 1, 2] }]])
-		expect(listed(wrapper)).toEqual([[], [], ['Ventanilla 3 También Farmacia, Toma de Muestras']])
+		// By name: Farmacia, Sector Azul, Toma de Muestras.
+		expect(listed(wrapper)).toEqual([[], ['Ventanilla 3 También Farmacia, Toma de Muestras'], []])
 		expect(groups(wrapper)).toEqual([])
 	})
 

@@ -4,7 +4,7 @@
 // «Pertenece a»: which of the unidades a ventanilla attends it belongs to, chosen in the editor of a unidad (#296).
 
 const { test, expect } = require('@playwright/test')
-const { call, callNew, login, recordVoiceWorkers, sidebarOf, tileOf, world } = require('./helpers')
+const { call, callNew, login, openUnidad, recordVoiceWorkers, saveUnidad, sidebarOf, tileOf, ventanilla, world } = require('./helpers')
 
 test.describe('the unidad a ventanilla belongs to', () => {
 	let muestras
@@ -22,16 +22,15 @@ test.describe('the unidad a ventanilla belongs to', () => {
 		await farmacia.cleanup()
 	})
 
-	const group = (page) => sidebarOf(page).getByRole('group', { name: 'Ventanilla 2', exact: true })
+	const group = (page) => ventanilla(page, 'Ventanilla 2')
 	const choice = (page) => group(page).getByLabel('Pertenece a')
 	const chosen = (page) => choice(page).locator('option:checked')
 	const toggle = (page, w) => group(page).getByRole('group', { name: 'También atiende' }).getByText(w.servicio.name, { exact: true }).click()
-	const save = (page) => sidebarOf(page).getByRole('button', { name: 'Guardar unidad' }).click()
 	const stored = async (page) => (await call(page, 'GET', '/apps/totem/boxes')).find(({ id }) => id === muestras.box.id).servicioIds
 
 	async function openMuestras(page) {
 		await page.goto('/apps/totem/admin#servicios')
-		await tileOf(page, muestras.servicio.name).getByRole('button', { name: `Editar ${muestras.servicio.name}` }).click()
+		await openUnidad(page, muestras.servicio.name)
 		await expect(group(page)).toBeVisible()
 	}
 
@@ -46,7 +45,7 @@ test.describe('the unidad a ventanilla belongs to', () => {
 
 		await openMuestras(page)
 		await choice(page).selectOption(farmacia.servicio.name)
-		await save(page)
+		await saveUnidad(page)
 
 		await expect(sidebarOf(page).getByText('Guardado.')).toBeVisible()
 		await expect(group(page)).toHaveCount(0)
@@ -83,7 +82,7 @@ test.describe('the unidad a ventanilla belongs to', () => {
 		await expect(choice(page)).toHaveCount(0)
 		await toggle(page, farmacia)
 		await expect(chosen(page)).toHaveText(muestras.servicio.name)
-		await save(page)
+		await saveUnidad(page)
 
 		await expect(sidebarOf(page).getByText('Guardado.')).toBeVisible()
 		expect(await stored(page)).toEqual([muestras.servicio.id, farmacia.servicio.id])
@@ -93,7 +92,7 @@ test.describe('the unidad a ventanilla belongs to', () => {
 		await helpFarmacia(page)
 		await openMuestras(page)
 		await choice(page).selectOption(farmacia.servicio.name)
-		await save(page)
+		await saveUnidad(page)
 
 		await expect(sidebarOf(page).getByRole('alert')).toHaveText('Ya existe una ventanilla con ese nombre.')
 		await expect(chosen(page)).toHaveText(farmacia.servicio.name)

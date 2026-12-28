@@ -467,6 +467,10 @@ async function textInside(inner, outer) {
 
 const sidebarOf = (page) => page.getByRole('complementary')
 const nameField = (page) => sidebarOf(page).getByLabel('Nombre', { exact: true })
+const openUnidad = (page, name) => tileOf(page, name).getByRole('button', { name: `Editar ${name}` }).click()
+/** The fields of the ventanilla named `name` in the open editor. */
+const ventanilla = (page, name) => sidebarOf(page).getByRole('group', { name, exact: true })
+const saveUnidad = (page) => sidebarOf(page).getByRole('button', { name: 'Guardar unidad' }).click()
 const closeEditor = (page) => sidebarOf(page).getByRole('button', { name: 'Cerrar barra lateral' }).click()
 
-module.exports = { APP_SCRIPTS, FEED, LIST, LONG_NAME, LONG_WORD, SECTIONS, STATS, TURNOS, answerQuestion, call, callNew, callNext, chimes, chooseVentanilla, closeEditor, countChimes, countPrints, freeServicio, issue, kiosk, launchSoundBlocked, login, menu, nameField, nextPrefix, onEachView, openDisplay, openQuestion, pausedTotem, recordVoiceWorkers, sidebarOf, takeTurno, textInside, tileOf, titleOf, world }
+module.exports = { APP_SCRIPTS, FEED, LIST, LONG_NAME, LONG_WORD, SECTIONS, STATS, TURNOS, answerQuestion, call, callNew, callNext, chimes, chooseVentanilla, closeEditor, countChimes, countPrints, freeServicio, issue, kiosk, launchSoundBlocked, login, menu, nameField, nextPrefix, onEachView, openDisplay, openQuestion, openUnidad, pausedTotem, recordVoiceWorkers, saveUnidad, sidebarOf, takeTurno, textInside, tileOf, titleOf, ventanilla, world }
