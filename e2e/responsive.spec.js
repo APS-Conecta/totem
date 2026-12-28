@@ -498,17 +498,24 @@ test.describe('screens adapt to any size', () => {
 				await takeTurno(screen, name, 'Sí')
 				await expect(screen.locator('.paper .srv')).toHaveText(name)
 				await expect(number).toHaveText(label)
+				await screen.locator('.paper .est').evaluate((el, name) => el.replaceChildren(name), name)
 				const before = await size()
 				await screen.emulateMedia({ media: 'print' })
 				const paper = await screen.locator('.paper').evaluate((el) => el.getBoundingClientRect().toJSON())
 				const ink = await inkOf(screen.locator('.paper .srv'))
 				expect(ink.width > 0 && ink.left >= paper.left && ink.right <= paper.right && ink.bottom <= paper.bottom, name).toBe(true)
 				// Millimetres from the edge of the roll: of its 80, the printer reaches the 72 in the middle.
+				const mm = (px) => px * 25.4 / 96
+				// Every line and the dashed one, from the paper's own padding: 28 of the 384 units its 80 mm hold.
+				const all = await inkOf(screen.locator('.paper'))
+				expect(mm(all.left), 'the left edge of the widest line').toBeGreaterThanOrEqual(4)
+				expect(mm(all.right), 'the right edge of the widest line').toBeLessThanOrEqual(76)
+				expect(mm(all.top), 'the top of the first line').toBeCloseTo(28 * 80 / 384, 1)
 				const { left: from, right: to } = await inkOf(number)
-				const [left, right] = [from, to].map((px) => px * 25.4 / 96)
+				const [left, right] = [from, to].map(mm)
 				expect(left, 'the left edge of the number').toBeGreaterThanOrEqual(4)
 				expect(right, 'the right edge of the number').toBeLessThanOrEqual(76)
-				expect(right - left, 'the width of the number').toBeGreaterThan(60)
+				expect(right - left, 'the width of the number').toBeGreaterThan(68)
 				// The browser does not measure again when it prints: the number has its size before.
 				expect(await size(), 'the size of the number').toBe(before)
 			}
