@@ -7,6 +7,27 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-28
+
+### Added
+
+- The editor of a unidad has «Pertenece a» for each ventanilla that attends more than one: it gives the ventanilla to
+  another of its unidades, also while it holds a turno. The ventanilla is listed there and the voice of the pantalla
+  names that unidad (#296).
+
+### Fixed
+
+- A deletion of a ventanilla, a pantalla or a tótem, or a test print of a tótem, that fails after its editor was closed,
+  after another record was opened or after its section was left shows a notice that names the record and gives the
+  reason (#295).
+- On the tótem a unidad whose «Cupo diario» is used up is grey, with a lock and «Hoy no quedan turnos. Vuelve mañana»,
+  and cannot be chosen until the next day. The tótem asks for the list at once after each turno taken at it, so the card
+  closes with the last one (#297).
+- A tótem whose address does not exist says «Este tótem no existe» and sends the patient to SOME. It said «Sin conexión»
+  for ever. It works by itself once somebody creates it (#298).
+- A pantalla keeps its last llamados under «Sin conexión» while the app is switched off. It said that the pantalla does
+  not exist (#298).
+
 ## [0.6.0] - 2026-12-28
 
 ### Added
