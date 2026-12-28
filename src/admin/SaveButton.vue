@@ -4,7 +4,7 @@
 	<div class="totem-save">
 		<NcButton type="submit" variant="primary" :disabled="saving">
 			<template v-if="saving" #icon>
-				<NcLoadingIcon />
+				<Spinner label="" inButton />
 			</template>
 			{{ label }}
 		</NcButton>
@@ -17,12 +17,12 @@
 
 <script>
 import NcButton from '@nextcloud/vue/components/NcButton'
-import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
+import { Spinner } from '../aps/spinner.js'
 
 /** The submit button of a configuration form, with what the save is doing: a spinner in it, then "Guardado." beside it. */
 export default {
 	name: 'SaveButton',
-	components: { NcButton, NcLoadingIcon },
+	components: { NcButton, Spinner },
 	props: {
 		/** What the button says, busy or not ("Guardar ventanilla"). */
 		label: { type: String, required: true },

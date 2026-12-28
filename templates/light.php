@@ -10,6 +10,8 @@ declare(strict_types=1);
  * theme follows the device, so a device that asks for dark gets Nextcloud's default theme, the light one, after it. A
  * template adds it because the head's last stylesheet wins, and Nextcloud adds its own once the controller has answered.
  * The body takes the page's colour, not Nextcloud's backdrop, so it is light before the app draws too.
+ *
+ * The startup screen covers the window, as the app does: Nextcloud keeps a margin and a strip for a footer around it.
  */
 
 use OCP\IConfig;
@@ -27,4 +29,4 @@ Util::addHeader('link', [
 		'v' => Server::get(IConfig::class)->getAppValue('theming', 'cachebuster', '0'),
 	]),
 ]);
-Util::addHeader('style', [], ':root { color-scheme: light; } body { background: var(--color-main-background); }');
+Util::addHeader('style', [], ':root { color-scheme: light; } body { background: var(--color-main-background); } .aps-startup { position: fixed; inset: 0; }');

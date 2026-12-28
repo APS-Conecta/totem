@@ -12,7 +12,7 @@
 // layout takes from the device, does not reach them. The staff pages follow Nextcloud's theme, which the suite enforces.
 
 const { test, expect } = require('@playwright/test')
-const { answerQuestion, call, callNew, issue, kiosk, login, onEachView, openDisplay, openQuestion, sidebarOf, takeTurno, world } = require('./helpers')
+const { APP_SCRIPTS, answerQuestion, call, callNew, issue, kiosk, login, onEachView, openDisplay, openQuestion, sidebarOf, takeTurno, world } = require('./helpers')
 
 const THEME = `
 	:root, body {
@@ -180,7 +180,7 @@ async function look(browser, path, colorScheme) {
 		const held = new Promise((resolve) => {
 			release = resolve
 		})
-		await page.route(/\/js\/totem-(totem|display)\.js/, async (route) => {
+		await page.route(APP_SCRIPTS, async (route) => {
 			await held
 			await route.continue()
 		})
@@ -188,7 +188,7 @@ async function look(browser, path, colorScheme) {
 		const mount = page.locator('#totem-totem, #totem-display')
 		await expect(mount).toBeAttached()
 		await page.waitForFunction(() => [...document.querySelectorAll('link[rel=stylesheet]')].every((link) => link.sheet))
-		await expect(mount).toBeEmpty()
+		await expect(mount.locator('> .aps-startup').getByRole('status')).toBeVisible()
 		const before = await coloursAt(page)
 
 		release()

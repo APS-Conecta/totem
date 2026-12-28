@@ -205,6 +205,12 @@ const LIST = /\/apps\/totem\/public\/servicios/
 /** Every request that takes a turno. */
 const TURNOS = /\/apps\/totem\/turnos/
 
+/** The request for the statistics of a period. */
+const STATS = /\/stats\?/
+
+/** The app's own bundle, one per page. */
+const APP_SCRIPTS = /\/js\/totem-(totem|display|staff)\.js/
+
 /** Any Pantalla's feed request, the one the display polls. */
 const FEED = /\/apps\/totem\/display\/[^/]+\/feed/
 
@@ -420,4 +426,4 @@ async function textInside(inner, outer) {
 const sidebarOf = (page) => page.getByRole('complementary')
 const nameField = (page) => sidebarOf(page).getByLabel('Nombre', { exact: true })
 
-module.exports = { FEED, LIST, LONG_NAME, LONG_WORD, SECTIONS, TURNOS, answerQuestion, call, callNew, callNext, chimes, chooseVentanilla, countChimes, countPrints, freeServicio, issue, kiosk, launchSoundBlocked, login, menu, nameField, nextPrefix, onEachView, openDisplay, openQuestion, pausedTotem, sidebarOf, takeTurno, textInside, tileOf, titleOf, world }
+module.exports = { APP_SCRIPTS, FEED, LIST, LONG_NAME, LONG_WORD, SECTIONS, STATS, TURNOS, answerQuestion, call, callNew, callNext, chimes, chooseVentanilla, countChimes, countPrints, freeServicio, issue, kiosk, launchSoundBlocked, login, menu, nameField, nextPrefix, onEachView, openDisplay, openQuestion, pausedTotem, sidebarOf, takeTurno, textInside, tileOf, titleOf, world }

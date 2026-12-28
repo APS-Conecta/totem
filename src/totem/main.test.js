@@ -15,16 +15,17 @@ vi.mock('../lib/public-path.js', () => ({}))
 describe('the totem entry', () => {
 	beforeEach(() => {
 		stubLayout()
-		document.body.innerHTML = '<div id="totem-totem"></div>'
+		document.body.innerHTML = '<div id="totem-totem"><div class="aps-startup"></div></div>'
 	})
 
-	it('mounts the totem into the empty mount point of the page', async () => {
+	it('replaces the startup screen of the page with the totem', async () => {
 		const mount = document.getElementById('totem-totem')
-		expect(mount.textContent).toBe('')
+		expect(mount.querySelector('.aps-startup')).not.toBeNull()
 
 		await import('./main.js')
 		await flushPromises()
 
+		expect(mount.querySelector('.aps-startup')).toBeNull()
 		expect(mount.textContent).toContain('Toca la unidad a la que vienes')
 		expect(mount.textContent).toContain('Farmacia')
 	})
