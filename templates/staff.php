@@ -1,5 +1,5 @@
 <?php
 declare(strict_types=1);
-/** Mount point for the staff page: empty, so nothing shows before the app does. */
+/** Mount point for the staff page: it holds aps-common's startup screen until the app replaces it. */
 ?>
-<div id="totem-staff"></div>
+<div id="totem-staff"><?php print_unescaped(\APS\Common\StartupScreen::html('Totem')); ?></div>

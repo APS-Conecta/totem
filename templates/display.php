@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-/** Mount point for the display page: empty, so nothing shows before the app does. */
+/** Mount point for the display page: it holds aps-common's startup screen until the app replaces it. */
 print_unescaped($this->inc('light'));
 ?>
-<div id="totem-display"></div>
+<div id="totem-display"><?php print_unescaped(\APS\Common\StartupScreen::html('Totem')); ?></div>

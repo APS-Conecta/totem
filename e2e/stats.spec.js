@@ -11,7 +11,7 @@
 
 const { test, expect } = require('@playwright/test')
 const fs = require('node:fs')
-const { call, callNext, issue, login, nextPrefix, world } = require('./helpers')
+const { STATS, call, callNext, issue, login, nextPrefix, world } = require('./helpers')
 
 const table = (page, caption) => page.locator('table', { has: page.locator('caption', { hasText: caption }) })
 const row = (page, caption, name) => table(page, caption).locator('tbody tr', { has: page.locator('th', { hasText: name }) })
@@ -42,7 +42,7 @@ async function choose(page, kind, query) {
 
 /** From here on the page gets the instance's counts as `change` leaves them. */
 async function changeBoard(page, change) {
-	await page.route(/\/stats\?/, async (route) => {
+	await page.route(STATS, async (route) => {
 		const answer = await route.fetch()
 		const board = await answer.json()
 		change(board)
