@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Each card of the totem says how many turnos wait in its unidad: the server's number, which comes with the list the
-// totem asks for once a minute, and goes up at once by a turno taken at that totem.
+// totem asks for once a minute, and at once after a turno taken at that totem.
 
 const { test, expect } = require('@playwright/test')
 const { LIST, call, issue, kiosk, login, takeTurno, world } = require('./helpers')
@@ -48,23 +48,25 @@ test('the card says the turnos waiting that the server counts', async ({ browser
 	}
 })
 
-test('a turno taken at the totem raises its number with no other list asked for', async ({ browser }) => {
+test('a turno taken at the totem asks for the list at once, and its card says the server\'s number', async ({ browser }) => {
 	const { patient, screen } = await atTotem(browser)
 	try {
 		let asked = 0
 		await screen.route(LIST, (route) => {
 			asked += 1
-			return route.fulfill({ json: [{ ...w.servicio, isOpen: true, waiting: 11 }] })
+			// Another tótem gave one too: 13, not 12.
+			return route.fulfill({ json: [{ ...w.servicio, isOpen: true, waiting: asked === 1 ? 11 : 13 }] })
 		})
 		await screen.reload()
 		await expect(facts(screen).first()).toHaveText('11 en espera')
 
 		await takeTurno(screen, w.servicio.name, 'No')
 		await expect(screen.locator('.t-ticket')).toContainText(`${w.prefix}-G-001`)
+		await expect.poll(() => asked).toBe(2)
 
 		// The ticket screen counts down 8 seconds on its own, then gives the totem back.
-		await expect(facts(screen).first()).toHaveText('12 en espera', { timeout: 12_000 })
-		expect(asked).toBe(1)
+		await expect(facts(screen).first()).toHaveText('13 en espera', { timeout: 12_000 })
+		expect(asked).toBe(2)
 	} finally {
 		await patient.close()
 	}
