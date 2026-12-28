@@ -2,6 +2,31 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 # Novedades de Tótem
 
+## 0.7.0 - 2026-12-28
+
+### Después de actualizar
+
+- Recarga los tótems, las pantallas y las páginas de Tótem que estén abiertas. Hasta entonces siguen con la versión anterior.
+
+### El tótem
+
+- Una unidad que ya entregó todos los turnos de su «Cupo diario» aparece en gris, con un candado y «Hoy no quedan turnos. Vuelve mañana», y no se puede elegir. Al día siguiente vuelve a ofrecer turnos sola.
+- Una dirección que no es de ningún tótem dice «Este tótem no existe» y envía al paciente a SOME. Cuando alguien crea ese tótem, empieza a funcionar solo.
+
+### La pantalla
+
+- Si la app Tótem está desactivada, arriba dice «Sin conexión» y los llamados siguen a la vista. Antes decía que la pantalla no existe.
+
+### «Unidades y ventanillas»
+
+- Ya no hay que eliminar una ventanilla para cambiarla de unidad. En el editor de su unidad, marca la otra en «También atiende», elígela en «Pertenece a» y guarda. Puedes hacerlo también mientras la ventanilla atiende un turno.
+- La ventanilla aparece entonces en la otra unidad y sigue atendiendo las dos. Si ya no debe atender la anterior, desmárcala en «También atiende», en el editor de la otra unidad.
+- «Pertenece a» aparece solo en una ventanilla que atiende más de una unidad.
+
+### «Configuración»
+
+- Si no se pudo eliminar una ventanilla, una pantalla o un tótem y su editor ya no está abierto, un mensaje dice qué no se eliminó. Lo mismo pasa con «Probar impresión» de un tótem.
+
 ## 0.6.0 - 2026-12-28
 
 ### Después de actualizar
