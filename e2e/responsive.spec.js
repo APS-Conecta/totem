@@ -342,6 +342,19 @@ function useWideFont(page, percent) {
 	}, fontStyle('Wide', 'url(/core/fonts/NotoSans-Bold-latin.woff2?wide)', `size-adjust: ${percent}%;`))
 }
 
+/**
+ * The rectangle that the text of `locator` is drawn in, whatever the width of its box.
+ *
+ * @param locator
+ */
+function inkOf(locator) {
+	return locator.evaluate((el) => {
+		const text = document.createRange()
+		text.selectNodeContents(el)
+		return text.getBoundingClientRect().toJSON()
+	})
+}
+
 test.describe('screens adapt to any size', () => {
 	test.setTimeout(240_000)
 	let page
@@ -487,20 +500,12 @@ test.describe('screens adapt to any size', () => {
 				await expect(number).toHaveText(label)
 				const before = await size()
 				await screen.emulateMedia({ media: 'print' })
-				expect(await screen.locator('.paper .srv').evaluate((el) => {
-					const paper = el.parentElement.getBoundingClientRect()
-					const text = document.createRange()
-					text.selectNodeContents(el)
-					const ink = text.getBoundingClientRect()
-					return ink.width > 0 && ink.left >= paper.left && ink.right <= paper.right && ink.bottom <= paper.bottom
-				}), name).toBe(true)
+				const paper = await screen.locator('.paper').evaluate((el) => el.getBoundingClientRect().toJSON())
+				const ink = await inkOf(screen.locator('.paper .srv'))
+				expect(ink.width > 0 && ink.left >= paper.left && ink.right <= paper.right && ink.bottom <= paper.bottom, name).toBe(true)
 				// Millimetres from the edge of the roll: of its 80, the printer reaches the 72 in the middle.
-				const [left, right] = await number.evaluate((el) => {
-					const text = document.createRange()
-					text.selectNodeContents(el)
-					const ink = text.getBoundingClientRect()
-					return [ink.left, ink.right].map((px) => px * 25.4 / 96)
-				})
+				const { left: from, right: to } = await inkOf(number)
+				const [left, right] = [from, to].map((px) => px * 25.4 / 96)
 				expect(left, 'the left edge of the number').toBeGreaterThanOrEqual(4)
 				expect(right, 'the right edge of the number').toBeLessThanOrEqual(76)
 				expect(right - left, 'the width of the number').toBeGreaterThan(60)

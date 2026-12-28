@@ -9,7 +9,8 @@ const SMALLEST = 18
 
 /**
  * Sets `--f` on `el`, the largest whole number of design pixels at which it fits inside its parent. The parent takes
- * its room from the layout, or grows with `el` up to a limit, and has no padding.
+ * its room from the layout, or grows with `el` up to a limit, and has no padding; or it grows with `el` without a limit,
+ * with or without padding, and `el` has a width of its own.
  *
  * @param {HTMLElement} el The text, whose style sizes it from `--f`.
  */
