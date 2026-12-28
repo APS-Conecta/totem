@@ -26,8 +26,9 @@ export function feedReader(slug) {
 }
 
 /**
- * Why an ask got no feed, as DisplayScreen takes it: only a 404 says that the address is of no pantalla.
+ * Why an ask of a pantalla or a tótem got no answer it can use: 'missing' when the app says that the address is of none,
+ * with a sentence beside its 404, else 'offline'. With the app switched off, Nextcloud answers a 404 page of its own.
  *
  * @param {Error} error
  */
-export const failureOf = (error) => error.response?.status === 404 ? 'missing' : 'offline'
+export const failureOf = (error) => error.response?.status === 404 && error.response.data?.message ? 'missing' : 'offline'

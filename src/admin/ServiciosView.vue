@@ -376,17 +376,15 @@ export default {
 		 */
 		async removeBox(box) {
 			const asked = this.form
+			const undone = `eliminar «${this.savedName(box)}» de «${this.sidebarName}»`
+			const fallback = 'No se pudo eliminar la ventanilla.'
 			this.forgetOutcome()
-			let reason = ''
 			if (box.id !== null) {
 				try {
 					await admin.boxes.remove(box.id)
 				} catch (error) {
-					reason = await reasonFor(error, { gone: 'Esta ventanilla ya no existe.', fallback: 'No se pudo eliminar la ventanilla.' })
+					this.tellFailure(asked, await reasonFor(error, { gone: 'Esta ventanilla ya no existe.', fallback }), fallback, undone)
 					if (!isGone(error)) {
-						if (this.isOpen(asked)) {
-							this.error = reason
-						}
 						return
 					}
 				}
@@ -394,8 +392,7 @@ export default {
 			}
 			if (this.isOpen(asked)) {
 				this.form.boxes = this.form.boxes.filter(({ key }) => key !== box.key)
-				this.error = reason
-				this.notice = reason ? '' : 'Ventanilla eliminada.'
+				this.notice = this.error ? '' : 'Ventanilla eliminada.'
 			}
 		},
 

@@ -14,6 +14,7 @@ import TotemHome from './TotemHome.vue'
 import { issueTurno, messageFrom, publicServicios, warnError } from '../api.js'
 import { Spinner } from '../aps/spinner.js'
 import { readableOn } from '../lib/color.js'
+import { failureOf } from '../lib/feed.js'
 import { poll } from '../lib/poll.js'
 import { pad, timeOf, useClock } from './clock.js'
 import { vFit } from './fit.js'
@@ -37,7 +38,9 @@ const slug = loadState('totem', 'slug', null)
 const servicios = ref([])
 // Whether the server has given its list: until then, no servicio on screen does not mean there is none.
 const listed = ref(false)
-const offline = ref(false)
+// Why the last ask got no list, as failureOf says it, else ''.
+const failure = ref('')
+const offline = computed(() => failure.value !== '')
 const step = ref('home')
 const servicio = ref(null)
 const ticket = ref(null)
@@ -76,10 +79,10 @@ function startPolling() {
 		onData: (list) => {
 			servicios.value = list
 			listed.value = true
-			offline.value = false
+			failure.value = ''
 		},
-		onOffline: () => {
-			offline.value = true
+		onError: (error) => {
+			failure.value = failureOf(error)
 		},
 		every: 60000,
 	})
@@ -189,7 +192,7 @@ async function answer(preferente, event) {
 		warnError('no se pudo sacar el turno', e)
 		if (!e.response) {
 			// No answer at all: the network is down, the request was not refused.
-			offline.value = true
+			failure.value = 'offline'
 			return
 		}
 		const message = await messageFrom(e, 'No pudimos entregar tu turno. Inténtalo de nuevo.')
@@ -282,6 +285,7 @@ onBeforeUnmount(() => {
 					:servicios="servicios"
 					:listed="listed"
 					:offline="offline"
+					:missing="failure === 'missing'"
 					:page="currentPage"
 					@choose="choose"
 					@page="turnPage" />
