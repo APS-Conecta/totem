@@ -84,7 +84,9 @@ export default {
 					const name = this[plural].find((record) => record.id === id)?.name ?? body.name
 					// The fallback only repeats that it was not saved.
 					const why = reason === sentences.fallback ? '' : ` ${reason}`
-					window.OCP.Toast.error(`No se pudo guardar ${sentences.record ?? `«${name}»`}.${why}`)
+					const textContent = `No se pudo guardar ${sentences.record ?? `«${name}»`}.${why}`
+					// An element, since Nextcloud's toast parses a string as HTML: tags typed in a name would be lost.
+					window.OCP.Toast.error(Object.assign(document.createElement('span'), { textContent }))
 				}
 				if (isGone(error)) {
 					await this.load()
