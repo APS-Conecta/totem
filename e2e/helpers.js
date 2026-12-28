@@ -425,5 +425,6 @@ async function textInside(inner, outer) {
 
 const sidebarOf = (page) => page.getByRole('complementary')
 const nameField = (page) => sidebarOf(page).getByLabel('Nombre', { exact: true })
+const closeEditor = (page) => sidebarOf(page).getByRole('button', { name: 'Cerrar barra lateral' }).click()
 
-module.exports = { APP_SCRIPTS, FEED, LIST, LONG_NAME, LONG_WORD, SECTIONS, STATS, TURNOS, answerQuestion, call, callNew, callNext, chimes, chooseVentanilla, countChimes, countPrints, freeServicio, issue, kiosk, launchSoundBlocked, login, menu, nameField, nextPrefix, onEachView, openDisplay, openQuestion, pausedTotem, sidebarOf, takeTurno, textInside, tileOf, titleOf, world }
+module.exports = { APP_SCRIPTS, FEED, LIST, LONG_NAME, LONG_WORD, SECTIONS, STATS, TURNOS, answerQuestion, call, callNew, callNext, chimes, chooseVentanilla, closeEditor, countChimes, countPrints, freeServicio, issue, kiosk, launchSoundBlocked, login, menu, nameField, nextPrefix, onEachView, openDisplay, openQuestion, pausedTotem, sidebarOf, takeTurno, textInside, tileOf, titleOf, world }

@@ -5,7 +5,7 @@
 // keeps «Guardar unidad» in view. On a wide window every configuration section opens its first item by itself.
 
 const { test, expect } = require('@playwright/test')
-const { LONG_NAME, call, login, nameField, sidebarOf, tileOf, world } = require('./helpers')
+const { LONG_NAME, call, closeEditor, login, nameField, sidebarOf, tileOf, world } = require('./helpers')
 
 const saveButton = (page) => sidebarOf(page).locator('button[type="submit"]')
 
@@ -167,7 +167,7 @@ test.describe('the editor of a configuration section', () => {
 			await expect(sidebarOf(page)).toBeVisible()
 			expect(await opened(page)).toEqual([0])
 
-			await sidebarOf(page).getByRole('button', { name: 'Cerrar barra lateral' }).click()
+			await closeEditor(page)
 			await expect(sidebarOf(page)).toHaveCount(0)
 			if (section === 'servicios') {
 				// The list changes under a closed editor.

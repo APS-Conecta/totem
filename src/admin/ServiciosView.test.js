@@ -539,9 +539,11 @@ describe('ServiciosView ventanillas', () => {
 	})
 
 	it.each([
-		['deleted', () => admin.boxes.remove.mockResolvedValue({})],
-		['refused', () => admin.boxes.remove.mockRejectedValue(refusal(422, 'Esta ventanilla tiene un turno en curso.'))],
-	])('leaves another unidad opened meanwhile alone when the ventanilla is %s', async (_, answer) => {
+		['deleted', () => admin.boxes.remove.mockResolvedValue({}), []],
+		['refused', () => admin.boxes.remove.mockRejectedValue(refusal(422, 'Esta ventanilla tiene un turno en curso.')), ['No se pudo eliminar «Ventanilla 3» de «Farmacia». Esta ventanilla tiene un turno en curso.']],
+	])('leaves another unidad opened meanwhile alone when the ventanilla is %s', async (_, answer, notices) => {
+		const error = vi.fn()
+		vi.stubGlobal('OCP', { Toast: { error } })
 		answer()
 		const wrapper = await mountView()
 		await open(wrapper)
@@ -554,6 +556,7 @@ describe('ServiciosView ventanillas', () => {
 		expect(groups(wrapper)).toEqual(['Ventanilla 2'])
 		expect(wrapper.find('[role="alert"]').exists()).toBe(false)
 		expect(wrapper.text()).not.toContain('Ventanilla eliminada.')
+		expect(error.mock.calls.map(([notice]) => notice.textContent)).toEqual(notices)
 	})
 
 	it('"+ Ventanilla" creates the lowest number free at once, also in the open editor and past what it proposes', async () => {
