@@ -47,6 +47,7 @@ const title = computed(() => {
 		<h2>Sin conexión</h2>
 		<p>Acércate a SOME.</p>
 		<p class="dot">
+			<!-- loading-check: status line -->
 			Reintentando…
 		</p>
 	</div>

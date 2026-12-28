@@ -81,6 +81,7 @@ async function click(name) {
 	await button(name).trigger('click')
 	await settle()
 }
+const spinner = () => wrapper.find('[role="img"][aria-label="Cargando las estadísticas…"]')
 const tableOf = (caption) => wrapper.findAll('table').find((t) => t.find('caption').text() === caption)
 const cells = (tr) => tr.findAll('th, td').map((c) => c.text())
 const bodyRows = (table) => table.findAll('tbody tr').map(cells)
@@ -93,12 +94,12 @@ describe('opening the board', () => {
 		}))
 		wrapper = mount(StatsView, { attachTo: document.body })
 
-		expect(wrapper.text()).toContain('Cargando')
+		expect(spinner().exists()).toBe(true)
 		expect(stats.board).toHaveBeenCalledWith('week', undefined)
 
 		resolve(WEEK)
 		await settle()
-		expect(wrapper.text()).not.toContain('Cargando')
+		expect(spinner().exists()).toBe(false)
 	})
 
 	it('names the period it shows', async () => {

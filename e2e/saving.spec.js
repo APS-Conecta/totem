@@ -5,7 +5,7 @@
 // answer in the list without reading it again, and keeps what was typed when it fails.
 
 const { test, expect } = require('@playwright/test')
-const { call, login, nameField, sidebarOf, world } = require('./helpers')
+const { call, login, menu, nameField, sidebarOf, world } = require('./helpers')
 
 let w
 let totem
@@ -35,9 +35,10 @@ const expectNotice = (page, sentence) => expect(page.locator('.toastify')).toHav
 const ventanillasOf = (page, unidad) => itemOf(page, unidad).getByRole('listitem')
 const ventanillaOf = (page, name) => ventanillasOf(page, w.servicio.name).filter({ hasText: name })
 const pick = (page, name) => itemOf(page, name).locator('[aria-pressed]').click()
+const closeEditor = (page) => sidebarOf(page).getByRole('button', { name: 'Cerrar barra lateral' }).click()
 
 // A ventanilla is edited in the form of its unidad: `opened` is the record picked in the list, `button` what saves it.
-// `late` is how a notice names it once another record is open.
+// `late` is how a notice names it once its form is out of sight.
 const FORMS = [
 	{ what: 'ventanilla', section: 'boxes', opened: () => w.servicio, late: () => `«${w.box.name}» de «${w.servicio.name}»`, button: 'Guardar unidad', field: ventanillaField, listed: ventanillaOf },
 	{ what: 'unidad', section: 'servicios', opened: () => w.servicio, late: () => `«${w.servicio.name}»`, button: 'Guardar unidad', field: nameField, listed: itemOf },
@@ -143,6 +144,7 @@ for (const { what, section, opened, button, field, listed } of FORMS) {
 
 			await expect(sidebarOf(page).getByRole('alert')).toHaveText(sentence)
 			await expect(saveButton(page)).toBeEnabled()
+			await expect(page.locator('.toastify')).toHaveCount(0)
 			await expect(field(page)).toHaveValue(name)
 			await expect(sidebarOf(page).getByText('Guardado.')).toHaveCount(0)
 		}
@@ -279,8 +281,54 @@ test.describe('with another record to open', () => {
 				await expect(sidebarOf(page).getByRole('alert')).toHaveCount(0)
 				await expect(nameField(page)).toHaveValue('A medio editar')
 			})
+
+			test(`a ${failure} of a ${what} that arrives after its editor was closed shows a notice that names it`, async ({ page }) => {
+				const saves = await sendRenamed(page, `Nuevo ${w.prefix}`, answer, form)
+
+				await closeEditor(page)
+				await expect(sidebarOf(page)).toHaveCount(0)
+				saves.release()
+
+				await expectNotice(page, `No se pudo guardar ${late()}.${reason}`)
+				await expect(sidebarOf(page)).toHaveCount(0)
+			})
 		}
+
+		test(`a refusal of a ${what} that arrives after its section was left shows a notice that names it`, async ({ page }) => {
+			const saves = await sendRenamed(page, `Nuevo ${w.prefix}`, refuse, form)
+
+			await menu(page).getByRole('link', { name: 'Atender' }).click()
+			await expect(sidebarOf(page)).toHaveCount(0)
+			saves.release()
+
+			await expectNotice(page, `No se pudo guardar ${late()}. ${TAKEN}`)
+		})
 	}
+
+	test('a refusal that arrives after the editor was closed and opened again on the same record shows in its form', async ({ page }) => {
+		const saves = await sendRenamed(page, `Nuevo ${w.prefix}`, refuse)
+
+		await closeEditor(page)
+		await expect(sidebarOf(page)).toHaveCount(0)
+		await pick(page, w.servicio.name)
+		await expect(saveButton(page)).toBeDisabled()
+		saves.release()
+
+		await expect(sidebarOf(page).getByRole('alert')).toHaveText(TAKEN)
+		await expect(page.locator('.toastify')).toHaveCount(0)
+	})
+
+	test('an answer that arrives after the editor was closed updates the list and shows nothing', async ({ page }) => {
+		const name = `Nuevo ${w.prefix}`
+		const saves = await sendRenamed(page, name)
+
+		await closeEditor(page)
+		saves.release()
+
+		await expect(ventanillasOf(page, w.servicio.name)).toHaveText([name])
+		await expect(sidebarOf(page)).toHaveCount(0)
+		await expect(page.locator('.toastify')).toHaveCount(0)
+	})
 
 	test('a new tótem refused after another record was opened is named as it was typed', async ({ page }) => {
 		await page.goto('/apps/totem/admin#totems')

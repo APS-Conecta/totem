@@ -39,9 +39,7 @@
 			<NcNoteCard v-if="error" type="error">
 				{{ error }}
 			</NcNoteCard>
-			<p v-else-if="!board" class="totem-pane__state" role="status">
-				Cargando…
-			</p>
+			<Spinner v-else-if="!board" label="Cargando las estadísticas…" />
 
 			<template v-else>
 				<p v-if="isEmpty" class="totem-pane__state" role="status">
@@ -132,6 +130,7 @@ import StatsDetail from './StatsDetail.vue'
 import StatsFigures from './StatsFigures.vue'
 import StatsTable from './StatsTable.vue'
 import { messageFrom, stats, warnError } from '../api.js'
+import { Spinner } from '../aps/spinner.js'
 import { dayLabel, dayTick, periodLabel } from './format.js'
 
 const KINDS = [
@@ -142,7 +141,7 @@ const KINDS = [
 
 export default {
 	name: 'StatsView',
-	components: { NcAppContent, NcAppSidebar, NcButton, NcNoteCard, PaneHeader, StatsChart, StatsDetail, StatsFigures, StatsTable },
+	components: { NcAppContent, NcAppSidebar, NcButton, NcNoteCard, PaneHeader, Spinner, StatsChart, StatsDetail, StatsFigures, StatsTable },
 	data() {
 		return { KINDS, kind: 'week', board: null, error: '', selectedKey: null }
 	},
@@ -238,6 +237,15 @@ export default {
 </script>
 
 <style scoped>
+/* While it waits the view fills the window, so the spinner is in the middle of what the title and the note leave. */
+.totem-stats:has(> .loading-icon) {
+	min-height: 100%;
+}
+
+.totem-stats > .loading-icon {
+	flex: 1;
+}
+
 .totem-stats__buttons,
 .totem-stats__when {
 	display: inline-flex;
