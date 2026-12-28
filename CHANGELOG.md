@@ -7,6 +7,124 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-28
+
+### Added
+
+- On the tótem a unidad outside its hours is grey, with a lock and «Cerrada. Atiende de 08:00 a 20:00», and cannot be
+  chosen. It closes and opens by itself with the list the tótem asks for once a minute; the server's clock decides
+  (#235).
+- The editor of a Pantalla has «Sonido desde el encendido»: the command that opens it in Chrome with sound from the
+  start, with «Copiar» (#233).
+- `occ totem:first-setup [<sector>...]` creates the starting set of a new centre: one unidad per sector with its
+  «Ventanilla 1», «Pantalla 1» and «Tótem 1». It runs once, and only while Tótem is empty (#248).
+
+### Changed
+
+- `src/aps/spinner.js` and `vendor/aps/common/src/StartupScreen.php`, aps-common's shared loading piece, join the
+  synced copies (#222).
+- Every page of Tótem starts on Nextcloud's spinner instead of an empty page, and the kiosk and the display show it
+  over the whole screen. If the page has not started after 20 seconds, a grey line under it says that it could not load
+  and what to do (#223).
+- The statistics wait on the same spinner, with no text on the screen, and a screen reader says what is loading (#223).
+- `docs/mockups/redesign.html`, approved on 2026-12-25, is the mockup the screens follow, with its brief
+  `docs/mockups/redesign-prompt.md`; AGENTS.md names it, and the two older mockups say which parts still hold (#227).
+- The Pantalla starts its sound as it opens, and on any touch or key where the browser blocks it. The button «Toca aquí
+  para activar el sonido» and the footer's caption about sound are gone (#232).
+- A ventanilla belongs to one unidad, the first in its list, and may help the others: each unidad can have its own
+  «Ventanilla 1», and a second one in the same unidad is refused. When it calls for a unidad it helps, the voice adds its
+  own («Dirígete a ventanilla 1 de Sector Luna.»). A ventanilla saved before keeps its list (#234).
+- The Tótem's home screen shows one white card per unidad, with its prefix on a block of its colour, its name in bold at
+  the largest size that fits, how many turnos wait and until when it attends. The cards fill the screen whatever their
+  number and its shape; from seven unidades on, pages of six say «Página 1 de 2». The header has the centre's name, the
+  clock, «Toca la unidad a la que vienes» and the three steps (#236).
+- The Tótem's question screen has the unidad's name in the header, three drawings with their words («60 años o más»,
+  «Discapacidad», «Cuidas a alguien») and two answers of the same size: «Sí», Atención preferente, and «No», Atención
+  general. On a wide screen the answers stand to the right of the question. The answer that was tapped shows a small
+  spinner until the turno arrives (#237).
+- The Tótem's last screen is a paper ticket: the unidad on its colour, the number as large as the screen allows,
+  «Atención preferente» when it applies and «Retira tu ticket y espera tu llamado.», with three drawings of what to do
+  next. The new button «Terminar» goes home at once and empties during the eight seconds before the screen does it (#238).
+- The refusal, «Sin conexión» and the ticket that did not print are light screens with one sentence and what to do. A
+  Tótem with no unidad to offer says «Aún no hay unidades» (#238).
+- The Pantalla fills the screen: a header with the centre's name, the date and a large clock, and the current llamado
+  in three bands, the unidad on its colour, the number, and an arrow with the ventanilla, with its own unidad when it
+  helps another. The six «Últimos llamados» share the height, each with its ventanilla and unidad (#239).
+- Before the first llamado of the Día the Pantalla says «Espera aquí tu llamado», with three drawings of what to do. The
+  footer is gone: a lost connection shows in the header as «Sin conexión» (#239).
+- «Unidades» and «Ventanillas» are one section, «Unidades y ventanillas»: each unidad is listed with its ventanillas, and
+  its editor holds them, with their name, the other unidades they help («También atiende») and «Agregar ventanilla».
+  «+ Ventanilla» on a unidad creates the next number at once. The address `/admin#boxes` opens this section (#240).
+- «Unidades y ventanillas» shows one tile per unidad: its colour and prefix, its hours, quota and state, and its
+  ventanillas. The editor shows the Tótem's own card, which follows the name, the prefix, the colour and the hours
+  while they are typed, and offers eight colours that text can be read on, besides any other (#241).
+- On a window wider than 1180 px, each configuration section opens its first item by itself. «Guardar» stays in view
+  in the editor of a unidad and of a pantalla (#241).
+- «Ventanilla» in the menu is «Atender», with the number of turnos waiting beside it. Without a remembered ventanilla it
+  shows one tile per unidad: how many wait, the longest wait, its ventanillas as large buttons that say «Libre» or which
+  turno they hold, and the next turnos in the order they are called (#242).
+- Atender shows everything in one view: how many wait and the longest wait, what the ventanilla closed that day
+  (atendidos and no se presentó), the turno on its unidad's colour with its timer or the next one with the reason, the
+  whole waiting list, which is no longer in the sidebar, and the last three turnos of the ventanilla (#243).
+- «Pantallas» and «Tótems» show a tile for each one, with a small live view of its real screen: the same call or the
+  same unidades, with no sound and nothing to touch. The tile has its address, with «Editar», «Abrir» and «Copiar
+  dirección», in place of the editor (#244).
+- «Guardar tótem» stays in view in the editor of a Tótem, as in those of a unidad and of a Pantalla (#244).
+- Estadísticas shows the period as charts with the same counts: a column per day for a week or a month, and a bar per
+  unidad, the sectores apart, each split into atendidos, no se presentó and sin atender. The period is chosen in the title
+  row, and the tables, the CSV and the split in the sidebar do not change (#245).
+- The staff app uses the whole window: the tiles, the queue and the charts grow with it, and only text read as a
+  paragraph keeps its line length (#246).
+- On a phone the staff menu is a row above the section, always in view, in place of a button that opens it (#246).
+- The name of a unidad has up to 60 characters instead of 28. The Tótem, the Pantalla and the printed ticket show it
+  whole: it takes the lines it needs, and the turno's number, the ventanilla and the answers keep their size (#247).
+- The name of a unidad, a ventanilla, a pantalla or a tótem is refused when it holds a line break or another control
+  character (#248).
+
+### Fixed
+
+- The e2e suite gives each unidad a prefix no other unidad of the run holds, so two parallel workers never ask for the
+  same one («Ya existe una unidad con el prefijo …») (#209).
+- `e2e/responsive.spec.js` runs more than once on one instance: before it creates its unidad it takes the prefix `WWWW`
+  back from whatever unidad an earlier run left («Ya existe una unidad con el prefijo WWWW.») (#215).
+- Nextcloud's menu, the browser's tab, the list of apps and the staff app's navigation say «Tótem», also for an account
+  in English (#218).
+- The links «Abrir tótem» and «Abrir pantalla» and the mark «SIGUIENTE» can be read: they were white on white or on a
+  near-white row (#229).
+- In the suite, the Tótem's page and the printed ticket say the centre's short name instead of the suite's; without
+  the suite, or with no short name set, they say that Nextcloud's name (#221).
+- The kiosk and the display are light on a device in dark mode: white, with Nextcloud's light theme, from before the
+  app draws (#228).
+- The address of a Pantalla that does not exist says «Esta pantalla no existe. Revisa la dirección en Tótem, Pantallas.»
+  instead of «Sin conexión con el servidor». The page keeps asking, so a Pantalla created there later shows by itself
+  (#230).
+- «Guardar» in Unidades, Ventanillas, Pantallas and Tótems shows a small spinner and is disabled until the answer
+  arrives, so a save cannot be sent twice; «Guardado.» shows beside the button, the list takes the new values from the
+  answer, and an error keeps what was typed (#231).
+- The longest name of a unidad wraps in «Pantallas», «Tótems» and the lists of unidades of the editors, where it was
+  only read by scrolling sideways (#244).
+- The longest name of a unidad wraps in «Atender», under the ventanilla's name and under the turno, and after «También» in
+  «Unidades y ventanillas», where it ran past the panel or was cut (#246).
+- With Nextcloud's light theme, the staff pages look the same on a device in dark mode: the browser's own controls, such
+  as the clock of an hour, are light too (#246).
+- «Últimos llamados» shows the whole name of a unidad under its ventanilla, where a long one ended in «…» (#247).
+- The e2e helpers that issue a turno and call it hold when the Día changes between the two: the box finds none waiting,
+  so they issue another («No hay turnos en espera.») (#256).
+- `e2e/tts.spec.js` passes whether or not the instance has another box, whose presence changes how the box is said
+  (#258), also after a run that died before its cleanup (#220).
+- A save in Unidades, Ventanillas, Pantallas and Tótems that fails after another record was opened shows a notice that
+  names what was not saved and gives the reason, and leaves the open form alone (#261).
+- In the editors of Configuración, what a person types while the editor is still opening stays in the field: the
+  editor's title took the focus from it, and part of the name was lost (#273).
+- The ticket that the browser prints shows the whole number of the turno in any font: the number takes the largest size
+  that fits the paper, where the paper cut it at both edges (#280).
+- «Anterior» and «Siguiente» keep their whole word on an upright Tótem, where a wide font ended them in «…» (#280).
+- A save in Unidades, Ventanillas, Pantallas and Tótems that fails after its editor was closed, or after its section was
+  left, shows a notice that names what was not saved and gives the reason (#289).
+- The ticket that the browser prints starts at the corner of the paper and keeps every line inside what an 80 mm printer
+  reaches. Nextcloud's margin moved it 2 mm to the right, where the last letters could be cut, and left 13 mm blank on
+  top (#290).
+
 ## [0.5.2] - 2026-12-19
 
 ### Changed
