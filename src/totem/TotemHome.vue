@@ -1,9 +1,9 @@
 <!-- SPDX-FileCopyrightText: 2026 APS Conecta -->
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!--
-	The totem's home screen and «Sin conexión», from the list it is given: it asks the server nothing, keeps no time and
-	prints nothing. It fills a `.t-page .totem` inside an element that is the size container `scr`. Whoever mounts it sets
-	--k, one design pixel fitted to that element (docs/adr/0006).
+	The totem's home screen, «Sin conexión» and «Este tótem no existe», from the list it is given: it asks the server
+	nothing, keeps no time and prints nothing. It fills a `.t-page .totem` inside an element that is the size container
+	`scr`. Whoever mounts it sets --k, one design pixel fitted to that element (docs/adr/0006).
 -->
 <script setup>
 import { computed } from 'vue'
@@ -21,8 +21,10 @@ const props = defineProps({
 	servicios: { type: Array, required: true },
 	/** Whether the server has given its list: until then, no servicio on screen does not mean there is none. */
 	listed: { type: Boolean, required: true },
-	/** Whether the server cannot be reached: the notice takes the place of the cards. */
+	/** Whether the last ask got no list: a notice takes the place of the cards. */
 	offline: { type: Boolean, required: true },
+	/** Whether that is because the address is of no tótem. */
+	missing: { type: Boolean, default: false },
 	/** Which page of cards shows, from 0. */
 	page: { type: Number, default: 0 },
 })
@@ -44,9 +46,12 @@ const title = computed(() => {
 		<time>{{ clock }}</time>
 	</ScreenHeader>
 	<div v-if="offline" class="t-msg" role="alert">
-		<h2>Sin conexión</h2>
+		<h2>{{ missing ? 'Este tótem no existe' : 'Sin conexión' }}</h2>
 		<p>Acércate a SOME.</p>
-		<p class="dot">
+		<p v-if="missing" class="dot">
+			Revisa la dirección en Tótem, Tótems.
+		</p>
+		<p v-else class="dot">
 			<!-- loading-check: status line -->
 			Reintentando…
 		</p>
