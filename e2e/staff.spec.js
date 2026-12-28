@@ -4,7 +4,7 @@
 // middle and the sidebar on the right. Names carry the run's id so nothing collides with an earlier run.
 
 const { test, expect } = require('@playwright/test')
-const { SECTIONS, call, callNew, chooseVentanilla, closeEditor, issue, login, menu, nextPrefix, openUnidad, saveUnidad, sidebarOf, tileOf, ventanilla, world } = require('./helpers')
+const { LIST, SECTIONS, call, callNew, chooseVentanilla, closeEditor, issue, login, menu, nextPrefix, openUnidad, saveUnidad, sidebarOf, tileOf, ventanilla, world } = require('./helpers')
 
 const here = (page) => new URL(page.url()).pathname + new URL(page.url()).hash
 
@@ -494,17 +494,25 @@ test.describe('the staff app fits any screen', () => {
 		test(`at ${width}x${height} (${touch ? 'touch' : 'mouse'}) no section scrolls sideways and every control is at least ${minimum}px`, async ({ browser }) => {
 			const page = await (await browser.newContext({ viewport: { width, height }, hasTouch: touch, locale: 'es-CL' })).newPage()
 			await login(page)
+			// One tótem with seven unidades, so its small view has the kiosk's pager. Stand-ins: the instance keeps nothing.
+			const unidad = { color: '#1f5fbf', opens: '00:00', closes: '23:59', isOpen: true, waiting: 0 }
+			await page.route(LIST, (route) => route.fulfill({ json: [1, 2, 3, 4, 5, 6, 7].map((id) => ({ ...unidad, id, name: `Unidad ${id}`, prefix: `U${id}` })) }))
+			await page.route(/\/apps\/totem\/totems$/, (route) => route.fulfill({ json: [{ id: 1, slug: 'lugar', name: 'Lugar', servicioIds: [], printerHost: null, printerPort: 9100, printerOk: null, printerCheckedAt: null }] }))
 
 			for (const section of SECTIONS) {
 				await page.goto(section.path)
 				await expect(page.locator('.totem-pane')).toBeVisible()
+				if (section.link === 'Tótems') {
+					await expect(page.locator('[inert]').getByText('Página 1 de 2')).toBeVisible()
+				}
 				await page.waitForTimeout(400)
 
 				const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
 				expect(overflow, `${section.link} overflows the page`).toBeLessThanOrEqual(0)
 
+				// What stands inside an inert element is a picture: nobody can tap it.
 				const small = await page.evaluate((least) => [...document.querySelectorAll('.totem-pane button, .totem-pane a.button-vue')]
-					.filter((el) => el.offsetParent !== null && getComputedStyle(el).visibility !== 'hidden')
+					.filter((el) => !el.closest('[inert]') && el.offsetParent !== null && getComputedStyle(el).visibility !== 'hidden')
 					.map((el) => ({ text: el.textContent.trim().slice(0, 24), height: Math.round(el.getBoundingClientRect().height) }))
 					.filter((el) => el.height > 0 && el.height < least - 0.5), minimum)
 				expect(small, `${section.link} has controls under ${minimum}px`).toEqual([])
