@@ -4,7 +4,7 @@
 // middle and the sidebar on the right. Names carry the run's id so nothing collides with an earlier run.
 
 const { test, expect } = require('@playwright/test')
-const { SECTIONS, call, callNew, chooseVentanilla, issue, login, menu, nextPrefix, tileOf, world } = require('./helpers')
+const { SECTIONS, call, callNew, chooseVentanilla, closeEditor, issue, login, menu, nextPrefix, tileOf, world } = require('./helpers')
 
 const here = (page) => new URL(page.url()).pathname + new URL(page.url()).hash
 
@@ -356,7 +356,7 @@ test.describe('a unidad and its ventanillas', () => {
 			await openUnidad(page, w.servicio.name)
 			await sidebarOf(page).getByRole('button', { name: 'Agregar ventanilla' }).click()
 			await expect(ventanilla(page, 'Ventanilla 2')).toBeVisible()
-			await sidebarOf(page).getByRole('button', { name: 'Cerrar barra lateral' }).click()
+			await closeEditor(page)
 			await expect(ventanilla(page, 'Ventanilla 2')).toHaveCount(0)
 
 			await tileOf(page, w.servicio.name).getByRole('button', { name: `Agregar ventanilla a ${w.servicio.name}` }).click()

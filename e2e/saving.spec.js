@@ -2,15 +2,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Saving a unidad, a ventanilla, a pantalla or a tótem says that it is working, cannot be sent twice, puts the
-// answer in the list without reading it again, and keeps what was typed when it fails.
+// answer in the list without reading it again, and keeps what was typed when it fails. A save, a deletion or a test print
+// that fails says so in its form, or in a notice once that form is off the screen.
 
 const { test, expect } = require('@playwright/test')
-const { call, login, menu, nameField, sidebarOf, world } = require('./helpers')
+const { call, closeEditor, login, menu, nameField, sidebarOf, world } = require('./helpers')
 
 let w
 let totem
 
-const createTotem = (page, name, servicio) => call(page, 'POST', '/apps/totem/totems', { name, servicioIds: [servicio.id], printerHost: '', printerPort: 9100 })
+const createTotem = (page, name, servicio) => call(page, 'POST', '/apps/totem/totems', { name, servicioIds: [servicio.id], printerHost: '192.168.1.50', printerPort: 9100 })
 
 test.beforeEach(async ({ page }) => {
 	await login(page)
@@ -35,7 +36,6 @@ const expectNotice = (page, sentence) => expect(page.locator('.toastify')).toHav
 const ventanillasOf = (page, unidad) => itemOf(page, unidad).getByRole('listitem')
 const ventanillaOf = (page, name) => ventanillasOf(page, w.servicio.name).filter({ hasText: name })
 const pick = (page, name) => itemOf(page, name).locator('[aria-pressed]').click()
-const closeEditor = (page) => sidebarOf(page).getByRole('button', { name: 'Cerrar barra lateral' }).click()
 
 // A ventanilla is edited in the form of its unidad: `opened` is the record picked in the list, `button` what saves it.
 // `late` is how a notice names it once its form is out of sight.
@@ -47,12 +47,77 @@ const FORMS = [
 ]
 
 const TAKEN = 'Ese nombre ya está en uso.'
-const refuse = (route) => route.fulfill({ status: 422, contentType: 'application/json', body: JSON.stringify({ message: TAKEN }) })
+const refuseWith = (message) => (route) => route.fulfill({ status: 422, contentType: 'application/json', body: JSON.stringify({ message }) })
+const refuse = refuseWith(TAKEN)
 const disconnect = (route) => route.abort()
+const answerGone = (route) => route.fulfill({ status: 404 })
+
+const pressDelete = (label) => async (page) => {
+	await sidebarOf(page).getByRole('button', { name: label }).click()
+	await sidebarOf(page).getByRole('button', { name: 'Sí, eliminar' }).click()
+}
+const HOLDS_TURNO = 'Esta ventanilla tiene un turno en curso.'
+const NO_ANSWER = 'No se pudo imprimir: la impresora no respondió. Revisa que esté encendida y conectada a la red.'
+
+// What a form does besides saving: `path` is where `ask` sends it, `undone` how a notice starts once the form is off the
+// screen. Each failure is an answer, the form's sentence for it, and what the notice adds to its start. A 404 comes last:
+// it takes the ventanilla out of the lists.
+const ACTIONS = [
+	{
+		what: 'the deletion of a ventanilla',
+		section: 'servicios',
+		path: 'boxes',
+		opened: () => w.servicio,
+		ask: pressDelete('Eliminar ventanilla'),
+		undone: () => `No se pudo eliminar «${w.box.name}» de «${w.servicio.name}».`,
+		failures: [
+			[refuseWith(HOLDS_TURNO), HOLDS_TURNO, ` ${HOLDS_TURNO}`],
+			[disconnect, 'No se pudo eliminar la ventanilla.', ''],
+			[answerGone, 'Esta ventanilla ya no existe.', ' Esta ventanilla ya no existe.'],
+		],
+	},
+	{
+		what: 'the deletion of a pantalla',
+		section: 'pantallas',
+		path: 'pantallas',
+		opened: () => w.screen,
+		ask: pressDelete('Eliminar pantalla'),
+		undone: () => `No se pudo eliminar «${w.screen.name}».`,
+		failures: [
+			[disconnect, 'No se pudo eliminar la pantalla.', ''],
+			[answerGone, 'Esta pantalla ya no existe.', ' Esta pantalla ya no existe.'],
+		],
+	},
+	{
+		what: 'the deletion of a tótem',
+		section: 'totems',
+		path: 'totems',
+		opened: () => totem,
+		ask: pressDelete('Eliminar tótem'),
+		undone: () => `No se pudo eliminar «${totem.name}».`,
+		failures: [
+			[disconnect, 'No se pudo eliminar el tótem.', ''],
+			[answerGone, 'Este tótem ya no existe.', ' Este tótem ya no existe.'],
+		],
+	},
+	{
+		what: 'the test print of a tótem',
+		section: 'totems',
+		path: 'totems/\\d+/test-print',
+		opened: () => totem,
+		ask: (page) => sidebarOf(page).getByRole('button', { name: 'Probar impresión' }).click(),
+		undone: () => `No se pudo probar la impresión de «${totem.name}».`,
+		failures: [
+			[(route) => route.fulfill({ json: { printed: false, totem } }), NO_ANSWER, ` ${NO_ANSWER}`],
+			[disconnect, 'No se pudo probar la impresión.', ''],
+			[answerGone, 'Este tótem ya no existe.', ' Este tótem ya no existe.'],
+		],
+	},
+]
 
 /**
- * Every save the section sends from now on waits for `release()`, then `answer` settles it (the server, unless given);
- * `sent` and `reads` list its saves and list reads.
+ * Every save, deletion or test print the section sends from now on waits for `release()`, then `answer` settles it (the
+ * server, unless given); `sent` and `reads` list those requests and the list reads.
  */
 async function holdSaves(page, section, answer = (route) => route.continue()) {
 	const sent = []
@@ -72,6 +137,15 @@ async function holdSaves(page, section, answer = (route) => route.continue()) {
 		}
 	})
 	return { sent, reads, release }
+}
+
+/** Opens the record of one of ACTIONS and asks for it, held as in `holdSaves`. */
+async function askHeld(page, { path, opened, ask }, answer) {
+	await pick(page, opened().name)
+	const held = await holdSaves(page, path, answer)
+	await ask(page)
+	await expect.poll(() => held.sent).toHaveLength(1)
+	return held
 }
 
 /** Presses the button twice before the page can redraw; answers the ms until it is disabled with its spinner. */
@@ -151,6 +225,48 @@ for (const { what, section, opened, button, field, listed } of FORMS) {
 
 		await saveButton(page).click()
 		await expect(listed(page, name)).toBeVisible()
+	})
+}
+
+for (const action of ACTIONS) {
+	const { what, section, undone, failures } = action
+
+	test(`${what} that fails with its editor open says so in the form and shows no notice`, async ({ page }) => {
+		await page.goto(`/apps/totem/admin#${section}`)
+		for (const [answer, sentence] of failures) {
+			const held = await askHeld(page, action, answer)
+			held.release()
+
+			await expect(sidebarOf(page).getByRole('alert')).toHaveText(sentence)
+			await expect(page.locator('.toastify')).toHaveCount(0)
+		}
+	})
+
+	test(`${what} that fails after its editor was closed shows a notice that names it`, async ({ page }) => {
+		await page.goto(`/apps/totem/admin#${section}`)
+		for (const [answer, , reason] of failures) {
+			const held = await askHeld(page, action, answer)
+			await closeEditor(page)
+			await expect(sidebarOf(page)).toHaveCount(0)
+			held.release()
+
+			await expectNotice(page, `${undone()}${reason}`)
+			await expect(sidebarOf(page)).toHaveCount(0)
+			await page.locator('.toastify .toast-close').click()
+			await expect(page.locator('.toastify')).toHaveCount(0)
+		}
+	})
+
+	test(`${what} that fails after its section was left shows a notice that names it`, async ({ page }) => {
+		const [answer, , reason] = failures[0]
+		await page.goto(`/apps/totem/admin#${section}`)
+		const held = await askHeld(page, action, answer)
+
+		await menu(page).getByRole('link', { name: 'Atender' }).click()
+		await expect(sidebarOf(page)).toHaveCount(0)
+		held.release()
+
+		await expectNotice(page, `${undone()}${reason}`)
 	})
 }
 
@@ -302,6 +418,24 @@ test.describe('with another record to open', () => {
 			saves.release()
 
 			await expectNotice(page, `No se pudo guardar ${late()}. ${TAKEN}`)
+		})
+	}
+
+	for (const action of ACTIONS) {
+		const { what, section, undone, failures } = action
+
+		test(`${what} that fails after another record was opened shows a notice that names it`, async ({ page }) => {
+			const [answer, , reason] = failures[0]
+			await page.goto(`/apps/totem/admin#${section}`)
+			const held = await askHeld(page, action, answer)
+
+			await pick(page, another[section]().name)
+			await nameField(page).fill('A medio editar')
+			held.release()
+
+			await expectNotice(page, `${undone()}${reason}`)
+			await expect(sidebarOf(page).getByRole('alert')).toHaveCount(0)
+			await expect(nameField(page)).toHaveValue('A medio editar')
 		})
 	}
 

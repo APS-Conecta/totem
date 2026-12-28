@@ -5,7 +5,7 @@
 // row above the section. The longest name of a unidad stays inside what holds it.
 
 const { test, expect } = require('@playwright/test')
-const { LONG_WORD, SECTIONS, call, chooseVentanilla, issue, login, menu, nextPrefix, onEachView, sidebarOf, textInside, tileOf, titleOf, world } = require('./helpers')
+const { LONG_WORD, SECTIONS, call, chooseVentanilla, closeEditor, issue, login, menu, nextPrefix, onEachView, sidebarOf, textInside, tileOf, titleOf, world } = require('./helpers')
 
 let w
 let long
@@ -72,7 +72,7 @@ for (const [width, height] of [[1440, 900], [1920, 1080]]) {
 				await expect(editor).toBeVisible()
 				await expect.poll(async () => (await editor.boundingBox()).x + (await editor.boundingBox()).width).toBeLessThanOrEqual(width)
 				await reaches(`${view}, editor open`)
-				await editor.getByRole('button', { name: 'Cerrar barra lateral' }).click()
+				await closeEditor(page)
 				await expect(editor).toHaveCount(0)
 			}
 			await reaches(view)
