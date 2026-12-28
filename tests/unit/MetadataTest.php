@@ -113,11 +113,14 @@ class MetadataTest extends TestCase {
 		}
 	}
 
-	public function testNoPageShowsAMessageWhileItsAppLoads(): void {
+	public function testEveryPageStartsOnTheStartupScreenAlone(): void {
 		foreach (['totem', 'display', 'staff'] as $page) {
-			$markup = trim((string)preg_replace('/<\?php.*?\?>/s', '', (string)file_get_contents(self::APP_DIR . "/templates/$page.php")));
+			$template = (string)file_get_contents(self::APP_DIR . "/templates/$page.php");
+			$markup = trim((string)preg_replace('/<\?php.*?\?>/s', '', $template));
+			$message = "$page must print the shared startup screen in its mount point, and nothing beside it";
 
-			$this->assertSame(sprintf('<div id="totem-%s"></div>', $page), $markup, "$page must ship an empty mount point, nothing a patient could read");
+			$this->assertStringContainsString(sprintf('<div id="totem-%s"><?php print_unescaped(\APS\Common\StartupScreen::html(\'Totem\')); ?></div>', $page), $template, $message);
+			$this->assertSame(sprintf('<div id="totem-%s"></div>', $page), $markup, $message);
 		}
 	}
 
