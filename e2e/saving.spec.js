@@ -10,10 +10,12 @@ const { call, login, nameField, sidebarOf, world } = require('./helpers')
 let w
 let totem
 
+const createTotem = (page, name, servicio) => call(page, 'POST', '/apps/totem/totems', { name, servicioIds: [servicio.id], printerHost: '', printerPort: 9100 })
+
 test.beforeEach(async ({ page }) => {
 	await login(page)
 	w = await world(page)
-	totem = await call(page, 'POST', '/apps/totem/totems', { name: `Tótem ${w.prefix}`, servicioIds: [w.servicio.id], printerHost: '', printerPort: 9100 })
+	totem = await createTotem(page, `Tótem ${w.prefix}`, w.servicio)
 })
 
 test.afterEach(async ({ page }) => {
@@ -26,19 +28,26 @@ const addressOf = (section) => new RegExp(`/apps/totem/${section}(/\\d+)?$`)
 const ventanillaField = (page) => sidebarOf(page).getByLabel('Nombre de la ventanilla')
 /** Found by its place in the form: a busy button's accessible name may start with its spinner's. */
 const saveButton = (page) => sidebarOf(page).locator('button[type="submit"]')
-/** A unidad is a tile; a pantalla or a tótem, the header of its row. */
-const itemOf = (page, name) => page.getByRole('article', { name, exact: true }).or(page.getByRole('rowheader', { name, exact: true }))
+/** Every unidad, pantalla and tótem is a tile. */
+const itemOf = (page, name) => page.getByRole('article', { name, exact: true })
+/** Nextcloud's own notice, whose close button is part of its text. */
+const expectNotice = (page, sentence) => expect(page.locator('.toastify')).toHaveText(`${sentence}✖`)
 const ventanillasOf = (page, unidad) => itemOf(page, unidad).getByRole('listitem')
 const ventanillaOf = (page, name) => ventanillasOf(page, w.servicio.name).filter({ hasText: name })
 const pick = (page, name) => itemOf(page, name).locator('[aria-pressed]').click()
 
 // A ventanilla is edited in the form of its unidad: `opened` is the record picked in the list, `button` what saves it.
+// `late` is how a notice names it once another record is open.
 const FORMS = [
-	{ what: 'ventanilla', section: 'boxes', opened: () => w.servicio, button: 'Guardar unidad', field: ventanillaField, listed: ventanillaOf },
-	{ what: 'unidad', section: 'servicios', opened: () => w.servicio, button: 'Guardar unidad', field: nameField, listed: itemOf },
-	{ what: 'pantalla', section: 'pantallas', opened: () => w.screen, button: 'Guardar pantalla', field: nameField, listed: itemOf },
-	{ what: 'tótem', section: 'totems', opened: () => totem, button: 'Guardar tótem', field: nameField, listed: itemOf },
+	{ what: 'ventanilla', section: 'boxes', opened: () => w.servicio, late: () => `«${w.box.name}» de «${w.servicio.name}»`, button: 'Guardar unidad', field: ventanillaField, listed: ventanillaOf },
+	{ what: 'unidad', section: 'servicios', opened: () => w.servicio, late: () => `«${w.servicio.name}»`, button: 'Guardar unidad', field: nameField, listed: itemOf },
+	{ what: 'pantalla', section: 'pantallas', opened: () => w.screen, late: () => `«${w.screen.name}»`, button: 'Guardar pantalla', field: nameField, listed: itemOf },
+	{ what: 'tótem', section: 'totems', opened: () => totem, late: () => `«${totem.name}»`, button: 'Guardar tótem', field: nameField, listed: itemOf },
 ]
+
+const TAKEN = 'Ese nombre ya está en uso.'
+const refuse = (route) => route.fulfill({ status: 422, contentType: 'application/json', body: JSON.stringify({ message: TAKEN }) })
+const disconnect = (route) => route.abort()
 
 /**
  * Every save the section sends from now on waits for `release()`, then `answer` settles it (the server, unless given);
@@ -125,8 +134,8 @@ for (const { what, section, opened, button, field, listed } of FORMS) {
 		await field(page).fill(name)
 
 		const failures = [
-			[(route) => route.fulfill({ status: 422, contentType: 'application/json', body: JSON.stringify({ message: 'Ese nombre ya está en uso.' }) }), 'Ese nombre ya está en uso.'],
-			[(route) => route.abort(), /^No se pudo guardar/],
+			[refuse, TAKEN],
+			[disconnect, /^No se pudo guardar/],
 		]
 		for (const [fail, sentence] of failures) {
 			await page.route(addressOf(section), fail, { times: 1 })
@@ -194,24 +203,27 @@ test('a ventanilla deleted while its unidad is being saved is not created', asyn
 	}
 })
 
-test.describe('with another unidad to open', () => {
+test.describe('with another record to open', () => {
 	let other
+	let otherTotem
 
 	test.beforeEach(async ({ page }) => {
 		other = await world(page)
+		otherTotem = await createTotem(page, `Otro ${other.prefix}`, other.servicio)
 	})
 
 	test.afterEach(async ({ page }) => {
 		await page.unrouteAll({ behavior: 'ignoreErrors' })
+		await call(page, 'DELETE', `/apps/totem/totems/${otherTotem.id}`).catch(() => {})
 		await other.cleanup()
 	})
 
-	/** Renames the world's ventanilla in its unidad's form and sends it, held as in `holdSaves`. */
-	async function sendRenamed(page, name, answer) {
-		await page.goto('/apps/totem/admin#boxes')
-		await pick(page, w.servicio.name)
-		await ventanillaField(page).fill(name)
-		const saves = await holdSaves(page, 'boxes', answer)
+	/** Renames a record of the world (its ventanilla, unless given) in its form and sends it, held as in `holdSaves`. */
+	async function sendRenamed(page, name, answer, { section, opened, field } = FORMS[0]) {
+		await page.goto(`/apps/totem/admin#${section}`)
+		await pick(page, opened().name)
+		await field(page).fill(name)
+		const saves = await holdSaves(page, section, answer)
 		await pressTwice(saveButton(page))
 		return saves
 	}
@@ -244,10 +256,43 @@ test.describe('with another unidad to open', () => {
 		saves.release()
 		await settled
 
+		await expectNotice(page, `No se pudo guardar «${w.box.name}» de «${w.servicio.name}». ${w.box.name} ya no existe.`)
 		await expect(sidebarOf(page).getByRole('alert')).toHaveCount(0)
 		await expect(nameField(page)).toHaveValue('A medio editar')
 		await pick(page, w.servicio.name)
 		await expect(ventanillaField(page)).toHaveValue(w.box.name)
 		await expect(saveButton(page)).toBeEnabled()
+	})
+
+	const another = { boxes: () => other.servicio, servicios: () => other.servicio, pantallas: () => other.screen, totems: () => otherTotem }
+	for (const form of FORMS) {
+		const { what, section, late } = form
+		for (const [failure, answer, reason] of [['refusal', refuse, ` ${TAKEN}`], ['lost connection', disconnect, '']]) {
+			test(`a ${failure} of a ${what} that arrives after another record was opened shows a notice that names it`, async ({ page }) => {
+				const saves = await sendRenamed(page, `Nuevo ${w.prefix}`, answer, form)
+
+				await pick(page, another[section]().name)
+				await nameField(page).fill('A medio editar')
+				saves.release()
+
+				await expectNotice(page, `No se pudo guardar ${late()}.${reason}`)
+				await expect(sidebarOf(page).getByRole('alert')).toHaveCount(0)
+				await expect(nameField(page)).toHaveValue('A medio editar')
+			})
+		}
+	}
+
+	test('a new tótem refused after another record was opened is named as it was typed', async ({ page }) => {
+		await page.goto('/apps/totem/admin#totems')
+		await page.getByRole('button', { name: 'Nuevo tótem' }).click()
+		await nameField(page).fill(`Nuevo <b>${w.prefix}</b>`)
+		const saves = await holdSaves(page, 'totems', refuse)
+		await pressTwice(saveButton(page))
+
+		await pick(page, otherTotem.name)
+		saves.release()
+
+		await expectNotice(page, `No se pudo guardar «Nuevo <b>${w.prefix}</b>». ${TAKEN}`)
+		await expect(sidebarOf(page).getByRole('alert')).toHaveCount(0)
 	})
 })

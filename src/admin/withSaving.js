@@ -51,12 +51,13 @@ export default {
 
 		/**
 		 * Send the open form once and put the answer in the list. An answer that arrives once another record is
-		 * open changes the list only.
+		 * open changes the list only; a failure then shows as a notice that names what was not saved.
 		 *
 		 * @param plural the records' name in `admin` and in the view ("boxes")
 		 * @param record what to send, under its id (null creates it)
 		 * @param record.id
-		 * @param sentences what `reasonFor` says when the server gives no reason
+		 * @param sentences what `reasonFor` says when the server gives no reason; `record` is what the notice names, the
+		 * record itself unless given
 		 * @param saveRest sends what else the form holds, once the server has answered with the stored record
 		 */
 		async saveForm(plural, { id, ...body }, sentences, saveRest = () => {}) {
@@ -79,6 +80,13 @@ export default {
 				const reason = await reasonFor(error, sentences)
 				if (this.isOpen(sent)) {
 					this.error = reason
+				} else {
+					const name = this[plural].find((record) => record.id === id)?.name ?? body.name
+					// The fallback only repeats that it was not saved.
+					const why = reason === sentences.fallback ? '' : ` ${reason}`
+					const textContent = `No se pudo guardar ${sentences.record ?? `«${name}»`}.${why}`
+					// An element, since Nextcloud's toast parses a string as HTML: tags typed in a name would be lost.
+					window.OCP.Toast.error(Object.assign(document.createElement('span'), { textContent }))
 				}
 				if (isGone(error)) {
 					await this.load()
