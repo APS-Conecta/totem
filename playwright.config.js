@@ -4,6 +4,9 @@
 const { defineConfig } = require('@playwright/test')
 const { channel, contextOptions, launchOptions } = require('./e2e/browser')
 
+const APP_OFF = 'app-off.spec.js'
+const chromium = { browserName: 'chromium', channel, launchOptions }
+
 module.exports = defineConfig({
 	testDir: 'e2e',
 	timeout: 60_000,
@@ -12,5 +15,9 @@ module.exports = defineConfig({
 	globalSetup: './e2e/global-setup.js',
 	use: contextOptions,
 	// Chromium only: the kiosk and the staff laptops run Chrome.
-	projects: [{ name: 'chromium', use: { browserName: 'chromium', channel, launchOptions } }],
+	projects: [
+		{ name: 'chromium', testIgnore: APP_OFF, use: chromium },
+		// Switches the whole app off, so it starts once every other spec has ended. Alone: --project app-off --no-deps.
+		{ name: 'app-off', testMatch: APP_OFF, dependencies: ['chromium'], use: chromium },
+	],
 })

@@ -579,7 +579,7 @@ test.describe('screens adapt to any size', () => {
 	}
 
 	for (const [width, height] of TOTEM_SIZES) {
-		test(`totem at ${width}x${height}: a long name on the ticket, the ticket that did not print, the refusal, the lost connection and no unidad`, async ({ browser }) => {
+		test(`totem at ${width}x${height}: a long name on the ticket, the ticket that did not print, the refusal, the lost connection, the address of no tótem and no unidad`, async ({ browser }) => {
 			const k = designPixel(width, height)
 			const context = await browser.newContext({ locale: 'es-CL', viewport: { width, height } })
 			const patient = await context.newPage()
@@ -624,6 +624,10 @@ test.describe('screens adapt to any size', () => {
 			list = { status: 500, json: {} }
 			await patient.goto('/apps/totem/totem')
 			await expectNotice(alert, ['Sin conexión', 'Acércate a SOME.', 'Reintentando…'], [])
+
+			list = { status: 404, json: { message: 'Este tótem ya no existe.' } }
+			await patient.goto('/apps/totem/totem')
+			await expectNotice(alert, ['Este tótem no existe', 'Acércate a SOME.', 'Revisa la dirección en Tótem, Tótems.'], [])
 
 			list = { json: [] }
 			await patient.goto('/apps/totem/totem')
