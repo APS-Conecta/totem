@@ -193,7 +193,6 @@ async function answer(preferente, event) {
 		if (!e.response) {
 			// No answer at all: the network is down, the request was not refused.
 			failure.value = 'offline'
-			startPolling() // look again now rather than in a minute
 			return
 		}
 		const message = await messageFrom(e, 'No pudimos entregar tu turno. Inténtalo de nuevo.')
@@ -205,6 +204,7 @@ async function answer(preferente, event) {
 	} finally {
 		issuing.value = false
 		answered.value = null
+		startPolling() // look again now rather than in a minute: the turno may have been the last, or the network is down
 	}
 	if (card) {
 		card.waiting += 1

@@ -1,18 +1,22 @@
 <!-- SPDX-FileCopyrightText: 2026 APS Conecta -->
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup>
+import { computed } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import ChevronRight from 'vue-material-design-icons/ChevronRight.vue'
 import Lock from 'vue-material-design-icons/Lock.vue'
 import { readableOn } from '../lib/color.js'
 import { vFit } from './fit.js'
 
-defineProps({
+const props = defineProps({
 	/** One unidad of the totem's list (ServicioService::forTotem). */
 	servicio: { type: Object, required: true },
 	/** How many cards share the screen, one to six: it sets the card's shape and sizes. */
 	count: { type: Number, required: true },
 })
+
+/** Whether a patient can choose it: the server refuses a turno of a unidad that is closed or has none left today. */
+const available = computed(() => props.servicio.isOpen && !props.servicio.noneLeft)
 </script>
 
 <template>
@@ -20,20 +24,20 @@ defineProps({
 		size="large"
 		class="t-card"
 		:data-count="count"
-		:disabled="!servicio.isOpen">
-		<span class="pre" :style="servicio.isOpen ? { background: servicio.color, color: readableOn(servicio.color) } : null">
+		:disabled="!available">
+		<span class="pre" :style="available ? { background: servicio.color, color: readableOn(servicio.color) } : null">
 			<span class="room"><span v-fit>{{ servicio.prefix }}</span></span>
 		</span>
 		<span class="room">
 			<span v-fit>
 				<span class="name">{{ servicio.name }}</span>
 				<span class="facts">
-					<template v-if="servicio.isOpen"><span>{{ servicio.waiting }} en espera</span><span>Hasta las {{ servicio.closes }}</span></template>
-					<span v-else class="hours"><Lock />Cerrada. Atiende de {{ servicio.opens }} a {{ servicio.closes }}</span>
+					<template v-if="available"><span>{{ servicio.waiting }} en espera</span><span>Hasta las {{ servicio.closes }}</span></template>
+					<span v-else class="hours"><Lock />{{ servicio.isOpen ? 'Hoy no quedan turnos. Vuelve mañana' : `Cerrada. Atiende de ${servicio.opens} a ${servicio.closes}` }}</span>
 				</span>
 			</span>
 		</span>
-		<ChevronRight v-if="servicio.isOpen" />
+		<ChevronRight v-if="available" />
 	</NcButton>
 </template>
 
@@ -46,7 +50,7 @@ defineProps({
 .button-vue.t-card.t-card { --block: 270; --pre: 81; --name: 90; --facts: 42; display: flex; align-items: stretch; width: auto; min-width: 0; min-height: 0; padding: 0; overflow: hidden; background: var(--color-main-background); color: var(--color-main-text); border: calc(4 * var(--k)) solid var(--color-border-dark); border-radius: calc(32 * var(--k)); box-shadow: 0 calc(10 * var(--k)) calc(24 * var(--k)) calc(-14 * var(--k)) var(--color-box-shadow); font: inherit; line-height: 1.12; text-align: start; }
 .button-vue.t-card.t-card:hover:not(:disabled) { background: var(--color-main-background); color: var(--color-main-text); }
 .button-vue.t-card.t-card:active:not(:disabled) { background: var(--color-main-background); border-color: var(--color-primary-element); }
-/* A closed unidad: grey instead of its colour, at full strength (NcButton fades a disabled button). */
+/* A closed unidad, or one with no turnos left: grey instead of its colour, at full strength (NcButton fades a disabled button). */
 .button-vue.t-card.t-card:disabled { background: var(--color-background-dark); box-shadow: none; filter: none; opacity: 1; }
 /* The card lays its parts out itself, not NcButton's wrappers. */
 .button-vue.t-card :is(.button-vue__wrapper, .button-vue__text) { display: contents; }

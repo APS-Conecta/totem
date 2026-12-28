@@ -143,16 +143,18 @@ describe('home screen', () => {
 describe('the turnos waiting', () => {
 	const waiting = (wrapper) => wrapper.findAll('.t-card').map((card) => card.find('.facts > span').text())
 	const TURNO = { id: 41, label: 'FAR-G-001', servicio: 'Farmacia', preferente: false }
+	const holdTheNextList = () => publicServicios.mockReturnValue(new Promise(() => {}))
 
-	it('go up by one in the unidad of a turno taken here, with no other list asked for', async () => {
+	it('go up by one in the unidad of a turno taken here, before the list asked for then arrives', async () => {
 		issueTurno.mockResolvedValue(TURNO)
 		const wrapper = await openQuestion()
+		holdTheNextList()
 		await answerQuestion(wrapper, 'No')
 		await flushPromises()
 		await vi.advanceTimersByTimeAsync(8000)
 
 		expect(waiting(wrapper)).toEqual(['4 en espera', '3 en espera'])
-		expect(publicServicios).toHaveBeenCalledTimes(1)
+		expect(publicServicios).toHaveBeenCalledTimes(2)
 	})
 
 	it('go up in the list that arrived while the patient was on the question', async () => {
@@ -162,6 +164,7 @@ describe('the turnos waiting', () => {
 		await button(wrapper, 'Farmacia').trigger('click')
 		publicServicios.mockResolvedValue([{ ...FARMACIA, waiting: 6 }, VACUNAS])
 		await vi.advanceTimersByTimeAsync(10000)
+		holdTheNextList()
 		await button(wrapper, 'No').trigger('click')
 		await flushPromises()
 		await vi.advanceTimersByTimeAsync(8000)

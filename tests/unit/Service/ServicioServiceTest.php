@@ -164,7 +164,7 @@ class ServicioServiceTest extends TestCase {
 		$mapper->method('findAll')->willReturn([$open, $closed]);
 
 		$this->assertSame(
-			[['id' => 1, 'name' => 'Farmacia', 'prefix' => 'FAR', 'color' => '#4a4f57', 'opens' => '08:00', 'closes' => '17:00', 'isOpen' => true, 'waiting' => 3]],
+			[['id' => 1, 'name' => 'Farmacia', 'prefix' => 'FAR', 'color' => '#4a4f57', 'opens' => '08:00', 'closes' => '17:00', 'isOpen' => true, 'waiting' => 3, 'noneLeft' => false]],
 			$this->service($mapper, [1 => 3, 2 => 5])->forTotem('2026-10-18', '10:00'),
 		);
 	}
