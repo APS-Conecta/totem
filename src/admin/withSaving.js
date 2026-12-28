@@ -6,8 +6,8 @@ import { isGone, reasonFor } from './reason.js'
 
 /**
  * How the three configuration forms save, and what they say about it (SaveButton, FormOutcome). The view brings
- * `form` (its `id` is null until the record exists), `formOf(record)`, `load()`, and its records under the name
- * they have in `admin`.
+ * `form` (its `id` is null until the record exists), `editing` (whether that form is on screen), `formOf(record)`,
+ * `load()`, and its records under the name they have in `admin`.
  */
 export default {
 	data() {
@@ -19,6 +19,11 @@ export default {
 		saving() {
 			return this.sending.some(this.isOpen)
 		},
+	},
+
+	/** Leaving the section takes its form off the screen, and a save may still be on its way. */
+	unmounted() {
+		this.editing = false
 	},
 
 	methods: {
@@ -51,7 +56,8 @@ export default {
 
 		/**
 		 * Send the open form once and put the answer in the list. An answer that arrives once another record is
-		 * open changes the list only; a failure then shows as a notice that names what was not saved.
+		 * open changes the list only. A failure shows in the form while it is on screen, and otherwise as a notice
+		 * that names what was not saved.
 		 *
 		 * @param plural the records' name in `admin` and in the view ("boxes")
 		 * @param record what to send, under its id (null creates it)
@@ -78,7 +84,7 @@ export default {
 				}
 			} catch (error) {
 				const reason = await reasonFor(error, sentences)
-				if (this.isOpen(sent)) {
+				if (this.editing && this.isOpen(sent)) {
 					this.error = reason
 				} else {
 					const name = this[plural].find((record) => record.id === id)?.name ?? body.name
