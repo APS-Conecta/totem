@@ -354,7 +354,7 @@ onBeforeUnmount(() => {
 			<div class="est">
 				{{ establishment }}
 			</div>
-			<div class="big">
+			<div v-fit class="big">
 				{{ ticket.label }}
 			</div>
 			<div class="srv">
@@ -455,18 +455,20 @@ html, body { margin: 0; }
 /* The paper ticket exists only for the printer: the 80 mm roll, designed at 384 units wide (--p is one unit). A
    thermal roll prints black on white whatever the theme, so the paper keeps those two colours: each is the fallback
    of a variable that neither Nextcloud nor this app sets (--paper-background, --paper-text), the form the shared
-   style check reads as a colour kept as a var() fallback. */
-.paper { display: none; }
+   style check reads as a colour kept as a var() fallback. The screen lays it out unseen, so that the number has the
+   largest size that fits (fit.js) when the browser prints. The number's width stays in the 72 mm that the printer
+   reaches: Nextcloud's margin puts the paper 2 mm to the right. */
+@media screen { .paper { position: fixed; visibility: hidden; } }
 @page { size: 80mm auto; margin: 0; }
 @media print {
 	html, body { background: var(--paper-background, white); }
 	.t-root { display: none; }
-	.paper { display: flex; --p: calc(80mm / 384); width: 80mm; background: var(--paper-background, white); color: var(--paper-text, black); text-align: center; padding: calc(28 * var(--p)) calc(22 * var(--p)); flex-direction: column; align-items: center; gap: calc(10 * var(--p)); }
-	.paper .est { font-size: calc(18 * var(--p)); }
-	.paper .big { font-size: calc(66 * var(--p)); font-weight: 700; line-height: 1; margin-top: calc(12 * var(--p)); font-variant-numeric: tabular-nums; white-space: nowrap; }
-	.paper .srv { font-size: calc(34 * var(--p)); font-weight: 700; overflow-wrap: anywhere; }
-	.paper .pref { border: calc(3 * var(--p)) solid currentColor; padding: calc(4 * var(--p)) calc(14 * var(--p)); font-size: calc(22 * var(--p)); font-weight: 700; }
-	.paper hr { width: 100%; border: 0; border-top: calc(2 * var(--p)) dashed currentColor; margin: calc(10 * var(--p)) 0; }
-	.paper .fine { font-size: calc(18 * var(--p)); }
 }
+.paper { display: flex; --p: calc(80mm / 384); width: 80mm; background: var(--paper-background, white); color: var(--paper-text, black); text-align: center; padding: calc(28 * var(--p)) calc(22 * var(--p)); flex-direction: column; align-items: center; gap: calc(10 * var(--p)); }
+.paper .est { font-size: calc(18 * var(--p)); }
+.paper .big { width: calc(324 * var(--p)); font-size: calc(var(--f) * var(--p)); font-weight: 700; line-height: 1; margin-top: calc(12 * var(--p)); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.paper .srv { font-size: calc(34 * var(--p)); font-weight: 700; overflow-wrap: anywhere; }
+.paper .pref { border: calc(3 * var(--p)) solid currentColor; padding: calc(4 * var(--p)) calc(14 * var(--p)); font-size: calc(22 * var(--p)); font-weight: 700; }
+.paper hr { width: 100%; border: 0; border-top: calc(2 * var(--p)) dashed currentColor; margin: calc(10 * var(--p)) 0; }
+.paper .fine { font-size: calc(18 * var(--p)); }
 </style>

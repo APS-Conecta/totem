@@ -90,7 +90,9 @@ const title = computed(() => {
 .t-page .screen { width: 100%; height: 100%; }
 .t-page .totem { background: color-mix(in srgb, var(--color-primary-element-light) 25%, var(--color-main-background)); color: var(--color-main-text); display: flex; flex-direction: column; position: relative; overflow: hidden; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .t-page .t-cards { flex: 1; min-height: 0; display: grid; grid-auto-rows: minmax(0, 1fr); gap: calc(26 * var(--k)); padding: calc(40 * var(--k)) calc(48 * var(--k)); }
-.t-page .t-pager { flex: none; display: flex; align-items: center; justify-content: space-between; gap: calc(24 * var(--k)); padding: 0 calc(48 * var(--k)) calc(40 * var(--k)); color: var(--color-text-maxcontrast); font-size: calc(38 * var(--k)); font-weight: 700; }
+.t-page .t-pager { flex: none; display: flex; align-items: center; justify-content: space-between; gap: calc(24 * var(--k)); padding: 0 calc(48 * var(--k)) calc(40 * var(--k)); color: var(--color-text-maxcontrast); font-size: calc(38 * var(--k)); font-weight: 700; text-align: center; }
+/* The page number wraps before a word of a button is cut. */
+.t-page .t-pager .t-btn { flex: none; }
 .t-page .totem .t-btn { min-height: calc(124 * var(--k)); padding: 0 calc(52 * var(--k)); background: var(--color-main-background); color: var(--color-main-text); border: calc(4 * var(--k)) solid var(--color-primary-element); border-radius: calc(24 * var(--k)); font: inherit; font-size: calc(44 * var(--k)); }
 .t-page .totem .t-btn .button-vue__text { font-weight: 700; }
 /* A notice in place of the screen: one sentence and what to do. */
