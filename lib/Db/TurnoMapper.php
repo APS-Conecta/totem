@@ -92,18 +92,35 @@ class TurnoMapper extends QBMapper {
 	 * @return array<int, int>
 	 */
 	public function waitingByServicio(string $day): array {
+		return $this->countByServicio($day, Estado::Waiting);
+	}
+
+	/**
+	 * The turnos that {@see self::countForDay()} counts, for every servicio at once, by servicio id; a servicio with
+	 * none is left out.
+	 *
+	 * @return array<int, int>
+	 */
+	public function issuedByServicio(string $day): array {
+		return $this->countByServicio($day);
+	}
+
+	/** @return array<int, int> that day's turnos by servicio id: those in the estado, or all */
+	private function countByServicio(string $day, ?Estado $estado = null): array {
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('servicio_id')
 			->selectAlias($qb->func()->count('*'), 'n')
 			->from($this->getTableName())
 			->where($qb->expr()->eq('day', $qb->createNamedParameter($day)))
-			->andWhere($qb->expr()->eq('estado', $qb->createNamedParameter(Estado::Waiting->value)))
 			->groupBy('servicio_id');
+		if ($estado !== null) {
+			$qb->andWhere($qb->expr()->eq('estado', $qb->createNamedParameter($estado->value)));
+		}
 		$result = $qb->executeQuery();
-		$waiting = array_map(intval(...), array_column($result->fetchAll(), 'n', 'servicio_id'));
+		$counts = array_map(intval(...), array_column($result->fetchAll(), 'n', 'servicio_id'));
 		$result->closeCursor();
 
-		return $waiting;
+		return $counts;
 	}
 
 	/** @return Turno[] oldest first */

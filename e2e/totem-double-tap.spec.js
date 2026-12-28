@@ -124,7 +124,9 @@ test('an answer tapped twice takes one turno, and only its button shows the wait
 // Each way home, reached from a servicio card tapped on a fresh totem.
 const WAYS_HOME = [
 	['Volver al inicio', async (totem, page, w) => {
-		// Switched off after the totem loaded its list: the card stays until the next poll, the server refuses.
+		// Switched off after the totem loaded its list: the server refuses. The list that the totem then asks for has not
+		// arrived, so the card is still there.
+		await totem.route(LIST, () => {})
 		await call(page, 'PUT', `/apps/totem/servicios/${w.servicio.id}`, { ...w.servicio, active: false })
 		await answerQuestion(totem, 'No')
 		await expect(totem.getByRole('alert')).toContainText('Esta unidad no está disponible.')
