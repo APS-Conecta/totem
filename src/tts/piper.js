@@ -182,8 +182,15 @@ export function piperEngine(voice, { createWorker = defaultWorker, getContext = 
 			source.buffer = buffer
 			source.connect(gain)
 			gain.connect(ctx.destination)
-			await new Promise((resolve) => {
+			await new Promise((resolve, reject) => {
 				source.onended = resolve
+				// A stopped context never ends the sound: the phrase fails at once, and is not finished late.
+				ctx.onstatechange = () => {
+					if (ctx.state !== 'running') {
+						source.stop()
+						reject(new Error('the sound stopped'))
+					}
+				}
 				source.start()
 			})
 		},

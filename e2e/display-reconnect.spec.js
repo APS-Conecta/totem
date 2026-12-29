@@ -7,16 +7,14 @@
 // The address of no Pantalla is no outage (#230): its own test is the last one. What a llamado changes on the
 // screen itself, the frame that pulses, the lists and the turns that llamados take on the card, has its tests here too.
 //
-// The Pantalla has sound but no voice, so an Aviso is the chime alone. The announcer rings a queued
-// chime 2.4 s after the one before it (the chime's 2.2 s plus 200 ms), so a count still unchanged
-// after AVISO_GAP_MS has no Aviso waiting behind it.
+// The Pantalla has sound but no voice, so an Aviso is the chime alone. A llamado that waits takes the card
+// when the frame of the one before it ends, with a frame of its own: once no frame pulses, no Aviso waits.
 
 const { test, expect } = require('@playwright/test')
 const { FEED, call, callNew, chimes, inOneAnswer, launchSoundBlocked, login, openDisplay, secondVentanilla, world } = require('./helpers')
 
 const OFFLINE = 'Sin conexión'
 const MISSING = 'Esta pantalla no existe. Revisa la dirección en Tótem, Pantallas.'
-const AVISO_GAP_MS = 3_000
 // poll's backoff doubles from 2 s while the feed fails, so the answer after an outage can take a while.
 const BACK_ONLINE = { timeout: 20_000 }
 
@@ -31,9 +29,9 @@ async function cutFeed(room, options) {
 
 const restoreFeed = (room) => room.unroute(FEED)
 
-/** Waits out the announcer's queue and answers the chimes rung by then. */
+/** Waits until no llamado is new and answers the chimes rung by then. */
 async function settledChimes(room) {
-	await room.waitForTimeout(AVISO_GAP_MS)
+	await expect(room.locator('.pulse')).toHaveCount(0, { timeout: 10_000 })
 	return chimes(room)
 }
 

@@ -36,14 +36,19 @@ const refusal = (status, data) => Object.assign(new Error('refused'), { response
 const NO_PANTALLA = { message: 'Esa pantalla no existe.' }
 const feed = (llamados, cursor = llamados.at(-1)?.id ?? 0, day = DAY) => ({ pantalla, day, llamados, cursor })
 
+let last // the answer given last: the feed repeats it with nothing new until the next one
+function answer(data) {
+	last = data
+	readFeed.mockResolvedValueOnce(data)
+}
 async function open(first) {
-	readFeed.mockResolvedValueOnce(first)
+	answer(first)
 	const wrapper = mount(DisplayView)
 	await flushPromises()
 	return wrapper
 }
 async function next(data) {
-	readFeed.mockResolvedValueOnce(data)
+	answer(data)
 	await vi.advanceTimersByTimeAsync(2000)
 	await flushPromises()
 }
@@ -66,6 +71,7 @@ describe('DisplayView', () => {
 	beforeEach(() => {
 		vi.useFakeTimers()
 		vi.clearAllMocks()
+		readFeed.mockImplementation(async () => ({ ...last, llamados: [] }))
 		audioReady.mockReturnValue(true)
 	})
 	afterEach(() => vi.useRealTimers())

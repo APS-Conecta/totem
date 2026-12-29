@@ -18,6 +18,10 @@ const props = defineProps({
 	establishment: { type: String, required: true },
 	/** The llamados of the Día as the feed gives them (DisplayFeed), oldest first. */
 	llamados: { type: Array, required: true },
+	/** The one on the card: with none, the screen says what to do. */
+	current: { type: Object, default: null },
+	/** Those that wait for the card, in order, one for each turno. */
+	waiting: { type: Array, default: () => [] },
 	/** Whether the current llamado is new: its frame shows. */
 	pulse: { type: Boolean, default: false },
 	/** Why the last ask got no feed: 'offline', 'missing' (the address is of no Pantalla) or '' when it got one. */
@@ -25,6 +29,7 @@ const props = defineProps({
 })
 
 const ROWS = 6
+const NEXT_ROWS = 3
 const STEPS = [
 	[TicketConfirmationOutline, 'Ten tu ticket a mano'],
 	[Bullhorn, 'Escucha el aviso'],
@@ -39,11 +44,9 @@ const clockTimer = setInterval(() => {
 }, 20000)
 onBeforeUnmount(() => clearInterval(clockTimer))
 
-const current = computed(() => props.llamados.at(-1) ?? null)
-
-/** One row per turno, newest first: a re-llamado moves the turno up instead of adding a row. */
-const recent = computed(() => {
-	const seen = new Set(current.value ? [current.value.label] : [])
+/** The turnos that had the card or were missed, newest first, as many as `room`: a re-llamado moves its turno up. */
+function recent(room) {
+	const seen = new Set([props.current, ...props.waiting].map((call) => call?.label))
 	const rows = []
 	for (const call of [...props.llamados].reverse()) {
 		if (seen.has(call.label)) {
@@ -51,12 +54,21 @@ const recent = computed(() => {
 		}
 		seen.add(call.label)
 		rows.push(call)
-		if (rows.length === ROWS) {
+		if (rows.length === room) {
 			break
 		}
 	}
 	return rows
+}
+
+/** The column's lists from the top, which share its six rows. */
+const lists = computed(() => {
+	const next = props.waiting.slice(0, NEXT_ROWS)
+	const room = ROWS - next.length
+	const last = { title: 'Últimos llamados', rows: recent(room), room }
+	return next.length > 0 ? [{ title: 'Enseguida', rows: next, room: next.length, next: true }, last] : [last]
 })
+const listRows = computed(() => lists.value.map(({ room }) => `auto repeat(${room}, minmax(0, 1fr))`).join(' '))
 </script>
 
 <template>
@@ -97,16 +109,21 @@ const recent = computed(() => {
 					<span class="d-room"><span v-fit><b v-fit>{{ current.box }}</b><small v-if="current.boxServicio">{{ current.boxServicio }}</small></span></span>
 				</div>
 			</div>
-			<div class="d-list">
-				<h2>Últimos llamados</h2>
-				<div
-					v-for="row in recent"
-					:key="row.label"
-					class="d-row"
-					:style="{ '--c': row.color }">
-					<span class="d-room"><span v-fit class="d-label">{{ row.label }}</span></span>
-					<span class="d-room"><span v-fit class="d-place"><b v-fit>{{ row.box }}</b><small>{{ row.boxServicio ?? row.servicio }}</small></span></span>
-				</div>
+			<div class="d-list" :style="{ gridTemplateRows: listRows }">
+				<template v-for="{ title, rows, next } in lists" :key="title">
+					<h2 :class="{ 'd-next': next }">
+						{{ title }}
+					</h2>
+					<div
+						v-for="row in rows"
+						:key="row.label"
+						class="d-row"
+						:class="{ 'd-next': next }"
+						:style="{ '--c': row.color }">
+						<span class="d-room"><span v-fit class="d-label">{{ row.label }}</span></span>
+						<span class="d-room"><span v-fit class="d-place"><b v-fit>{{ row.box }}</b><small>{{ row.boxServicio ?? row.servicio }}</small></span></span>
+					</div>
+				</template>
 			</div>
 		</template>
 	</div>
@@ -145,13 +162,16 @@ const recent = computed(() => {
 .d-now.pulse::after { content: ""; position: absolute; inset: 0; padding: 0; pointer-events: none; box-shadow: inset 0 0 0 calc(14 * var(--k)) var(--c); animation: ring 1s ease-in-out infinite; }
 @keyframes ring { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
 
-.d-list { display: grid; grid-template-rows: auto repeat(6, minmax(0, 1fr)); overflow: hidden; border-inline-start: calc(4 * var(--k)) solid var(--color-border); }
+.d-list { display: grid; overflow: hidden; border-inline-start: calc(4 * var(--k)) solid var(--color-border); }
 .d-list h2 { padding: calc(30 * var(--k)) calc(40 * var(--k)) calc(20 * var(--k)); font-size: calc(50 * var(--k)); font-weight: 700; line-height: inherit; }
 .d-row { display: flex; gap: calc(22 * var(--k)); padding: 0 calc(40 * var(--k)) 0 calc(28 * var(--k)); border-top: calc(3 * var(--k)) solid var(--color-border); border-inline-start: calc(18 * var(--k)) solid var(--c); }
 .d-label { font-size: calc(min(var(--f), 56) * var(--k)); font-weight: 900; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .d-place { text-align: end; }
 .d-place b { display: block; font-size: calc(min(var(--f), 36) * var(--k)); font-weight: 800; white-space: nowrap; }
 .d-place small { display: block; color: var(--color-text-maxcontrast); font-size: calc(min(var(--f), 28) * var(--k)); font-weight: 600; }
+.d-next { background: var(--color-primary-element-light); color: var(--color-primary-element-light-text); }
+.d-next.d-row { border-top-color: var(--color-primary-element-light-hover); }
+.d-next small { color: inherit; }
 
 .d-idle { grid-area: 2 / 1 / -1 / -1; display: flex; flex-direction: column; justify-content: center; gap: calc(50 * var(--k)); padding: calc(56 * var(--k)); background: color-mix(in srgb, var(--color-primary-element-light) 25%, var(--color-main-background)); font-weight: 700; }
 .d-idle h2 { font-size: calc(170 * var(--k)); line-height: inherit; text-wrap: balance; }
