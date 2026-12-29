@@ -231,6 +231,25 @@ describe('piperEngine', () => {
 		expect(audio.played).toHaveLength(0)
 	})
 
+	it('fails the saying when the browser stops the sound halfway, and does not finish it later', async () => {
+		const e = engine('mujer', fakeWorker())
+		await e.available()
+		const stop = vi.fn()
+		const create = audio.ctx.createBufferSource
+		// A sound under way: the browser says nothing of its end.
+		audio.ctx.createBufferSource = () => Object.assign(create(), { start: vi.fn(), stop })
+
+		const saying = expect(e.say('hola', 100)).rejects.toThrow('the sound stopped')
+		await vi.waitFor(() => expect(audio.ctx.onstatechange).toBeTypeOf('function'))
+		audio.ctx.onstatechange()
+		expect(stop).not.toHaveBeenCalled()
+		audio.ctx.state = 'suspended'
+		audio.ctx.onstatechange()
+
+		await saying
+		expect(stop).toHaveBeenCalledTimes(1)
+	})
+
 	it('forgets a failed phrase so the next call may try again', async () => {
 		const worker = fakeWorker()
 		const e = engine('mujer', worker)

@@ -5,14 +5,14 @@
 // announce each new llamado. The outage is the page's own feed requests failing (page.route), the
 // llamados are made through the console API, and the Avisos are counted as chimes (openDisplay).
 // The address of no Pantalla is no outage (#230): its own test is the last one. What a llamado changes on the
-// screen itself, the frame that pulses and the list, has its tests here too.
+// screen itself, the frame that pulses, the lists and the turns that llamados take on the card, has its tests here too.
 //
 // The Pantalla has sound but no voice, so an Aviso is the chime alone. The announcer rings a queued
 // chime 2.4 s after the one before it (the chime's 2.2 s plus 200 ms), so a count still unchanged
 // after AVISO_GAP_MS has no Aviso waiting behind it.
 
 const { test, expect } = require('@playwright/test')
-const { FEED, call, callNew, chimes, launchSoundBlocked, login, openDisplay, world } = require('./helpers')
+const { FEED, call, callNew, chimes, inOneAnswer, launchSoundBlocked, login, openDisplay, secondVentanilla, world } = require('./helpers')
 
 const OFFLINE = 'Sin conexión'
 const MISSING = 'Esta pantalla no existe. Revisa la dirección en Tótem, Pantallas.'
@@ -20,9 +20,12 @@ const AVISO_GAP_MS = 3_000
 // poll's backoff doubles from 2 s while the feed fails, so the answer after an outage can take a while.
 const BACK_ONLINE = { timeout: 20_000 }
 
-/** Fails `room`'s feed requests until restoreFeed, and waits for the Pantalla to say so. */
-async function cutFeed(room, { times } = {}) {
-	await room.route(FEED, (route) => route.abort(), { times })
+/** Fails `room`'s feed requests until restoreFeed. */
+const failFeed = (room, options) => room.route(FEED, (route) => route.abort(), options)
+
+/** Fails them as failFeed does, and waits for the Pantalla to say so. */
+async function cutFeed(room, options) {
+	await failFeed(room, options)
 	await expect(room.getByText(OFFLINE)).toBeVisible({ timeout: 10_000 })
 }
 
@@ -142,9 +145,7 @@ for (const [reducedMotion, animation] of [['no-preference', 'ring'], ['reduce', 
 test('a re-llamado moves its turno from the list to the call, with one row for each turno', async ({ browser, page }) => {
 	await login(page)
 	const w = await world(page)
-	// The second ventanilla of the same unidad.
-	const box = await call(page, 'POST', '/apps/totem/boxes', { name: `Otra ${w.prefix}`, servicioIds: [w.servicio.id] })
-	const other = { ...w, box }
+	const other = await secondVentanilla(page, w)
 	try {
 		const first = await callNew(page, w)
 		const second = await callNew(page, other)
@@ -159,10 +160,115 @@ test('a re-llamado moves its turno from the list to the call, with one row for e
 		await expect(card).toContainText(w.box.name)
 		await expect(rows).toHaveText([new RegExp(second)])
 	} finally {
-		await call(page, 'POST', `/apps/totem/console/${box.id}/absent`)
-		await call(page, 'DELETE', `/apps/totem/boxes/${box.id}`)
+		await other.cleanup()
 		await w.cleanup()
 	}
+})
+
+test.describe('llamados that arrive while another has the card', () => {
+	let w
+	let before
+	let room
+	let card
+
+	test.beforeEach(async ({ browser, page }) => {
+		await login(page)
+		w = await world(page)
+		before = await callNew(page, w)
+		room = await openDisplay(browser, w)
+		card = room.getByRole('status')
+		await room.clock.install()
+		await room.reload() // the page's timers now run on the installed clock
+		await expect(card).toContainText(before)
+	})
+	test.afterEach(async () => {
+		await w?.cleanup()
+	})
+
+	/** Makes the llamados of `make` in one answer of the feed, on a clock that only the test moves from here on. */
+	async function arrive(make) {
+		const labels = await inOneAnswer(room, async () => {
+			const made = await make()
+			await room.clock.pauseAt(await room.evaluate(() => Date.now() + 1000))
+			return made
+		})
+		await expect(card).toContainText(labels[0])
+		return labels
+	}
+
+	/** The turno on the card, and those of the two lists from the top. */
+	async function shows(onCard, next, last) {
+		await expect(card).toContainText(onCard)
+		await expect(room.getByRole('heading', { name: 'Enseguida' })).toHaveCount(next.length > 0 ? 1 : 0)
+		await expect(room.locator('.d-next .d-label')).toHaveText(next)
+		await expect(room.locator('.d-row:not(.d-next) .d-label')).toHaveText(last)
+	}
+
+	test('five in one answer have the card in order, six seconds each with no sound, and three wait under «Enseguida»', async ({ page }) => {
+		const labels = await arrive(async () => {
+			const made = []
+			for (let i = 0; i < 5; i++) {
+				made.push(await callNew(page, w))
+			}
+			return made
+		})
+
+		for (const [i, label] of labels.entries()) {
+			const last = [before, ...labels.slice(0, i)].reverse()
+			await shows(label, labels.slice(i + 1, i + 4), last)
+			await expect(card).toHaveClass(/pulse/)
+			await room.clock.runFor(5_900)
+			await shows(label, labels.slice(i + 1, i + 4), last)
+			await room.clock.runFor(100)
+		}
+		// The last one stays, no longer new.
+		await shows(labels[4], [], [before, ...labels.slice(0, 4)].reverse())
+		await expect(card).not.toHaveClass(/pulse/)
+	})
+
+	test('«Llamar de nuevo» on a turno that waits adds no second row, and it has the card once', async ({ page }) => {
+		const recall = () => call(page, 'POST', `/apps/totem/console/${w.box.id}/recall`)
+		const [first, second] = await arrive(async () => {
+			const made = [await callNew(page, w), await callNew(page, w)]
+			await recall()
+			return made
+		})
+		await shows(first, [second], [before])
+
+		// Once more, in an answer of its own.
+		await recall()
+		await Promise.all([room.waitForResponse(FEED), room.clock.runFor(2_000)])
+		await room.clock.runFor(3_900)
+		await shows(first, [second], [before])
+
+		await room.clock.runFor(100)
+		await shows(second, [], [first, before])
+		await expect(card).toHaveClass(/pulse/)
+		await room.clock.runFor(6_000)
+		await shows(second, [], [first, before])
+		await expect(card).not.toHaveClass(/pulse/)
+	})
+
+	test('after an outage the missed ones go to «Últimos llamados» and the newest waits; a reload shows it with nothing waiting', async ({ page }) => {
+		const [first, second] = await arrive(async () => [await callNew(page, w), await callNew(page, w)])
+		await failFeed(room)
+		await room.clock.runFor(2_000)
+		await expect(room.getByText(OFFLINE)).toBeVisible()
+		const missed = [await callNew(page, w), await callNew(page, w), await callNew(page, w)]
+		await shows(first, [second], [before])
+
+		await restoreFeed(room)
+		// The page asks again 4 s after the failure, as the second one takes the card.
+		await room.clock.runFor(4_000)
+		await shows(second, [missed[2]], [missed[1], missed[0], first, before])
+		await room.clock.runFor(6_000)
+		await shows(missed[2], [], [missed[1], missed[0], second, first, before])
+
+		const waits = await callNew(page, w)
+		await room.reload()
+		await shows(waits, [], [...missed].reverse().concat(second, first, before))
+		await expect(card).not.toHaveClass(/pulse/)
+	})
 })
 
 test('the address of no Pantalla says so, and shows the Pantalla created there without a reload', async ({ browser, page }) => {
