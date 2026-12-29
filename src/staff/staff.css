@@ -53,7 +53,7 @@
 }
 
 /* Nextcloud's own rules are more specific than two classes. */
-.totem-staff .totem-menu :is(.app-navigation-list, .app-navigation-entry-wrapper, .button-vue) {
+.totem-staff .totem-menu :is(.app-navigation-list, .app-navigation-entry-wrapper) {
 	flex: none;
 	width: auto;
 }

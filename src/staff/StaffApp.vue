@@ -31,20 +31,6 @@
 					</template>
 				</NcAppNavigationItem>
 			</NcAppNavigationList>
-
-			<template #footer>
-				<NcButton
-					variant="tertiary"
-					wide
-					:href="totemUrl"
-					target="_blank"
-					rel="noopener noreferrer">
-					<template #icon>
-						<TabletCellphone :size="20" />
-					</template>
-					Abrir tótem
-				</NcButton>
-			</template>
 		</component>
 
 		<component :is="VIEWS[current]" :key="current" v-bind="viewProps" />
@@ -53,21 +39,18 @@
 
 <script>
 import { loadState } from '@nextcloud/initial-state'
-import { generateUrl } from '@nextcloud/router'
 import { useIsSmallMobile } from '@nextcloud/vue/composables/useIsMobile'
 import { h, markRaw } from 'vue'
 import NcAppNavigation from '@nextcloud/vue/components/NcAppNavigation'
 import NcAppNavigationCaption from '@nextcloud/vue/components/NcAppNavigationCaption'
 import NcAppNavigationItem from '@nextcloud/vue/components/NcAppNavigationItem'
 import NcAppNavigationList from '@nextcloud/vue/components/NcAppNavigationList'
-import NcButton from '@nextcloud/vue/components/NcButton'
 import NcContent from '@nextcloud/vue/components/NcContent'
 import NcCounterBubble from '@nextcloud/vue/components/NcCounterBubble'
 import ChartBar from 'vue-material-design-icons/ChartBar.vue'
 import Desk from 'vue-material-design-icons/Desk.vue'
 import Monitor from 'vue-material-design-icons/Monitor.vue'
 import Printer from 'vue-material-design-icons/Printer.vue'
-import TabletCellphone from 'vue-material-design-icons/TabletCellphone.vue'
 import ViewGridOutline from 'vue-material-design-icons/ViewGridOutline.vue'
 import PantallasView from '../admin/PantallasView.vue'
 import ServiciosView from '../admin/ServiciosView.vue'
@@ -95,7 +78,7 @@ const VIEWS = {
 }
 
 /** On a phone, where Nextcloud hides its menu behind a button, the same entries are a row above the section. */
-const MenuRow = (attrs, { slots }) => h('nav', { ...attrs, class: 'totem-menu' }, [slots.default(), slots.footer()])
+const MenuRow = (attrs, { slots }) => h('nav', { ...attrs, class: 'totem-menu' }, slots.default())
 
 /** The menu's number needs the queues in every section, so the staff app asks: 6 requests a minute per open page. */
 const OVERVIEW_EVERY = 10000
@@ -121,17 +104,13 @@ function initialSection() {
 
 export default {
 	name: 'StaffApp',
-	components: { NcAppNavigationCaption, NcAppNavigationItem, NcAppNavigationList, NcButton, NcContent, NcCounterBubble, TabletCellphone },
+	components: { NcAppNavigationCaption, NcAppNavigationItem, NcAppNavigationList, NcContent, NcCounterBubble },
 	setup: () => ({ MenuRow: markRaw(MenuRow), NcAppNavigation: markRaw(NcAppNavigation), isPhone: useIsSmallMobile() }),
 	data() {
 		return { GROUPS, ICONS, VIEWS, current: initialSection(), overview: null, offline: false }
 	},
 
 	computed: {
-		totemUrl() {
-			return generateUrl('/apps/totem/totem')
-		},
-
 		/** The turnos waiting in all the unidades. */
 		waiting() {
 			return (this.overview?.servicios ?? []).reduce((sum, servicio) => sum + servicio.waiting, 0)
