@@ -3,8 +3,8 @@
 // Shared plumbing for the end-to-end tests: log in as the instance's admin, talk to the admin
 // endpoints with the session's request token, build (and tear down) a small world of one
 // servicio, one box and one pantalla with names that cannot collide with an earlier run, open a
-// kiosk page as a patient or a Pantalla that counts its chimes, choose a ventanilla, make a llamado, and take a
-// turno at the Tótem past its double-tap windows.
+// kiosk page as a patient or a Pantalla that counts its chimes, choose a ventanilla, make a llamado or several between
+// two answers of a Pantalla's feed, and take a turno at the Tótem past its double-tap windows.
 
 const { chromium, expect } = require('@playwright/test')
 const { channel, contextOptions, soundBlockedOptions } = require('./browser')
@@ -406,6 +406,49 @@ async function callNew(page, w, preferente = false) {
 	return (await callNext(page, w, preferente)).label
 }
 
+/**
+ * A second ventanilla of `w`'s unidad, for callNew and call; its cleanup frees it of its called turno and deletes it,
+ * before the one of `w`.
+ *
+ * @param page
+ * @param w
+ */
+async function secondVentanilla(page, w) {
+	const box = await call(page, 'POST', '/apps/totem/boxes', { name: `Otra ${w.prefix}`, servicioIds: [w.servicio.id] })
+	return {
+		...w,
+		box,
+		async cleanup() {
+			await call(page, 'POST', `/apps/totem/console/${box.id}/absent`)
+			await call(page, 'DELETE', `/apps/totem/boxes/${box.id}`)
+		},
+	}
+}
+
+/**
+ * Holds the next question `room` asks its feed until `make` has made its llamados, so one answer brings them all;
+ * answers what `make` does.
+ *
+ * @param room
+ * @param make
+ */
+async function inOneAnswer(room, make) {
+	let release
+	const made = new Promise((resolve) => {
+		release = resolve
+	})
+	await new Promise((asked) => {
+		room.route(FEED, async (route) => {
+			asked()
+			await made
+			await route.continue()
+		}, { times: 1 })
+	})
+	const llamados = await make()
+	release()
+	return llamados
+}
+
 /** The staff app's sections: the entry of each in the menu, its address and its title. */
 const SECTIONS = [
 	{ link: 'Atender', path: '/apps/totem/box', title: 'Elige tu ventanilla' },
@@ -473,4 +516,4 @@ const ventanilla = (page, name) => sidebarOf(page).getByRole('group', { name, ex
 const saveUnidad = (page) => sidebarOf(page).getByRole('button', { name: 'Guardar unidad' }).click()
 const closeEditor = (page) => sidebarOf(page).getByRole('button', { name: 'Cerrar barra lateral' }).click()
 
-module.exports = { APP_SCRIPTS, FEED, LIST, LONG_NAME, LONG_WORD, SECTIONS, STATS, TURNOS, answerQuestion, call, callNew, callNext, chimes, chooseVentanilla, closeEditor, countChimes, countPrints, freeServicio, issue, kiosk, launchSoundBlocked, login, menu, nameField, nextPrefix, onEachView, openDisplay, openQuestion, openUnidad, pausedTotem, recordVoiceWorkers, saveUnidad, sidebarOf, takeTurno, textInside, tileOf, titleOf, ventanilla, world }
+module.exports = { APP_SCRIPTS, FEED, LIST, LONG_NAME, LONG_WORD, SECTIONS, STATS, TURNOS, answerQuestion, call, callNew, callNext, chimes, chooseVentanilla, closeEditor, countChimes, countPrints, freeServicio, inOneAnswer, issue, kiosk, launchSoundBlocked, login, menu, nameField, nextPrefix, onEachView, openDisplay, openQuestion, openUnidad, pausedTotem, recordVoiceWorkers, saveUnidad, secondVentanilla, sidebarOf, takeTurno, textInside, tileOf, titleOf, ventanilla, world }

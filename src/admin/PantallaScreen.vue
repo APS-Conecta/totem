@@ -1,7 +1,11 @@
 <!-- SPDX-FileCopyrightText: 2026 APS Conecta -->
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <template>
-	<DisplayScreen :establishment="establishment" :llamados="calls" :failure="failure" />
+	<DisplayScreen
+		:establishment="establishment"
+		:llamados="calls"
+		:current="calls.at(-1)"
+		:failure="failure" />
 </template>
 
 <script>

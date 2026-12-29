@@ -196,4 +196,32 @@ describe('browserEngine', () => {
 		withSynth(fakeSynth({ voices: [{ lang: 'es-ES', name: 'es' }], fail: true }).synth)
 		await expect(browserEngine().say('hola', 100)).rejects.toThrow('synthesis-failed')
 	})
+
+	it('fails a phrase whose end the browser has not told after thirty seconds, and cuts it off', async () => {
+		vi.useFakeTimers()
+		try {
+			const { synth } = fakeSynth({ voices: [{ lang: 'es-ES', name: 'es' }] })
+			withSynth({ ...synth, speak: () => {} })
+			const saying = expect(browserEngine().say('hola', 100)).rejects.toThrow('the browser voice did not end')
+			await vi.advanceTimersByTimeAsync(29999)
+			expect(synth.cancel).not.toHaveBeenCalled()
+			await vi.advanceTimersByTimeAsync(1)
+
+			await saying
+			expect(synth.cancel).toHaveBeenCalledTimes(1)
+		} finally {
+			vi.useRealTimers()
+		}
+	})
+
+	it('leaves no timer behind once a phrase ends', async () => {
+		vi.useFakeTimers()
+		try {
+			withSynth(fakeSynth({ voices: [{ lang: 'es-ES', name: 'es' }] }).synth)
+			await browserEngine().say('hola', 100)
+			expect(vi.getTimerCount()).toBe(0)
+		} finally {
+			vi.useRealTimers()
+		}
+	})
 })

@@ -32,10 +32,10 @@ export function enginesFor(voice) {
 }
 
 /**
- * How a llamado is announced: the chime, then the voice twice. Announcements queue, so two calls
- * that arrive in one poll are announced one after the other, never over each other, and a failed
- * one never blocks the next. The voice is synthesized WHILE the chime rings, so it is ready when
- * the chime ends.
+ * How a llamado is announced: the chime, then the voice twice. The Pantalla asks for one at a time
+ * (DisplayView.vue keeps the llamados that wait); «Probar aviso» pressed twice sounds one after the
+ * other, never over each other, and a failed one never blocks the next. The voice is synthesized
+ * WHILE the chime rings, so it is ready when the chime ends.
  *
  * @param root0
  * @param root0.chime

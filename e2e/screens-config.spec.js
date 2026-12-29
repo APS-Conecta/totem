@@ -6,7 +6,7 @@
 // server no more often than the real page, only while its section is open in a tab in view.
 
 const { test, expect } = require('@playwright/test')
-const { FEED, LIST, LONG_WORD, TURNOS, call, callNew, chimes, countChimes, countPrints, issue, kiosk, login, nextPrefix, openDisplay, sidebarOf, textInside, tileOf, world } = require('./helpers')
+const { FEED, LIST, LONG_WORD, TURNOS, call, callNew, chimes, countChimes, countPrints, inOneAnswer, issue, kiosk, login, nextPrefix, openDisplay, sidebarOf, textInside, tileOf, world } = require('./helpers')
 
 const screenOf = (page, name) => tileOf(page, name).locator('.totem-live__screen')
 
@@ -99,6 +99,13 @@ test.describe('with a pantalla and a tótem of its own', () => {
 			await expect(view.locator('.d-now')).toContainText(next, { timeout: 15_000 })
 			await expect.poll(() => chimes(room)).toBe(2)
 			expect(await chimes(page)).toBe(0)
+
+			// Of two that arrive together the small view shows the last at once, where its page has one wait.
+			const [first, last] = await inOneAnswer(room, async () => [await callNew(page, w), await callNew(page, w)])
+			await expect(room.locator('.d-now')).toContainText(first, { timeout: 8_000 })
+			await expect(room.locator('.d-next .d-label')).toHaveText([last])
+			await expect(view.locator('.d-now')).toContainText(last, { timeout: 15_000 })
+			await expect(view.locator('.d-next')).toHaveCount(0)
 		} finally {
 			await room.context().close()
 		}
