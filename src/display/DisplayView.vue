@@ -105,12 +105,13 @@ async function showWaiting() {
 	showing = false
 }
 
-/** Announces the llamado on the card; ends when its Aviso does, also when it fails. */
+/** Announces the llamado on the card, said once if another waits by then; ends when its Aviso does, also when it fails. */
 async function announceCurrent() {
 	// Sound still blocked: show the call, never announce it, or it would play late, after the touch. Asked for each
 	// call: the context can stop (a screen lock) or start by itself after the page opened.
 	if (audioReady()) {
-		await announce({ text: current.value.spoken, ...sound }).catch((e) => warnError('announce', e))
+		const again = () => waiting.value.length === 0
+		await announce({ text: current.value.spoken, ...sound, again }).catch((e) => warnError('announce', e))
 	}
 }
 

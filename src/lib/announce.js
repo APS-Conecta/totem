@@ -32,10 +32,11 @@ export function enginesFor(voice) {
 }
 
 /**
- * How a llamado is announced: the chime, then the voice twice. The Pantalla asks for one at a time
- * (DisplayView.vue keeps the llamados that wait); «Probar aviso» pressed twice sounds one after the
- * other, never over each other, and a failed one never blocks the next. The voice is synthesized
- * WHILE the chime rings, so it is ready when the chime ends.
+ * How a llamado is announced: the chime, then the voice twice, or once when `again` says so
+ * (voice.js). The Pantalla asks for one at a time (DisplayView.vue keeps the llamados that wait);
+ * «Probar aviso» pressed twice sounds one after the other, never over each other, and a failed one
+ * never blocks the next. The voice is synthesized WHILE the chime rings, so it is ready when the
+ * chime ends.
  *
  * @param root0
  * @param root0.chime
@@ -52,8 +53,9 @@ export function createAnnouncer({ chime = playChime, speak: say = speak, wait = 
 	 * @param root0.text
 	 * @param root0.volume
 	 * @param root0.voice
+	 * @param root0.again
 	 */
-	async function run({ text, volume, voice }) {
+	async function run({ text, volume, voice, again }) {
 		if (volume <= 0) {
 			return
 		}
@@ -62,7 +64,7 @@ export function createAnnouncer({ chime = playChime, speak: say = speak, wait = 
 		list[0]?.prepare?.(text)?.catch(() => {}) // a failure here surfaces at speaking time, where the chain falls back
 		const seconds = chime(volume)
 		await wait(seconds * 1000 + 200)
-		await say(text, { engines: list, volume, pauseMs: 700 })
+		await say(text, { engines: list, volume, pauseMs: 700, again })
 	}
 
 	return {

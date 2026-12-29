@@ -161,8 +161,8 @@ describe('DisplayView', () => {
 		await vi.advanceTimersByTimeAsync(6000)
 
 		expect(announce).toHaveBeenCalledTimes(2)
-		expect(announce).toHaveBeenNthCalledWith(1, { text: 'Turno FAR-P-013. Dirígete a Box 2.', volume: 80, voice: 'mujer' })
-		expect(announce).toHaveBeenNthCalledWith(2, { text: 'Turno MUE-G-006. Dirígete a Box 5.', volume: 80, voice: 'mujer' })
+		expect(announce).toHaveBeenNthCalledWith(1, expect.objectContaining({ text: 'Turno FAR-P-013. Dirígete a Box 2.', volume: 80, voice: 'mujer' }))
+		expect(announce).toHaveBeenNthCalledWith(2, expect.objectContaining({ text: 'Turno MUE-G-006. Dirígete a Box 5.', volume: 80, voice: 'mujer' }))
 	})
 
 	it.each(['mujer', 'off'])('shows the calls that arrive while the sound is blocked one by one without announcing them, then announces the next one (voice %s)', async (voice) => {
@@ -187,7 +187,7 @@ describe('DisplayView', () => {
 		await next({ ...feed([llamado(5, 'FAR-G-005')]), pantalla: { ...pantalla, voice } })
 
 		expect(announce).toHaveBeenCalledTimes(1)
-		expect(announce).toHaveBeenCalledWith({ text: 'Turno FAR-G-005. Dirígete a Box 2.', volume: 80, voice })
+		expect(announce).toHaveBeenCalledWith(expect.objectContaining({ text: 'Turno FAR-G-005. Dirígete a Box 2.', volume: 80, voice }))
 	})
 
 	it('warms the voice up as soon as it knows the pantalla, so the first call is not slowed by loading the model', async () => {
@@ -280,7 +280,7 @@ describe('DisplayView', () => {
 
 		await vi.advanceTimersByTimeAsync(4000)
 		expect(wrapper.get('.d-to').text()).toBe('Box 7')
-		expect(announce).toHaveBeenLastCalledWith({ text: 'Turno FAR-G-002. Dirígete a Box 7.', volume: 80, voice: 'mujer' })
+		expect(announce).toHaveBeenLastCalledWith(expect.objectContaining({ text: 'Turno FAR-G-002. Dirígete a Box 7.', volume: 80, voice: 'mujer' }))
 		await vi.advanceTimersByTimeAsync(12000)
 		expect(announce).toHaveBeenCalledTimes(3)
 	})
@@ -291,7 +291,7 @@ describe('DisplayView', () => {
 		await next({ ...feed([], 2), pantalla: { ...pantalla, volume: 30, voice: 'hombre' } })
 		await vi.advanceTimersByTimeAsync(4000)
 
-		expect(announce).toHaveBeenLastCalledWith({ text: 'Turno FAR-G-002. Dirígete a Box 2.', volume: 30, voice: 'hombre' })
+		expect(announce).toHaveBeenLastCalledWith(expect.objectContaining({ text: 'Turno FAR-G-002. Dirígete a Box 2.', volume: 30, voice: 'hombre' }))
 	})
 
 	it('a new Día leaves nothing waiting, and its first call waits for the announcement under way', async () => {
@@ -383,7 +383,7 @@ describe('DisplayView', () => {
 		expect(wrapper.get('[role="status"]').text()).toContain('SOM-G-001')
 		expect(wrapper.findAll('.d-row')).toHaveLength(0)
 		expect(announce).toHaveBeenCalledTimes(1)
-		expect(announce).toHaveBeenCalledWith({ text: 'Turno SOM-G-001. Dirígete a Box 2.', volume: 80, voice: 'mujer' })
+		expect(announce).toHaveBeenCalledWith(expect.objectContaining({ text: 'Turno SOM-G-001. Dirígete a Box 2.', volume: 80, voice: 'mujer' }))
 	})
 
 	it('when an answer names a new Día and already carries calls, shows only those and announces them', async () => {
@@ -393,7 +393,7 @@ describe('DisplayView', () => {
 		expect(wrapper.get('[role="status"]').text()).toContain('SOM-G-001')
 		expect(wrapper.findAll('.d-row')).toHaveLength(0)
 		expect(announce).toHaveBeenCalledTimes(1)
-		expect(announce).toHaveBeenCalledWith({ text: 'Turno SOM-G-001. Dirígete a Box 2.', volume: 80, voice: 'mujer' })
+		expect(announce).toHaveBeenCalledWith(expect.objectContaining({ text: 'Turno SOM-G-001. Dirígete a Box 2.', volume: 80, voice: 'mujer' }))
 	})
 
 	it('announces nothing when the sound stops after the page opened', async () => {
