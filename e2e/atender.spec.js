@@ -8,6 +8,7 @@ const { call, callNew, chooseVentanilla, issue, login, titleOf, world } = requir
 
 const STATE = /\/apps\/totem\/console\/\d+\/state$/
 const CALL = /\/apps\/totem\/console\/\d+\/call$/
+const SKIP = /\/apps\/totem\/console\/\d+\/skip$/
 
 /** What the one large button may say. */
 const PRIMARY = /^(Llamar siguiente|Iniciar atención|Finalizar atención|No hay turnos en espera)$/
@@ -16,6 +17,7 @@ const main = (page) => page.getByRole('main')
 const turno = (page) => main(page).getByRole('status')
 const figures = (page) => main(page).getByRole('definition')
 const queue = (page) => main(page).getByRole('region', { name: 'En espera' })
+const skipped = (page) => main(page).getByRole('region', { name: 'Saltados' })
 const last = (page) => main(page).getByRole('region', { name: 'Tus últimos turnos' })
 const primary = (page) => main(page).getByRole('button', { name: PRIMARY })
 const button = (page, name) => main(page).getByRole('button', { name, exact: true })
@@ -88,6 +90,69 @@ test('a turno goes from the queue to the last ones with one large action at a ti
 	await expect(turno(page)).toContainText('No hay turnos en espera en las unidades de esta ventanilla.')
 	await expect(primary(page)).toHaveText(['No hay turnos en espera'])
 	await expect(primary(page)).toBeDisabled()
+})
+
+test('«Saltar» frees the ventanilla and lists the turno under «Saltados» at every ventanilla of its unidad', async ({ page }) => {
+	const second = await call(page, 'POST', '/apps/totem/boxes', { name: `Otra ${w.prefix}`, servicioIds: [w.servicio.id] })
+	const elsewhere = await world(page)
+	try {
+		await issueMany(page, 2)
+		await chooseVentanilla(page, w)
+		await expect(turno(page)).toContainText('Siguiente')
+		await expect(skipped(page)).toContainText('Aquí quedan los turnos que saltes, para llamarlos después.')
+		await expect(button(page, 'Saltar')).toBeDisabled()
+
+		await button(page, 'Llamar siguiente').click()
+		await expect(turno(page)).toContainText('Llamado')
+		await expect(main(page).getByRole('button', { name: /^(Llamar de nuevo|Saltar|No se presentó)$/ })).toHaveText(['Llamar de nuevo', 'Saltar', 'No se presentó'])
+		await button(page, 'Saltar').click()
+		await expect(primary(page)).toHaveText(['Llamar siguiente'])
+		await expect(turno(page)).toContainText(`${w.prefix}-G-002`)
+		const row = [new RegExp(`^\\s*${w.prefix}-G-001\\s*Saltado hace 0 min\\s*$`)]
+		await expect(skipped(page).getByRole('listitem')).toHaveText(row)
+		await expect(skipped(page)).not.toContainText('Aquí quedan')
+		await expect(queue(page).getByRole('listitem')).toContainText([`${w.prefix}-G-002`])
+		await expect(figures(page)).toHaveText(['1', '0 min', '0', '0'])
+		await expect(last(page)).toContainText('Aún no hay.')
+
+		await button(page, 'Llamar siguiente').click()
+		await expect(button(page, 'Saltar')).toBeEnabled()
+		await button(page, 'Iniciar atención').click()
+		await expect(turno(page)).toContainText('En atención')
+		await expect(button(page, 'Saltar')).toBeDisabled()
+
+		await button(page, 'Cambiar ventanilla').click()
+		await main(page).getByRole('button', { name: second.name }).click()
+		await expect(skipped(page).getByRole('listitem')).toHaveText(row)
+
+		await button(page, 'Cambiar ventanilla').click()
+		await main(page).getByRole('button', { name: elsewhere.box.name }).click()
+		await expect(skipped(page)).toContainText('Aquí quedan los turnos que saltes, para llamarlos después.')
+		await expect(skipped(page).getByRole('listitem')).toHaveCount(0)
+	} finally {
+		await elsewhere.cleanup()
+		await call(page, 'DELETE', `/apps/totem/boxes/${second.id}`)
+	}
+})
+
+test('a «Saltar» that arrives after the turno was closed and another called says so, and skips neither', async ({ page }) => {
+	await issueMany(page, 2)
+	await chooseVentanilla(page, w)
+	await button(page, 'Llamar siguiente').click()
+	await expect(button(page, 'Saltar')).toBeEnabled()
+	// The ventanilla's other computer is quicker: the press on its way names the turno this page shows.
+	await page.route(SKIP, async (route) => {
+		await call(page, 'POST', `/apps/totem/console/${w.box.id}/absent`)
+		await call(page, 'POST', `/apps/totem/console/${w.box.id}/call`)
+		await route.continue()
+	})
+
+	await button(page, 'Saltar').click()
+	await expect(main(page).getByRole('alert')).toHaveText('El turno ya cambió. Actualiza la pantalla.')
+	await expect(turno(page)).toContainText(`${w.prefix}-G-002`)
+	await expect(turno(page)).toContainText('Llamado')
+	await expect(last(page).getByRole('listitem')).toHaveText([new RegExp(`${w.prefix}-G-001\\s*No se presentó`)])
+	await expect(skipped(page).getByRole('listitem')).toHaveCount(0)
 })
 
 test('a pressed action keeps its label with a spinner, is sent once, and says why when it is refused', async ({ page }) => {
@@ -173,14 +238,14 @@ for (const [width, height] of [[1440, 900], [1366, 768]]) {
 		await issueMany(page, 25)
 		await widestLabel(page)
 		await chooseVentanilla(page, w)
-		for (const action of [null, 'Llamar siguiente']) {
+		for (const [action, then] of [[null, 'Llamar siguiente'], ['Llamar siguiente', 'Iniciar atención'], ['Saltar', 'Llamar siguiente']]) {
 			if (action) {
 				await button(page, action).click()
-				await expect(primary(page)).toHaveText(['Iniciar atención'])
 			}
+			await expect(primary(page)).toHaveText([then])
 			await expect(turno(page)).toContainText('WWWW-G-014')
 			expect(await main(page).evaluate((element) => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(0)
-			for (const part of [turno(page), primary(page), button(page, 'Llamar de nuevo'), queue(page), last(page)]) {
+			for (const part of [turno(page), primary(page), button(page, 'Llamar de nuevo'), button(page, 'Saltar'), button(page, 'No se presentó'), queue(page), skipped(page), last(page)]) {
 				await expect(part).toBeInViewport({ ratio: 1 })
 			}
 			expect(await wider(page)).toEqual([])
@@ -206,7 +271,7 @@ test('on a phone the panels stack, with the action before the list', async ({ br
 	await expect(turno(phone)).toContainText('WWWW-G-014')
 
 	const tops = []
-	for (const part of [figures(phone).first(), turno(phone), primary(phone), button(phone, 'Llamar de nuevo'), queue(phone), last(phone)]) {
+	for (const part of [figures(phone).first(), turno(phone), primary(phone), button(phone, 'Llamar de nuevo'), button(phone, 'Saltar'), button(phone, 'No se presentó'), queue(phone), skipped(phone), last(phone)]) {
 		tops.push((await part.boundingBox()).y)
 	}
 	expect(tops).toEqual([...tops].sort((a, b) => a - b))
@@ -215,7 +280,7 @@ test('on a phone the panels stack, with the action before the list', async ({ br
 	// The page is what scrolls: the list has its whole height.
 	expect(await queue(phone).getByRole('list').evaluate((element) => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(0)
 	const buttons = await main(phone).getByRole('button').evaluateAll((all) => all.map((el) => el.getBoundingClientRect().height))
-	expect(buttons).toHaveLength(4)
+	expect(buttons).toHaveLength(5)
 	expect(Math.min(...buttons)).toBeGreaterThanOrEqual(47.5)
 	await phone.unrouteAll({ behavior: 'ignoreErrors' })
 	await phone.context().close()

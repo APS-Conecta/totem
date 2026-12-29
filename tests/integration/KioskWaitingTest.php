@@ -18,7 +18,7 @@ final class KioskWaitingTest extends IntegrationTestCase {
 		$this->turno($farmacia, false, 1);
 		$this->turno($farmacia, true, 1);
 		$this->turno($farmacia, false, 9, 1000, $this->dayMovedBy(-1));
-		foreach ([Estado::Called, Estado::InService, Estado::Completed, Estado::NoShow] as $i => $estado) {
+		foreach ([Estado::Called, Estado::InService, Estado::Completed, Estado::NoShow, Estado::Skipped] as $i => $estado) {
 			$this->turnoEnded($farmacia, false, 2 + $i, $estado, self::DAY);
 		}
 
@@ -29,6 +29,15 @@ final class KioskWaitingTest extends IntegrationTestCase {
 
 		$this->now = $this->momentOf($this->dayMovedBy(1), '10:00');
 		$this->assertSame(['Farmacia' => 0, 'Vacunatorio' => 0], $this->waiting());
+	}
+
+	public function testASkippedTurnoStillCountsForTheDailyQuota(): void {
+		$this->now = $this->momentOf(self::DAY, '10:00');
+		$farmacia = $this->servicio(dailyQuota: 1);
+		$this->turnoEnded($farmacia, false, 1, Estado::Skipped, self::DAY);
+
+		$this->assertTrue($this->totemCalls()->servicios()->getData()[0]['noneLeft']);
+		$this->assertSame('Farmacia ya entregó todos los turnos de hoy.', $this->refusal(fn () => $this->issuing()->issue((int)$farmacia->getId(), false)));
 	}
 
 	/** @return array<string, int> what the list says waits, by the unidad's name */

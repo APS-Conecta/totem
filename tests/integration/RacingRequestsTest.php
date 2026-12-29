@@ -137,6 +137,23 @@ final class RacingRequestsTest extends IntegrationTestCase {
 		$this->assertSame(1, $this->llamadosOf($next));
 	}
 
+	public function testASkipThatLosesToNoSePresentoIsRefusedAndTheTurnoStaysClosed(): void {
+		$boxId = $this->box('Box 1', $s = $this->servicio());
+		$t = $this->waiting($s, false, 1);
+		$this->calls()->callNext($boxId);
+		$this->turnos->once('findActiveForBox', function (\Closure $parent) use ($boxId): ?Turno {
+			$held = $parent();
+			$this->calls()->absent($boxId); // the box's other console closes it meanwhile
+
+			return $held;
+		});
+
+		$refusal = $this->refusal(fn () => $this->calls($this->turnos)->skip($boxId, $t->getId()));
+
+		$this->assertSame('El turno ya cambió. Actualiza la pantalla.', $refusal);
+		$this->assertSame(Estado::NoShow->value, $this->turnos->find($t->getId())->getEstado());
+	}
+
 	public function testAnIssueThatCollidesOnTheSequencePastTheQuotaIsWithdrawn(): void {
 		$s = $this->servicio(dailyQuota: 3);
 		$this->waiting($s, false, 1);
