@@ -45,9 +45,10 @@ test.describe('the menu', () => {
 		await expect(page.getByRole('heading', { level: 2, name: SECTIONS[0].title, exact: true })).toBeVisible()
 		await expect(menu(page).getByRole('link', { name: SECTIONS[0].link, exact: true })).toHaveAttribute('aria-current', 'page')
 
-		// Two labelled groups, the same entries for everyone.
+		// Two labelled groups, the same entries for everyone, and nothing else.
 		await expect(menu(page).getByText('Operación', { exact: true })).toBeVisible()
 		await expect(menu(page).getByText('Configuración', { exact: true })).toBeVisible()
+		await expect(menu(page).getByRole('link')).toHaveCount(SECTIONS.length)
 
 		for (const section of SECTIONS.slice(1)) {
 			await menu(page).getByRole('link', { name: section.link, exact: true }).click()
@@ -89,15 +90,6 @@ test.describe('the menu', () => {
 			await expect(title).toBeVisible()
 			expect(here(page)).toBe(address)
 		}
-	})
-
-	test('opens the totem in a new tab', async ({ page, context }) => {
-		await login(page)
-		await page.goto('/apps/totem/box')
-
-		const [kiosk] = await Promise.all([context.waitForEvent('page'), page.getByRole('link', { name: 'Abrir tótem' }).click()])
-
-		await expect(kiosk).toHaveURL(/\/apps\/totem\/totem$/)
 	})
 })
 

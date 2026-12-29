@@ -67,6 +67,7 @@ for (const [width, height] of [[1440, 900], [1920, 1080]]) {
 		}
 
 		await onEachView(page, w, async (view) => {
+			await expect(page.getByRole('link', { name: 'Abrir tótem', exact: true }), view).toHaveCount(0)
 			const editor = sidebarOf(page)
 			if (['Unidades y ventanillas', 'Pantallas', 'Tótems'].includes(view)) {
 				await expect(editor).toBeVisible()
@@ -95,6 +96,7 @@ test.describe('on a phone', () => {
 	test('no section scrolls sideways', async ({ page }) => {
 		await issue(page, { servicio: long }, true)
 		await onEachView(page, w, async (view) => {
+			await expect(page.getByRole('link', { name: 'Abrir tótem', exact: true }), view).toHaveCount(0)
 			for (const box of ['html', '.app-content', '.totem-pane']) {
 				expect(await page.locator(box).evaluate((element) => element.scrollWidth - element.clientWidth), `${view}, ${box}`).toBe(0)
 			}
@@ -105,6 +107,7 @@ test.describe('on a phone', () => {
 		await page.goto('/apps/totem/box')
 		await expect(titleOf(page, SECTIONS[0].title)).toBeVisible()
 		await expect(menu(page)).toBeVisible()
+		await expect(menu(page).getByRole('link')).toHaveCount(SECTIONS.length)
 		const row = await menu(page).boundingBox()
 		expect(row.height).toBeLessThan(80)
 		expect(row.y + row.height).toBeLessThanOrEqual((await titleOf(page, SECTIONS[0].title).boundingBox()).y)
@@ -120,7 +123,6 @@ test.describe('on a phone', () => {
 		await page.goto(SECTIONS[4].path)
 		await page.reload()
 		await expect(menu(page).getByRole('link', { name: SECTIONS[4].link, exact: true })).toBeInViewport({ ratio: 1 })
-		await expect(menu(page).getByRole('link', { name: 'Abrir tótem' })).toHaveAttribute('target', '_blank')
 	})
 })
 

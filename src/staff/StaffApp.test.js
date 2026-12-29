@@ -63,12 +63,12 @@ describe('the menu', () => {
 		])
 	})
 
-	it('is a row with the same entries and the link to the totem on a phone, and Nextcloud\'s menu from 512px on', async () => {
+	it('is a row with the sections and nothing else on a phone, and Nextcloud\'s menu from 512px on', async () => {
 		Element.prototype.scrollIntoView = vi.fn()
 		resizeTo(511)
 		open()
 		const entries = () => wrapper.findAll('nav a').map((a) => a.text())
-		const all = ['Atender', 'Estadísticas', 'Unidades y ventanillas', 'Pantallas', 'Tótems', 'Abrir tótem']
+		const all = ['Atender', 'Estadísticas', 'Unidades y ventanillas', 'Pantallas', 'Tótems']
 
 		expect(wrapper.find('nav.totem-menu').attributes('aria-label')).toBe('Tótem')
 		expect(entries()).toEqual(all)
@@ -84,15 +84,6 @@ describe('the menu', () => {
 		open()
 		expect(item('Unidades y ventanillas')).toBeDefined()
 		expect(item('Pantallas')).toBeDefined()
-	})
-
-	it('offers a link that opens the totem in a new tab', () => {
-		open()
-
-		const a = wrapper.findAll('a').find((candidate) => candidate.text() === 'Abrir tótem')
-		expect(a.attributes('href')).toBe('/index.php/apps/totem/totem')
-		expect(a.attributes('target')).toBe('_blank')
-		expect(a.attributes('rel')).toContain('noopener')
 	})
 })
 
