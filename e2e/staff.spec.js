@@ -4,7 +4,7 @@
 // middle and the sidebar on the right. Names carry the run's id so nothing collides with an earlier run.
 
 const { test, expect } = require('@playwright/test')
-const { LIST, SECTIONS, call, callNew, chooseVentanilla, closeEditor, issue, login, menu, nextPrefix, openUnidad, saveUnidad, sidebarOf, tileOf, ventanilla, world } = require('./helpers')
+const { LIST, SECTIONS, call, callNew, chooseVentanilla, issue, login, menu, nameField, nextPrefix, only, openUnidad, pressDelete, rowOf, saveUnidad, saveVentanilla, sidebarOf, tileOf, world } = require('./helpers')
 
 const here = (page) => new URL(page.url()).pathname + new URL(page.url()).hash
 
@@ -164,17 +164,7 @@ test.describe('configuration in the sidebar', () => {
 
 test.describe('a unidad and its ventanillas', () => {
 	const BOXES = /\/apps\/totem\/boxes$/
-	const namesIn = (page) => sidebarOf(page).getByLabel('Nombre de la ventanilla')
 	const boxesOf = async (page, servicioId) => (await call(page, 'GET', '/apps/totem/boxes')).filter((box) => box.servicioIds[0] === servicioId)
-
-	/** Opens a new unidad with this name and prefix, and the two ventanillas the editor proposes; saves nothing. */
-	async function fillNew(page, name, prefix) {
-		await page.getByRole('button', { name: 'Nueva unidad' }).click()
-		await sidebarOf(page).getByLabel('Nombre', { exact: true }).fill(name)
-		await sidebarOf(page).getByLabel('Prefijo').fill(prefix)
-		await sidebarOf(page).getByRole('button', { name: 'Agregar ventanilla' }).click()
-		await sidebarOf(page).getByRole('button', { name: 'Agregar ventanilla' }).click()
-	}
 
 	/** Removes the ventanillas of the unidad named `name` and switches it off. */
 	async function removeUnidad(page, name) {
@@ -191,36 +181,104 @@ test.describe('a unidad and its ventanillas', () => {
 		await login(page)
 		const prefix = nextPrefix()
 		const name = `Unidad ${prefix}`
+		const add = tileOf(page, name).getByRole('button', { name: `Agregar ventanilla a ${name}` })
+		const rows = tileOf(page, name).getByRole('listitem')
 		await page.goto('/apps/totem/admin#servicios')
 		try {
-			await fillNew(page, name, prefix)
-			await expect(ventanilla(page, 'Ventanilla 1')).toBeVisible()
-			await expect(ventanilla(page, 'Ventanilla 2')).toBeVisible()
+			await page.getByRole('button', { name: 'Nueva unidad' }).click()
+			await nameField(page).fill(name)
+			await sidebarOf(page).getByLabel('Prefijo').fill(prefix)
 			await saveUnidad(page)
-
 			await expect(sidebarOf(page).getByText('Guardado.')).toBeVisible()
-			await expect(tileOf(page, name).getByRole('listitem')).toHaveText(['Ventanilla 1', 'Ventanilla 2'])
+			await expect(rows).toHaveCount(0)
+
+			// «+ Ventanilla» creates the next number at once and leaves the open editor as it is.
+			await add.click()
+			await expect(rows).toHaveText(only(name, 'Ventanilla 1'))
+			await expect(add).toBeEnabled()
+			await add.click()
+			await expect(rows).toHaveText(only(name, 'Ventanilla 1', 'Ventanilla 2'))
+			await expect(sidebarOf(page).getByRole('heading', { name, exact: true })).toBeVisible()
 			expect(here(page)).toBe('/apps/totem/admin#servicios')
 
-			// «+ Ventanilla» creates the next number at once; the open editor gets it too.
-			await tileOf(page, name).getByRole('button', { name: `Agregar ventanilla a ${name}` }).click()
-			await expect(tileOf(page, name).getByRole('listitem')).toHaveText(['Ventanilla 1', 'Ventanilla 2', 'Ventanilla 3'])
-			await expect(ventanilla(page, 'Ventanilla 3')).toBeVisible()
-
-			// Deleting asks first; the number it leaves is the next one proposed.
-			await ventanilla(page, 'Ventanilla 2').getByRole('button', { name: 'Eliminar ventanilla' }).click()
-			await expect(ventanilla(page, 'Ventanilla 2').getByText('¿Eliminar Ventanilla 2?')).toBeVisible()
-			await expect(tileOf(page, name).getByRole('listitem')).toHaveCount(3)
-			await ventanilla(page, 'Ventanilla 2').getByRole('button', { name: 'Sí, eliminar' }).click()
-			await expect(sidebarOf(page).getByText('Ventanilla eliminada.')).toBeVisible()
-			await expect(tileOf(page, name).getByRole('listitem')).toHaveText(['Ventanilla 1', 'Ventanilla 3'])
-			await sidebarOf(page).getByRole('button', { name: 'Agregar ventanilla' }).click()
-			await expect(ventanilla(page, 'Ventanilla 2')).toBeVisible()
+			// Deleting asks first; the number it leaves is the next one made.
+			await rowOf(page, name, 'Ventanilla 1').click()
+			await sidebarOf(page).getByRole('button', { name: 'Eliminar ventanilla' }).click()
+			await expect(sidebarOf(page).getByText('¿Eliminar Ventanilla 1?')).toBeVisible()
+			await expect(rows).toHaveCount(2)
+			await sidebarOf(page).getByRole('button', { name: 'Sí, eliminar' }).click()
+			await expect(rows).toHaveText(only(name, 'Ventanilla 2'))
+			await expect(sidebarOf(page)).toHaveCount(0)
 
 			await page.reload()
-			await expect(tileOf(page, name).getByRole('listitem')).toHaveText(['Ventanilla 1', 'Ventanilla 3'])
+			await expect(rows).toHaveText(only(name, 'Ventanilla 2'))
+			await add.click()
+			await expect(rows).toHaveText(only(name, 'Ventanilla 1', 'Ventanilla 2'))
 		} finally {
 			await removeUnidad(page, name)
+		}
+	})
+
+	/** Every write the app sends from here on: its method, path and body. */
+	function writesOf(page) {
+		const writes = []
+		page.on('request', (request) => {
+			const { pathname } = new URL(request.url())
+			if (request.method() !== 'GET' && pathname.includes('/apps/totem/')) {
+				writes.push([request.method(), pathname.replace(/^.*\/apps\/totem/, ''), request.postDataJSON()])
+			}
+		})
+		return writes
+	}
+
+	test('one ventanilla is renamed on its own, and the unidad is saved without its ventanillas', async ({ page }) => {
+		await login(page)
+		const w = await world(page, { boxName: 'Ventanilla 1' })
+		const { id, name: unidad } = w.servicio
+		try {
+			const other = await call(page, 'POST', '/apps/totem/boxes', { name: 'Ventanilla 2', servicioIds: [id] })
+			await page.goto('/apps/totem/admin#servicios')
+			const writes = writesOf(page)
+			await rowOf(page, unidad, 'Ventanilla 1').click()
+			await sidebarOf(page).getByLabel('Nombre de la ventanilla').fill('Preferente')
+			await saveVentanilla(page)
+
+			await expect(sidebarOf(page).getByText('Guardado.')).toBeVisible()
+			await expect(tileOf(page, unidad).getByRole('listitem')).toHaveText(only(unidad, 'Preferente', 'Ventanilla 2'))
+			expect(writes.splice(0)).toEqual([['PUT', `/boxes/${w.box.id}`, { name: 'Preferente', servicioIds: [id] }]])
+			expect((await boxesOf(page, id)).find((box) => box.id === other.id)).toMatchObject({ name: 'Ventanilla 2', servicioIds: [id] })
+
+			await openUnidad(page, unidad)
+			await expect(nameField(page)).toHaveValue(unidad)
+			await expect(sidebarOf(page).getByText(/ventanilla/i)).toHaveCount(0)
+			await saveUnidad(page)
+			await expect(sidebarOf(page).getByText('Guardado.')).toBeVisible()
+			expect(writes.map(([method, path]) => [method, path])).toEqual([['PUT', `/servicios/${id}`]])
+			expect(Object.keys(writes[0][2]).sort()).toEqual(['active', 'closes', 'color', 'dailyQuota', 'isSector', 'name', 'opens', 'prefix'])
+		} finally {
+			await removeUnidad(page, unidad)
+			await w.cleanup()
+		}
+	})
+
+	test('a name another ventanilla of the unidad has is refused in the form, and nothing changes', async ({ page }) => {
+		await login(page)
+		const w = await world(page, { boxName: 'Ventanilla 1' })
+		const { id, name: unidad } = w.servicio
+		try {
+			await call(page, 'POST', '/apps/totem/boxes', { name: 'Ventanilla 2', servicioIds: [id] })
+			await page.goto('/apps/totem/admin#servicios')
+			await rowOf(page, unidad, 'Ventanilla 2').click()
+			await sidebarOf(page).getByLabel('Nombre de la ventanilla').fill('ventanilla 1')
+			await saveVentanilla(page)
+
+			await expect(sidebarOf(page).getByRole('alert')).toHaveText('Ya existe una ventanilla con ese nombre.')
+			await expect(sidebarOf(page).getByText('Guardado.')).toHaveCount(0)
+			await expect(tileOf(page, unidad).getByRole('listitem')).toHaveText(only(unidad, 'Ventanilla 1', 'Ventanilla 2'))
+			expect((await boxesOf(page, id)).map((box) => box.name)).toEqual(['Ventanilla 1', 'Ventanilla 2'])
+		} finally {
+			await removeUnidad(page, unidad)
+			await w.cleanup()
 		}
 	})
 
@@ -230,16 +288,16 @@ test.describe('a unidad and its ventanillas', () => {
 		const helped = await world(page)
 		try {
 			await page.goto('/apps/totem/admin#boxes')
-			await openUnidad(page, own.servicio.name)
-			const help = ventanilla(page, own.box.name).getByRole('group', { name: 'También atiende' })
+			await rowOf(page, own.servicio.name, own.box.name).click()
+			const help = sidebarOf(page).getByRole('group', { name: 'También atiende' })
 			await expect(help.getByText(own.servicio.name, { exact: true })).toHaveCount(0)
 			await help.getByText(helped.servicio.name, { exact: true }).click()
-			await saveUnidad(page)
+			await saveVentanilla(page)
 
 			await expect(sidebarOf(page).getByText('Guardado.')).toBeVisible()
-			await expect(tileOf(page, own.servicio.name).getByRole('listitem')).toHaveText(new RegExp(`${own.box.name}\\s*También ${helped.servicio.name}`))
+			await expect(tileOf(page, own.servicio.name).getByRole('listitem')).toHaveText([`${own.box.name} También ${helped.servicio.name}`])
 			// It is listed under its own unidad only.
-			await expect(tileOf(page, helped.servicio.name).getByRole('listitem')).toHaveText([helped.box.name])
+			await expect(tileOf(page, helped.servicio.name).getByRole('listitem')).toHaveText(only(helped.servicio.name, helped.box.name))
 			expect((await boxesOf(page, own.servicio.id)).map((box) => box.servicioIds)).toEqual([[own.servicio.id, helped.servicio.id]])
 		} finally {
 			await own.cleanup()
@@ -253,41 +311,14 @@ test.describe('a unidad and its ventanillas', () => {
 		try {
 			await callNew(page, w)
 			await page.goto('/apps/totem/admin#servicios')
-			await openUnidad(page, w.servicio.name)
-			await ventanilla(page, w.box.name).getByRole('button', { name: 'Eliminar ventanilla' }).click()
-			await ventanilla(page, w.box.name).getByRole('button', { name: 'Sí, eliminar' }).click()
+			await rowOf(page, w.servicio.name, w.box.name).click()
+			await pressDelete(page, 'Eliminar ventanilla')
 
 			await expect(sidebarOf(page).getByRole('alert')).toHaveText('Esta ventanilla tiene un turno en curso.')
-			await expect(ventanilla(page, w.box.name)).toBeVisible()
+			await expect(rowOf(page, w.servicio.name, w.box.name)).toHaveAttribute('aria-pressed', 'true')
 			expect(await boxesOf(page, w.servicio.id)).toHaveLength(1)
 		} finally {
 			await w.cleanup()
-		}
-	})
-
-	test('a new unidad whose second ventanilla is refused is saved again without making anything twice', async ({ page }) => {
-		await login(page)
-		const prefix = nextPrefix()
-		const name = `Unidad ${prefix}`
-		await page.goto('/apps/totem/admin#servicios')
-		try {
-			await fillNew(page, name, prefix)
-			await ventanilla(page, 'Ventanilla 2').getByLabel('Nombre de la ventanilla').fill('ventanilla 1')
-			await saveUnidad(page)
-
-			await expect(sidebarOf(page).getByRole('alert')).toHaveText('Ya existe una ventanilla con ese nombre.')
-			await expect(sidebarOf(page).getByText('Guardado.')).toHaveCount(0)
-			await expect(namesIn(page)).toHaveCount(2)
-			await ventanilla(page, 'ventanilla 1').getByLabel('Nombre de la ventanilla').fill('Preferente')
-			await saveUnidad(page)
-
-			await expect(sidebarOf(page).getByText('Guardado.')).toBeVisible()
-			await expect(tileOf(page, name).getByRole('listitem')).toHaveText(['Preferente', 'Ventanilla 1'])
-			const servicios = (await call(page, 'GET', '/apps/totem/servicios')).filter((s) => s.prefix === prefix)
-			expect(servicios).toHaveLength(1)
-			expect((await boxesOf(page, servicios[0].id)).map((box) => box.name)).toEqual(['Preferente', 'Ventanilla 1'])
-		} finally {
-			await removeUnidad(page, name)
 		}
 	})
 
@@ -325,32 +356,12 @@ test.describe('a unidad and its ventanillas', () => {
 			await expect(add.locator('.loading-icon')).toHaveCount(1)
 			release()
 
-			await expect(tileOf(page, w.servicio.name).getByRole('listitem')).toHaveText(['Ventanilla 1', 'Ventanilla 2'])
+			await expect(tileOf(page, w.servicio.name).getByRole('listitem')).toHaveText(only(w.servicio.name, 'Ventanilla 1', 'Ventanilla 2'))
 			await expect(tileOf(page, w.servicio.name).getByRole('alert')).toHaveCount(0)
 			await expect(add).toBeEnabled()
 			expect(sent).toEqual([{ name: 'Ventanilla 2', servicioIds: [w.servicio.id] }])
 		} finally {
 			await page.unrouteAll({ behavior: 'ignoreErrors' })
-			await removeUnidad(page, w.servicio.name)
-			await w.cleanup()
-		}
-	})
-
-	test('«+ Ventanilla» does not count a ventanilla that was proposed in the editor and never saved', async ({ page }) => {
-		await login(page)
-		const w = await world(page, { boxName: 'Ventanilla 1' })
-		try {
-			await page.goto('/apps/totem/admin#servicios')
-			await openUnidad(page, w.servicio.name)
-			await sidebarOf(page).getByRole('button', { name: 'Agregar ventanilla' }).click()
-			await expect(ventanilla(page, 'Ventanilla 2')).toBeVisible()
-			await closeEditor(page)
-			await expect(ventanilla(page, 'Ventanilla 2')).toHaveCount(0)
-
-			await tileOf(page, w.servicio.name).getByRole('button', { name: `Agregar ventanilla a ${w.servicio.name}` }).click()
-
-			await expect(tileOf(page, w.servicio.name).getByRole('listitem')).toHaveText(['Ventanilla 1', 'Ventanilla 2'])
-		} finally {
 			await removeUnidad(page, w.servicio.name)
 			await w.cleanup()
 		}
@@ -367,10 +378,10 @@ test.describe('a unidad and its ventanillas', () => {
 
 			await add.click()
 			await expect(tileOf(page, w.servicio.name).getByRole('alert')).toHaveText('Ya existe una ventanilla con ese nombre.')
-			await expect(tileOf(page, w.servicio.name).getByRole('listitem')).toHaveText(['Ventanilla 1', 'Ventanilla 2'])
+			await expect(tileOf(page, w.servicio.name).getByRole('listitem')).toHaveText(only(w.servicio.name, 'Ventanilla 1', 'Ventanilla 2'))
 			await add.click()
 
-			await expect(tileOf(page, w.servicio.name).getByRole('listitem')).toHaveText(['Ventanilla 1', 'Ventanilla 2', 'Ventanilla 3'])
+			await expect(tileOf(page, w.servicio.name).getByRole('listitem')).toHaveText(only(w.servicio.name, 'Ventanilla 1', 'Ventanilla 2', 'Ventanilla 3'))
 		} finally {
 			await removeUnidad(page, w.servicio.name)
 			await w.cleanup()

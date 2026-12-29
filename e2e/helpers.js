@@ -467,10 +467,18 @@ async function textInside(inner, outer) {
 
 const sidebarOf = (page) => page.getByRole('complementary')
 const nameField = (page) => sidebarOf(page).getByLabel('Nombre', { exact: true })
-const openUnidad = (page, name) => tileOf(page, name).getByRole('button', { name: `Editar ${name}` }).click()
-/** The fields of the ventanilla named `name` in the open editor. */
-const ventanilla = (page, name) => sidebarOf(page).getByRole('group', { name, exact: true })
+const openUnidad = (page, name) => tileOf(page, name).getByRole('button', { name: `Editar unidad ${name}` }).click()
+/** The row of the ventanilla named `name` in the tile of its unidad, which opens its editor. */
+const rowOf = (page, unidad, name) => tileOf(page, unidad).getByRole('listitem').getByRole('button', { name })
+/** What the rows of a unidad say while each of these ventanillas attends only that unidad. */
+const only = (unidad, ...names) => names.map((name) => `${name} Solo ${unidad}`)
 const saveUnidad = (page) => sidebarOf(page).getByRole('button', { name: 'Guardar unidad' }).click()
+const saveVentanilla = (page) => sidebarOf(page).getByRole('button', { name: 'Guardar ventanilla' }).click()
+/** Presses `label` («Eliminar ventanilla») in the open editor, and «Sí, eliminar». */
+async function pressDelete(page, label) {
+	await sidebarOf(page).getByRole('button', { name: label }).click()
+	await sidebarOf(page).getByRole('button', { name: 'Sí, eliminar' }).click()
+}
 const closeEditor = (page) => sidebarOf(page).getByRole('button', { name: 'Cerrar barra lateral' }).click()
 
-module.exports = { APP_SCRIPTS, FEED, LIST, LONG_NAME, LONG_WORD, SECTIONS, STATS, TURNOS, answerQuestion, call, callNew, callNext, chimes, chooseVentanilla, closeEditor, countChimes, countPrints, freeServicio, issue, kiosk, launchSoundBlocked, login, menu, nameField, nextPrefix, onEachView, openDisplay, openQuestion, openUnidad, pausedTotem, recordVoiceWorkers, saveUnidad, sidebarOf, takeTurno, textInside, tileOf, titleOf, ventanilla, world }
+module.exports = { APP_SCRIPTS, FEED, LIST, LONG_NAME, LONG_WORD, SECTIONS, STATS, TURNOS, answerQuestion, call, callNew, callNext, chimes, chooseVentanilla, closeEditor, countChimes, countPrints, freeServicio, issue, kiosk, launchSoundBlocked, login, menu, nameField, nextPrefix, onEachView, only, openDisplay, openQuestion, openUnidad, pausedTotem, pressDelete, recordVoiceWorkers, rowOf, saveUnidad, saveVentanilla, sidebarOf, takeTurno, textInside, tileOf, titleOf, world }

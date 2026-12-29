@@ -2,7 +2,7 @@ import { mount } from '@vue/test-utils'
 // @vitest-environment jsdom
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { nextTick, reactive } from 'vue'
+import { h, nextTick, reactive } from 'vue'
 import ConfigSection from './ConfigSection.vue'
 
 const SLOTS = { list: '<table id="the-list" />', form: '<form id="the-form" />' }
@@ -120,6 +120,18 @@ describe('the first item of a configuration section', () => {
 
 	it('opens when the list is there from the start', () => {
 		expect(listed(1181, reactive(['Farmacia'])).picked).toEqual(['Farmacia'])
+	})
+
+	it('is a unidad, not the ventanilla its tile lists before its own button', () => {
+		vi.stubGlobal('innerWidth', 1181)
+		const picked = []
+		wrapper = mount(ConfigSection, {
+			attachTo: document.body,
+			props: { title: 'Unidades', newLabel: 'Nueva unidad' },
+			slots: { list: () => [h('ul', h('li', h('button', { 'aria-pressed': 'false', onClick: () => picked.push('Ventanilla 1') }))), h('button', { 'aria-pressed': 'false', onClick: () => picked.push('Farmacia') })] },
+		})
+
+		expect(picked).toEqual(['Farmacia'])
 	})
 
 	it('stays closed at 1180 px, also when the window grows and the list changes', async () => {
