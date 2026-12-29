@@ -57,7 +57,10 @@
 
 				<PaneHeader :title="chosen.name" :subtitle="view ? view.box.servicios.join(', ') : ''">
 					<template #actions>
-						<NcButton variant="tertiary" @click="change">
+						<NcButton variant="primary" @click="change">
+							<template #icon>
+								<SwapHorizontal :size="20" />
+							</template>
 							Cambiar ventanilla
 						</NcButton>
 					</template>
@@ -168,6 +171,7 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import AccountOff from 'vue-material-design-icons/AccountOff.vue'
 import Bullhorn from 'vue-material-design-icons/Bullhorn.vue'
+import SwapHorizontal from 'vue-material-design-icons/SwapHorizontal.vue'
 import PaneHeader from '../staff/PaneHeader.vue'
 import WaitingList from './WaitingList.vue'
 import { box, messageFrom, warnError } from '../api.js'
@@ -204,7 +208,7 @@ function remembered() {
 
 export default {
 	name: 'BoxView',
-	components: { AccountOff, Bullhorn, NcAppContent, NcButton, NcNoteCard, PaneHeader, Spinner, WaitingList },
+	components: { AccountOff, Bullhorn, NcAppContent, NcButton, NcNoteCard, PaneHeader, Spinner, SwapHorizontal, WaitingList },
 	props: {
 		/** The queues and the ventanillas (GET /console/boxes); null until the first answer. */
 		overview: { type: Object, default: null },
