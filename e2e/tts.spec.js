@@ -120,8 +120,8 @@ test('a phrase that the browser stops halfway leaves the next llamado the card, 
 		await expect(card).toContainText(heard, { timeout: 15_000 })
 		const after = await callNew(page, w)
 		await expect(card).toContainText(after, { timeout: 40_000 })
-		// Played until this one took the card: the stopped phrase once, and the llamado before it twice.
-		expect(await buffers()).toBe(3)
+		// Played until this one took the card: the stopped phrase once, and the llamado before it once, as this one waited.
+		expect(await buffers()).toBe(2)
 	} finally {
 		await w.cleanup()
 	}
