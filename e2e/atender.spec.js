@@ -4,7 +4,7 @@
 // «Atender» with a ventanilla chosen: the turno, the day's figures, the queue and the last turnos in one view.
 
 const { test, expect } = require('@playwright/test')
-const { call, callNew, chooseVentanilla, issue, login, world } = require('./helpers')
+const { call, callNew, chooseVentanilla, issue, login, titleOf, world } = require('./helpers')
 
 const STATE = /\/apps\/totem\/console\/\d+\/state$/
 const CALL = /\/apps\/totem\/console\/\d+\/call$/
@@ -237,3 +237,27 @@ test('the figures are the ventanilla\'s own: another of the same unidad starts a
 		await call(page, 'DELETE', `/apps/totem/boxes/${other.id}`)
 	}
 })
+
+for (const [width, height] of [[1440, 900], [360, 740]]) {
+	test(`at ${width}x${height} «Cambiar ventanilla» looks like «Iniciar atención», clear of the name, and the turno held stays`, async ({ page }) => {
+		await page.setViewportSize({ width, height })
+		const label = await callNew(page, w)
+		await chooseVentanilla(page, w)
+		await expect(turno(page)).toContainText(label)
+		const change = button(page, 'Cambiar ventanilla')
+
+		await page.mouse.move(0, 0) // a button under the pointer has its hover colour
+		const colour = () => button(page, 'Iniciar atención').evaluate((element) => getComputedStyle(element).backgroundColor)
+		await expect.poll(async () => await change.evaluate((element) => getComputedStyle(element).backgroundColor) === await colour()).toBe(true)
+		await expect(change.locator('.swap-horizontal-icon')).toBeVisible()
+		await expect(change).toBeInViewport({ ratio: 1 })
+		const [name, box] = [await titleOf(page, w.box.name).boundingBox(), await change.boundingBox()]
+		expect(box.x >= name.x + name.width || box.y >= name.y + name.height, 'beside the name or below it').toBe(true)
+
+		await change.click()
+		await expect(titleOf(page, 'Elige tu ventanilla')).toBeVisible()
+		await main(page).getByRole('button', { name: w.box.name }).click()
+		await expect(turno(page)).toContainText('Llamado')
+		await expect(turno(page)).toContainText(label)
+	})
+}
