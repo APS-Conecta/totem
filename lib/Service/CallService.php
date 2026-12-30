@@ -23,7 +23,7 @@ use OCP\AppFramework\Db\DoesNotExistException;
 
 /**
  * What a box does: call the next turno, call it again, start attending it,
- * finish it, or mark it as not shown. Every action answers with the box's
+ * finish it, mark it as not shown, or skip it. Every action answers with the box's
  * state, which is what the box console renders.
  */
 class CallService {
@@ -35,6 +35,8 @@ class CallService {
 
 	/** How many of the turnos a box has closed today its state lists. */
 	private const LAST_SHOWN = 3;
+
+	private const CHANGED = 'El turno ya cambió. Actualiza la pantalla.';
 
 	private const STILL_HOLDS = 'Finaliza la atención del turno actual o marca “No se presentó” antes de llamar otro.';
 
@@ -115,8 +117,28 @@ class CallService {
 	}
 
 	/**
+	 * Set the called turno aside and free the box. The caller names the turno, so a late press never skips another one.
+	 * The box keeps one of an earlier Día, which no box could call again, and one of a servicio it does not attend.
+	 */
+	public function skip(int $boxId, int $turnoId): array {
+		$turno = $this->held($boxId, Estado::Called, 'No hay un turno llamado para saltar.');
+		if ($turno->getId() !== $turnoId) {
+			throw new Refused(self::CHANGED);
+		}
+		if ($turno->getDay() !== $this->today->day()) {
+			throw new Refused('Este turno es de un día anterior y ya no se podría volver a llamar. Usa “Iniciar atención” o “No se presentó”.');
+		}
+		if (!in_array($turno->getServicioId(), $this->links->ids(ServicioLinks::BOX, $boxId), true)) {
+			throw new Refused('Esta ventanilla ya no atiende la unidad de este turno. Usa “Iniciar atención” o “No se presentó”.');
+		}
+
+		return $this->transition($boxId, $turno, Estado::Called, Estado::Skipped);
+	}
+
+	/**
 	 * The box console's whole picture: who is held, who waits (oldest first),
-	 * when nobody is held, who is next and why, and what the box closed today.
+	 * when nobody is held, who is next and why, which turnos of its servicios are
+	 * skipped, and what the box closed today.
 	 *
 	 * @return array<string, mixed>
 	 * @throws DoesNotExistException
@@ -167,6 +189,10 @@ class CallService {
 			'why' => $why,
 			'atendidos' => count(array_filter($closed, static fn (Turno $t) => $t->getEstado() === Estado::Completed->value)),
 			'noShow' => count(array_filter($closed, static fn (Turno $t) => $t->getEstado() === Estado::NoShow->value)),
+			'skipped' => array_map(
+				fn (Turno $t) => $this->present($t, $servicios[$t->getServicioId()]) + ['skippedMinutes' => $this->minutesSince((int)$t->getFinishedAt())],
+				$this->turnos->findSkipped($servicioIds, $this->today->day()),
+			),
 			'last' => array_map(
 				fn (Turno $t) => $this->present($t, $servicios[$t->getServicioId()] ?? null) + ['estado' => $t->getEstado()],
 				array_slice($closed, 0, self::LAST_SHOWN),
@@ -193,7 +219,7 @@ class CallService {
 					'name' => $s->getName(),
 					'color' => $s->getColor(),
 					'waiting' => count($waiting),
-					'longestMinutes' => $waiting === [] ? 0 : $this->waitedMinutes($waiting[0]),
+					'longestMinutes' => $waiting === [] ? 0 : $this->minutesSince($waiting[0]->getCreatedAt()),
 					'next' => array_map(fn (Turno $t) => $this->presentWaiting($t, $s), $this->nextOf((int)$s->getId(), $waiting)),
 				];
 			}
@@ -289,9 +315,13 @@ class CallService {
 	}
 
 	private function move(int $boxId, Estado $from, Estado $to, string $refusal): array {
-		$turno = $this->held($boxId, $from, $refusal);
+		return $this->transition($boxId, $this->held($boxId, $from, $refusal), $from, $to);
+	}
+
+	/** Moves the turno from the estado the box saw it in; refused when it changed meanwhile. */
+	private function transition(int $boxId, Turno $turno, Estado $from, Estado $to): array {
 		if (!$this->turnos->transition((int)$turno->getId(), $from, $to, $this->today->now())) {
-			throw new Refused('El turno ya cambió. Actualiza la pantalla.');
+			throw new Refused(self::CHANGED);
 		}
 
 		return $this->state($boxId);
@@ -299,11 +329,11 @@ class CallService {
 
 	/** @return array{id: int, label: string, servicio: string, color: string, preferente: bool, waitedMinutes: int} */
 	private function presentWaiting(Turno $t, ?Servicio $servicio = null): array {
-		return $this->present($t, $servicio) + ['waitedMinutes' => $this->waitedMinutes($t)];
+		return $this->present($t, $servicio) + ['waitedMinutes' => $this->minutesSince($t->getCreatedAt())];
 	}
 
-	private function waitedMinutes(Turno $t): int {
-		return max(0, intdiv($this->today->now() - $t->getCreatedAt(), 60));
+	private function minutesSince(int $moment): int {
+		return max(0, intdiv($this->today->now() - $moment, 60));
 	}
 
 	/**

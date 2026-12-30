@@ -92,17 +92,17 @@ final class ConsoleStateTest extends IntegrationTestCase {
 	public function testASkippedTurnoFreesTheBoxAndIsListedAtEveryBoxOfItsUnidadTheOneSkippedFirstOnTop(): void {
 		$other = $this->box('Ventanilla 2', $this->farmacia);
 		$elsewhere = $this->box('Ventanilla 1', $this->vacunatorio);
-		$first = $this->called($this->box, 1);
+		$second = $this->called($other, 1);
+		$first = $this->called($this->box, 2);
 		$this->skip($this->box, $first);
-		$this->now += 119;
-		$second = $this->called($other, 2);
-		$this->skip($other, $second);
 		$this->now += 60;
+		$this->skip($other, $second);
+		$this->now += 119;
 
 		$row = ['servicio' => 'Farmacia', 'color' => '#0b6e69', 'preferente' => false];
 		$skipped = [
-			['id' => $first, 'label' => 'FAR-G-001', ...$row, 'skippedMinutes' => 3],
-			['id' => $second, 'label' => 'FAR-G-002', ...$row, 'skippedMinutes' => 1],
+			['id' => $first, 'label' => 'FAR-G-002', ...$row, 'skippedMinutes' => 2],
+			['id' => $second, 'label' => 'FAR-G-001', ...$row, 'skippedMinutes' => 1],
 		];
 		foreach ([$this->box, $other] as $box) {
 			$state = $this->state($box);

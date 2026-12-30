@@ -124,6 +124,17 @@
 								variant="secondary"
 								:disabled="!isCalled || !!sending"
 								wide
+								@click="act('skip', { turnoId: view.current.id })">
+								<template #icon>
+									<Spinner v-if="sending === 'skip'" label="" inButton />
+									<SkipNext v-else :size="20" />
+								</template>
+								Saltar
+							</NcButton>
+							<NcButton
+								variant="secondary"
+								:disabled="!isCalled || !!sending"
+								wide
 								@click="act('absent')">
 								<template #icon>
 									<Spinner v-if="sending === 'absent'" label="" inButton />
@@ -143,6 +154,22 @@
 								<small>{{ preferentes }} preferente · {{ view.waiting.length - preferentes }} general</small>
 							</header>
 							<WaitingList :waiting="view.waiting" :nextId="nextId" />
+						</section>
+						<section class="totem-box__panel totem-box__panel--skipped" aria-labelledby="totem-box-skipped">
+							<h3 id="totem-box-skipped">
+								Saltados
+							</h3>
+							<ul v-if="view.skipped.length" class="totem-box__skipped">
+								<li v-for="turno in view.skipped" :key="turno.id">
+									<span>
+										{{ turno.label }}
+										<small>Saltado hace {{ turno.skippedMinutes }} min</small>
+									</span>
+								</li>
+							</ul>
+							<p v-else>
+								Aquí quedan los turnos que saltes, para llamarlos después.
+							</p>
 						</section>
 						<section class="totem-box__panel" aria-labelledby="totem-box-last">
 							<h3 id="totem-box-last">
@@ -171,6 +198,7 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import AccountOff from 'vue-material-design-icons/AccountOff.vue'
 import Bullhorn from 'vue-material-design-icons/Bullhorn.vue'
+import SkipNext from 'vue-material-design-icons/SkipNext.vue'
 import SwapHorizontal from 'vue-material-design-icons/SwapHorizontal.vue'
 import PaneHeader from '../staff/PaneHeader.vue'
 import WaitingList from './WaitingList.vue'
@@ -208,7 +236,7 @@ function remembered() {
 
 export default {
 	name: 'BoxView',
-	components: { AccountOff, Bullhorn, NcAppContent, NcButton, NcNoteCard, PaneHeader, Spinner, SwapHorizontal, WaitingList },
+	components: { AccountOff, Bullhorn, NcAppContent, NcButton, NcNoteCard, PaneHeader, SkipNext, Spinner, SwapHorizontal, WaitingList },
 	props: {
 		/** The queues and the ventanillas (GET /console/boxes); null until the first answer. */
 		overview: { type: Object, default: null },
@@ -327,7 +355,11 @@ export default {
 			this.startPolling(found.id)
 		},
 
-		async act(action) {
+		/**
+		 * @param action
+		 * @param body what the action names, for one that names a turno
+		 */
+		async act(action, body) {
 			if (this.sending) {
 				return
 			}
@@ -335,7 +367,7 @@ export default {
 			this.sending = action
 			this.error = ''
 			try {
-				const answer = await box.act(id, action)
+				const answer = await box.act(id, action, body)
 				if (this.chosen?.id === id) {
 					this.show(answer)
 				}
@@ -586,13 +618,19 @@ export default {
 	color: var(--color-text-maxcontrast);
 }
 
-.totem-box__last {
+.totem-box__panel--skipped {
+	background: color-mix(in srgb, var(--color-primary-element) 4%, var(--color-main-background));
+	border-color: color-mix(in srgb, var(--color-primary-element) 45%, var(--color-main-background));
+}
+
+.totem-box__last,
+.totem-box__skipped {
 	margin: 0;
 	padding: 0;
 	list-style: none;
 }
 
-.totem-box__last li {
+:is(.totem-box__last, .totem-box__skipped) li {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
@@ -603,7 +641,16 @@ export default {
 	font-variant-numeric: tabular-nums;
 }
 
-/* Side by side the queue takes the height the turno leaves it, and scrolls inside. */
+/* The minutes go under the turno. */
+.totem-box__skipped li {
+	padding-block: var(--default-grid-baseline);
+}
+
+.totem-box__skipped small {
+	display: block;
+}
+
+/* Side by side the queue takes the height the turno leaves it, and scrolls inside; so do many skipped turnos. */
 @container (min-width: 50em) {
 	.totem-box__work {
 		grid-template-columns: minmax(0, 1fr) minmax(19em, 22em);
@@ -612,6 +659,12 @@ export default {
 	.totem-box__panel--queue {
 		flex: 1 1 0;
 		min-height: 14em;
+	}
+
+	/* What the window leaves it beside a queue at its least height: nearly two rows on a laptop, nearly four at most. */
+	.totem-box__skipped {
+		max-height: clamp(6.5em, 100vh - 45em, 13em);
+		overflow-y: auto;
 	}
 }
 
@@ -628,7 +681,7 @@ export default {
 }
 
 .totem-box__secondary > * {
-	flex: 1 1 12em;
+	flex: 1 1 max-content;
 	min-height: calc(var(--default-clickable-area) * 1.5);
 	font-size: 1.125em;
 }

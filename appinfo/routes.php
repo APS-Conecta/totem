@@ -30,6 +30,7 @@ return [
 		['name' => 'call#start', 'url' => '/console/{boxId}/start', 'verb' => 'POST', 'requirements' => ['boxId' => '\d+']],
 		['name' => 'call#finish', 'url' => '/console/{boxId}/finish', 'verb' => 'POST', 'requirements' => ['boxId' => '\d+']],
 		['name' => 'call#absent', 'url' => '/console/{boxId}/absent', 'verb' => 'POST', 'requirements' => ['boxId' => '\d+']],
+		['name' => 'call#skip', 'url' => '/console/{boxId}/skip', 'verb' => 'POST', 'requirements' => ['boxId' => '\d+']],
 
 		// The statistics board (logged-in users). `kind` and `date` travel as query parameters.
 		['name' => 'stats#board', 'url' => '/stats', 'verb' => 'GET'],

@@ -4,7 +4,7 @@
 // «Atender» with a ventanilla chosen: the turno, the day's figures, the queue and the last turnos in one view.
 
 const { test, expect } = require('@playwright/test')
-const { call, callNew, chooseVentanilla, issue, login, titleOf, world } = require('./helpers')
+const { call, callNew, callNext, chooseVentanilla, issue, login, titleOf, world } = require('./helpers')
 
 const STATE = /\/apps\/totem\/console\/\d+\/state$/
 const CALL = /\/apps\/totem\/console\/\d+\/call$/
@@ -233,8 +233,14 @@ function wider(page) {
 }
 
 for (const [width, height] of [[1440, 900], [1366, 768]]) {
-	test(`at ${width}x${height} everything is in view without scrolling, and a long queue scrolls inside its own panel`, async ({ page }) => {
+	test(`at ${width}x${height} everything is in view without scrolling, and a long queue and many skipped turnos scroll inside their own panels`, async ({ page }) => {
 		await page.setViewportSize({ width, height })
+		// Three closed and five skipped, then a queue of 25.
+		for (let i = 0; i < 8; i++) {
+			await issue(page, w, false)
+			const { id } = await callNext(page, w, false)
+			await call(page, 'POST', `/apps/totem/console/${w.box.id}/${i < 3 ? 'absent' : 'skip'}`, { turnoId: id })
+		}
 		await issueMany(page, 25)
 		await widestLabel(page)
 		await chooseVentanilla(page, w)
@@ -251,13 +257,17 @@ for (const [width, height] of [[1440, 900], [1366, 768]]) {
 			expect(await wider(page)).toEqual([])
 		}
 
-		// The whole queue is there: its last turno comes into view with the page still.
-		const rows = queue(page).getByRole('listitem')
-		await expect(rows).toHaveCount(24)
-		const newest = rows.filter({ hasText: `${w.prefix}-G-025` })
-		await expect(newest).not.toBeInViewport()
-		await newest.scrollIntoViewIfNeeded()
-		await expect(newest).toBeInViewport()
+		// The whole of each list is there: its last turno comes into view with the page still.
+		await expect(queue(page).getByRole('listitem')).toHaveCount(24)
+		await expect(skipped(page).getByRole('listitem')).toHaveCount(6)
+		for (const newest of [
+			queue(page).getByRole('listitem').filter({ hasText: `${w.prefix}-G-033` }),
+			skipped(page).getByRole('listitem').filter({ hasText: `${w.prefix}-G-009` }),
+		]) {
+			await expect(newest).not.toBeInViewport()
+			await newest.scrollIntoViewIfNeeded()
+			await expect(newest).toBeInViewport()
+		}
 		expect(await main(page).evaluate((element) => element.scrollTop)).toBe(0)
 	})
 }
@@ -271,7 +281,7 @@ test('on a phone the panels stack, with the action before the list', async ({ br
 	await expect(turno(phone)).toContainText('WWWW-G-014')
 
 	const tops = []
-	for (const part of [figures(phone).first(), turno(phone), primary(phone), button(phone, 'Llamar de nuevo'), button(phone, 'Saltar'), button(phone, 'No se presentó'), queue(phone), skipped(phone), last(phone)]) {
+	for (const part of [figures(phone).first(), turno(phone), primary(phone), button(phone, 'Llamar de nuevo'), button(phone, 'No se presentó'), queue(phone), skipped(phone), last(phone)]) {
 		tops.push((await part.boundingBox()).y)
 	}
 	expect(tops).toEqual([...tops].sort((a, b) => a - b))
