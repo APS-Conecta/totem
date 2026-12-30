@@ -4,6 +4,9 @@ import { audioReady, sharedContext } from '../lib/chime.js'
 
 const defaultWorker = () => new Worker(new URL('./worker.js', import.meta.url))
 
+/** Past a phrase's own length: wide enough for an audio output slow to start, so a phrase that plays is never cut. */
+const PLAY_MARGIN_MS = 5000
+
 /**
  * The bundled voice: a Piper model run in a Web Worker (so the display never freezes while it
  * synthesizes), offline, from files this app ships (docs/adr/0005). It is an engine in the sense of
@@ -18,6 +21,8 @@ const defaultWorker = () => new Worker(new URL('./worker.js', import.meta.url))
  * a recent re-llamado reuse it, an older phrase is synthesized again. A phrase the worker does not
  * answer within `sayTimeoutMs` of being sent fails, and that worker counts as lost: it is ended and
  * the voice is unavailable until a later load succeeds, under the same retry rule as a failed load.
+ * A phrase that plays and whose end the browser has not told `PLAY_MARGIN_MS` past its own length is
+ * stopped and fails; the worker and the kept audio stay.
  * `dispose()` releases the voice for good: its worker is ended, a load still running and every
  * phrase not yet answered fail, the kept phrases are dropped, and `available()` answers false.
  *
@@ -182,17 +187,22 @@ export function piperEngine(voice, { createWorker = defaultWorker, getContext = 
 			source.buffer = buffer
 			source.connect(gain)
 			gain.connect(ctx.destination)
+			let timer
 			await new Promise((resolve, reject) => {
+				const fail = (message) => {
+					source.stop()
+					reject(new Error(message))
+				}
 				source.onended = resolve
 				// A stopped context never ends the sound: the phrase fails at once, and is not finished late.
 				ctx.onstatechange = () => {
 					if (ctx.state !== 'running') {
-						source.stop()
-						reject(new Error('the sound stopped'))
+						fail('the sound stopped')
 					}
 				}
 				source.start()
-			})
+				timer = setTimeout(() => fail('the sound did not end'), buffer.duration * 1000 + PLAY_MARGIN_MS)
+			}).finally(() => clearTimeout(timer))
 		},
 	}
 	return engine

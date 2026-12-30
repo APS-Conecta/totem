@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { piperEngine } from './piper.js'
 
-/** A worker that answers the way tts/worker.js does: ready after init (`initAfterMs` later, if given), one PCM buffer per say. */
-function fakeWorker({ initError = null, initAfterMs = null, never = false } = {}) {
+/** A worker that answers the way tts/worker.js does: ready after init (`initAfterMs` later, if given), one PCM buffer, `pcm`, per say. */
+function fakeWorker({ initError = null, initAfterMs = null, never = false, pcm = new Float32Array([0, 0.5, -0.5, 0]) } = {}) {
 	const sent = []
 	const worker = {
 		sent,
@@ -23,7 +23,7 @@ function fakeWorker({ initError = null, initAfterMs = null, never = false } = {}
 					initAnswer()
 				}
 				if (message.type === 'say') {
-					worker.onmessage({ data: { type: 'audio', id: message.id, pcm: new Float32Array([0, 0.5, -0.5, 0]), sampleRate: 22050 } })
+					worker.onmessage({ data: { type: 'audio', id: message.id, pcm, sampleRate: 22050 } })
 				}
 			})
 		},
@@ -31,19 +31,19 @@ function fakeWorker({ initError = null, initAfterMs = null, never = false } = {}
 	return worker
 }
 
-/** A WebAudio stand-in that records what was played and ends the sound by itself, but only while it runs. */
-function fakeAudio({ state = 'running' } = {}) {
+/** A WebAudio stand-in that records what was played and ends the sound by itself, but only while it runs; with `ends` false it never does. */
+function fakeAudio({ state = 'running', ends = true } = {}) {
 	const played = []
 	const ctx = {
 		state,
 		destination: {},
 		resume: vi.fn(),
-		createBuffer: (channels, length, rate) => ({ channels, length, rate, getChannelData: () => new Float32Array(length) }),
+		createBuffer: (channels, length, rate) => ({ channels, length, rate, duration: length / rate, getChannelData: () => new Float32Array(length) }),
 		createGain: () => ({ gain: { value: 1 }, connect: vi.fn() }),
 		createBufferSource: () => {
-			const source = { buffer: null, connect: vi.fn(), start: vi.fn(() => {
+			const source = { buffer: null, connect: vi.fn(), stop: vi.fn(), start: vi.fn(() => {
 				played.push(source)
-				if (ctx.state === 'running') {
+				if (ends && ctx.state === 'running') {
 					queueMicrotask(() => source.onended?.())
 				}
 			}) }
@@ -55,6 +55,15 @@ function fakeAudio({ state = 'running' } = {}) {
 
 /** The `say` messages a fake worker received, only those for `text` when given. */
 const says = (worker, text) => worker.sent.filter((m) => m.type === 'say' && (text === undefined || m.text === text))
+
+/** How a saying stands, read at any moment as `now`. */
+function outcome(promise) {
+	const state = { now: 'pending' }
+	promise.then(() => {
+		state.now = 'played'
+	}, () => { state.now = 'failed' })
+	return state
+}
 
 describe('piperEngine', () => {
 	let audio
@@ -232,16 +241,14 @@ describe('piperEngine', () => {
 	})
 
 	it('fails the saying when the browser stops the sound halfway, and does not finish it later', async () => {
+		audio = fakeAudio({ ends: false })
 		const e = engine('mujer', fakeWorker())
 		await e.available()
-		const stop = vi.fn()
-		const create = audio.ctx.createBufferSource
-		// A sound under way: the browser says nothing of its end.
-		audio.ctx.createBufferSource = () => Object.assign(create(), { start: vi.fn(), stop })
 
 		const saying = expect(e.say('hola', 100)).rejects.toThrow('the sound stopped')
 		await vi.waitFor(() => expect(audio.ctx.onstatechange).toBeTypeOf('function'))
 		audio.ctx.onstatechange()
+		const [{ stop }] = audio.played
 		expect(stop).not.toHaveBeenCalled()
 		audio.ctx.state = 'suspended'
 		audio.ctx.onstatechange()
@@ -340,6 +347,48 @@ describe('piperEngine', () => {
 		})
 	})
 
+	describe('a phrase whose end the browser does not tell', () => {
+		beforeEach(() => vi.useFakeTimers())
+		afterEach(() => vi.useRealTimers())
+
+		/** Says a phrase of `seconds` and lets the time run until 1 ms before its limit: its own length and 5 s more. */
+		async function sayAlmostToLimit(seconds) {
+			audio = fakeAudio({ ends: false })
+			const e = engine('mujer', fakeWorker({ pcm: new Float32Array(seconds * 22050) }))
+			await e.available()
+			const saying = outcome(e.say('hola', 100))
+			await vi.advanceTimersByTimeAsync((seconds + 5) * 1000 - 1)
+			return { saying, source: audio.played[0] }
+		}
+
+		it.each([2, 40])('is stopped and fails 5 s past its own length, %i s', async (seconds) => {
+			const { saying, source } = await sayAlmostToLimit(seconds)
+			expect(saying.now).toBe('pending')
+			expect(source.stop).not.toHaveBeenCalled()
+
+			await vi.advanceTimersByTimeAsync(1)
+			expect(saying.now).toBe('failed')
+			expect(source.stop).toHaveBeenCalledTimes(1)
+		})
+
+		it.each([
+			['ends', 'played', 0, (source) => source.onended()],
+			['is stopped by the browser', 'failed', 1, () => {
+				audio.ctx.state = 'suspended'
+				audio.ctx.onstatechange()
+			}],
+		])('leaves no timer behind when it %s before its limit', async (_, now, stops, finish) => {
+			const { saying, source } = await sayAlmostToLimit(2)
+			finish(source)
+			await vi.advanceTimersByTimeAsync(0)
+			expect(saying.now).toBe(now)
+			expect(vi.getTimerCount()).toBe(0)
+
+			await vi.advanceTimersByTimeAsync(10000)
+			expect(source.stop).toHaveBeenCalledTimes(stops)
+		})
+	})
+
 	describe('a phrase the worker never answers', () => {
 		beforeEach(() => vi.useFakeTimers())
 		afterEach(() => vi.useRealTimers())
@@ -353,13 +402,6 @@ describe('piperEngine', () => {
 			const answer = worker.postMessage.bind(worker)
 			worker.postMessage = (message) => (message.type === 'say' ? worker.sent.push(message) : answer(message))
 			return worker
-		}
-		const outcome = (promise) => {
-			const state = { now: 'pending' }
-			promise.then(() => {
-				state.now = 'played'
-			}, () => { state.now = 'failed' })
-			return state
 		}
 
 		it('fails once the time limit has passed since the phrase was sent', async () => {
