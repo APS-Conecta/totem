@@ -10,6 +10,7 @@ use OCA\Totem\Db\Box;
 use OCA\Totem\Db\BoxMapper;
 use OCA\Totem\Db\ServicioLinks;
 use OCA\Totem\Db\ServicioMapper;
+use OCA\Totem\Db\Turno;
 use OCA\Totem\Db\TurnoMapper;
 use OCA\Totem\Exception\Refused;
 use OCP\AppFramework\Db\DoesNotExistException;
@@ -26,6 +27,7 @@ class BoxService {
 		private ServicioLinks $links,
 		private ServicioMapper $servicios,
 		private TurnoMapper $turnos,
+		private Today $today,
 	) {
 	}
 
@@ -70,15 +72,17 @@ class BoxService {
 	 */
 	public function delete(int $id): void {
 		$box = $this->boxes->find($id);
+		$skipped = $this->turnos->findSkipped($this->links->ids(ServicioLinks::BOX, $id), $this->today->day()); // a call empties their times
 		if ($this->turnos->findActiveForBox($id) !== null) {
 			throw new Refused('Esta ventanilla tiene un turno en curso.');
 		}
 		$this->boxes->delete($box);
 		$this->links->replace(ServicioLinks::BOX, $id, []);
-		// A call racing this delete may have claimed after the guard above: give its turno back (CallService::callNext re-reads the box the same way).
+		// A call racing this delete may have claimed after the guard above: give its turno back as it was (CallService::call re-reads the box the same way).
 		$claimed = $this->turnos->findActiveForBox($id);
 		if ($claimed !== null) {
-			$this->turnos->release((int)$claimed->getId(), $id);
+			$before = array_filter($skipped, static fn (Turno $t): bool => $t->getId() === $claimed->getId());
+			$this->turnos->release((int)$claimed->getId(), $id, array_shift($before));
 		}
 	}
 

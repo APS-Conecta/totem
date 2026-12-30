@@ -63,7 +63,7 @@ class Version000100Date20261018000000 extends SimpleMigrationStep {
 			// Estado's backing value.
 			$table->addColumn('estado', Types::STRING, ['notnull' => true, 'length' => 16, 'default' => 'waiting']);
 			$table->addColumn('box_id', Types::BIGINT, ['notnull' => false]);
-			// Unix seconds. called_at is the FIRST call: a re-llamado is a llamado row, not a new call.
+			// Unix seconds. called_at is when a box last took the turno: a re-llamado is a llamado row, not a new call.
 			$table->addColumn('created_at', Types::BIGINT, ['notnull' => true, 'default' => 0]);
 			$table->addColumn('called_at', Types::BIGINT, ['notnull' => false]);
 			$table->addColumn('served_at', Types::BIGINT, ['notnull' => false]);

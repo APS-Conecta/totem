@@ -22,7 +22,7 @@ use OCA\Totem\Exception\Refused;
 use OCP\AppFramework\Db\DoesNotExistException;
 
 /**
- * What a box does: call the next turno, call it again, start attending it,
+ * What a box does: call the next turno or a skipped one, call it again, start attending it,
  * finish it, mark it as not shown, or skip it. Every action answers with the box's
  * state, which is what the box console renders.
  */
@@ -40,6 +40,8 @@ class CallService {
 
 	private const STILL_HOLDS = 'Finaliza la atención del turno actual o marca “No se presentó” antes de llamar otro.';
 
+	private const NOT_SKIPPED = 'Ese turno no está en “Saltados” de esta ventanilla.';
+
 	public function __construct(
 		private BoxMapper $boxes,
 		private ServicioLinks $links,
@@ -56,44 +58,54 @@ class CallService {
 	 * @throws Refused
 	 */
 	public function callNext(int $boxId): array {
+		return $this->call($boxId, fn (array $servicioIds): Turno => $this->pick($servicioIds)['turno'] ?? throw new Refused('No hay turnos en espera.'));
+	}
+
+	/**
+	 * Call one of the turnos the box lists as skipped, because the person came back: a call like any other.
+	 *
+	 * @return array<string, mixed>
+	 * @throws DoesNotExistException the box is unknown
+	 * @throws Refused
+	 */
+	public function callSkipped(int $boxId, int $turnoId): array {
+		return $this->call($boxId, fn (array $servicioIds): Turno => $this->skipped($turnoId, $servicioIds));
+	}
+
+	/** @param \Closure(list<int>): Turno $choose the turno to call, of the servicios the box attends */
+	private function call(int $boxId, \Closure $choose): array {
 		$this->boxes->find($boxId);
-		if ($this->turnos->findActiveForBox($boxId) !== null) {
-			throw new Refused(self::STILL_HOLDS);
-		}
 		$servicioIds = $this->links->ids(ServicioLinks::BOX, $boxId);
 		if ($servicioIds === []) {
 			throw new Refused('Esta ventanilla no tiene unidades asignadas.');
 		}
 
 		for ($attempt = 1; $attempt <= self::ATTEMPTS; $attempt++) {
-			$pick = $this->pick($servicioIds);
-			if ($pick === null) {
-				throw new Refused('No hay turnos en espera.');
+			if ($this->turnos->findActiveForBox($boxId) !== null) {
+				throw new Refused(self::STILL_HOLDS);
 			}
-			$id = $pick['queued']->id;
-			if ($this->turnos->claim($id, $boxId, $this->today->now())) {
+			$turno = $choose($servicioIds);
+			$id = (int)$turno->getId();
+			if ($this->turnos->claim($id, $boxId, $this->today->now(), Estado::from($turno->getEstado()))) {
 				// The claim has committed before this count (autocommit; a caller's transaction under MySQL's REPEATABLE READ would hide a racing claim).
 				if ($this->turnos->countActiveForBox($boxId) > 1) {
-					$this->turnos->release($id, $boxId); // false when a console already moved it on: it keeps that estado, unannounced
-					if ($this->turnos->findActiveForBox($boxId) !== null) {
-						throw new Refused(self::STILL_HOLDS);
-					}
-					continue; // the racing call gave its turno back too: the box holds nothing, so choose again
+					$this->turnos->release($id, $boxId, $turno); // false when a console already moved it on: it keeps that estado, unannounced
+					continue; // refused above, or below on the last attempt, unless the racing call gave its turno back too: the box then holds nothing, so choose again
 				}
 				// Re-read the box after the claim, as the count above: a racing delete either sees this claim or is seen here.
 				try {
 					$this->boxes->find($boxId);
 				} catch (DoesNotExistException $e) {
-					$this->turnos->release($id, $boxId);
+					$this->turnos->release($id, $boxId, $turno);
 					throw $e;
 				}
-				$this->log($id, $pick['queued']->servicioId, $boxId);
+				$this->log($id, $turno->getServicioId(), $boxId);
 
 				return $this->state($boxId);
 			}
 		}
 
-		throw new Refused('Otra ventanilla tomó ese turno. Inténtalo de nuevo.');
+		throw new Refused($this->turnos->findActiveForBox($boxId) === null ? 'Otra ventanilla tomó ese turno. Inténtalo de nuevo.' : self::STILL_HOLDS);
 	}
 
 	/** Announce the held turno again: another llamado, the turno itself unchanged. */
@@ -298,6 +310,27 @@ class CallService {
 		}
 
 		return ['queued' => $chosen, 'turno' => $entities[$chosen->id], 'generalDue' => $due[$chosen->servicioId], 'competed' => count($candidates) > 1];
+	}
+
+	/**
+	 * The turno, when a box that attends these servicios lists it as skipped.
+	 *
+	 * @param list<int> $servicioIds
+	 */
+	private function skipped(int $turnoId, array $servicioIds): Turno {
+		try {
+			$turno = $this->turnos->find($turnoId);
+		} catch (DoesNotExistException) {
+			throw new Refused(self::NOT_SKIPPED);
+		}
+		if ($turno->getEstado() === Estado::Waiting->value || $turno->getDay() !== $this->today->day() || !in_array($turno->getServicioId(), $servicioIds, true)) {
+			throw new Refused(self::NOT_SKIPPED);
+		}
+		if ($turno->getEstado() !== Estado::Skipped->value) {
+			throw new Refused('Otra ventanilla ya llamó ese turno.');
+		}
+
+		return $turno;
 	}
 
 	private function log(int $turnoId, int $servicioId, int $boxId): void {

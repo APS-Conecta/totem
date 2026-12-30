@@ -147,7 +147,7 @@ class CallServiceTest extends TestCase {
 	}
 
 	public function testALostRaceMovesOnToTheNextTurno(): void {
-		$this->active(null, $this->turno(10, 3, true, 14, 100, 'called'));
+		$this->active(null, null, $this->turno(10, 3, true, 14, 100, 'called'));
 		$this->waits($this->turno(10, 3, true, 14, 100));
 		$this->turnos->method('claim')->willReturnOnConsecutiveCalls(false, true);
 		$this->llamados->expects($this->once())->method('insert')->willReturnArgument(0);

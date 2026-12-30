@@ -43,10 +43,11 @@ class CallController extends Controller {
 		return $this->attempt(fn () => $this->calls->state($boxId), 'Esa ventanilla ya no existe.');
 	}
 
+	/** Calls the next turno or, when the body names one, that skipped turno. */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 120, period: 60)]
-	public function call(int $boxId): JSONResponse {
-		return $this->attempt(fn () => $this->calls->callNext($boxId), 'Esa ventanilla ya no existe.');
+	public function call(int $boxId, ?int $turnoId = null): JSONResponse {
+		return $this->attempt(fn () => $turnoId === null ? $this->calls->callNext($boxId) : $this->calls->callSkipped($boxId, $turnoId), 'Esa ventanilla ya no existe.');
 	}
 
 	#[NoAdminRequired]

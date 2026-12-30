@@ -129,6 +129,64 @@ final class ConsoleStateTest extends IntegrationTestCase {
 		$this->assertSame($general->getId(), $state['next']['id'], 'after two preferentes it is the turn of a general');
 	}
 
+	public function testASkippedTurnoIsCalledFromAnotherBoxOfItsUnidadAndCanBeSkippedAgain(): void {
+		$other = $this->box('Ventanilla 2', $this->farmacia);
+		$id = $this->called($this->box, 1);
+		$this->skip($this->box, $id);
+		$this->now += 600;
+
+		$state = $this->call($other, $id);
+
+		$this->assertSame([$id, 'called', $this->now], [$state['current']['id'], $state['current']['estado'], $state['current']['since']]);
+		$this->assertSame([[], []], [$state['skipped'], $this->state($this->box)['skipped']]);
+		$turno = $this->find($id);
+		$this->assertNull($turno->getFinishedAt());
+		$this->assertSame(2, $this->llamadosOf($turno), 'the pantalla announces this call as any other');
+
+		$this->now += 60;
+		$again = $this->skip($other, $id);
+		$this->assertNull($again['current']);
+		$this->assertSame([[$id, 0]], array_map(static fn (array $t) => [$t['id'], $t['skippedMinutes']], $again['skipped']));
+	}
+
+	public function testAPreferenteCalledByHandAndAnotherPreferenteMakeAGeneralDue(): void {
+		foreach ([1, 2, 3, 4] as $seq) {
+			$preferentes[$seq] = $this->turno($this->farmacia, true, $seq, $this->now)->getId();
+			$this->turno($this->farmacia, false, $seq, $this->now);
+		}
+		$this->calls()->callNext($this->box);
+		$this->skip($this->box, $preferentes[1]);
+		$this->assertSame('FAR-P-002', $this->callAndClose($this->box));
+		$this->assertSame('FAR-G-001', $this->callAndClose($this->box));
+
+		$this->now++;
+		$this->call($this->box, $preferentes[1]);
+		$this->calls()->absent($this->box);
+		$this->assertSame('FAR-P-003', $this->callAndClose($this->box));
+
+		$this->assertSame('FAR-G-002', $this->state($this->box)['next']['label']);
+	}
+
+	public function testATurnoTheBoxCannotCallByHandIsRefusedAndStaysAsItWas(): void {
+		$notListed = 'Ese turno no está en “Saltados” de esta ventanilla.';
+		$waits = $this->turno($this->farmacia, false, 1, $this->now)->getId();
+		$this->assertStays($waits, $notListed, 'one that waits', 'call');
+		$yesterdays = $this->turnoEnded($this->farmacia, false, 1, Estado::Skipped, $this->dayMovedBy(-1))->getId();
+		$this->assertStays($yesterdays, $notListed, 'of another Día', 'call');
+		$foreign = $this->turnoEnded($this->servicio('Dental', 'DEN'), false, 1, Estado::Skipped, self::DAY)->getId();
+		$this->assertStays($foreign, $notListed, 'of a unidad the box does not attend', 'call');
+		$this->assertSame($notListed, $this->refusal(fn () => $this->calls()->callSkipped($this->box, $foreign + 1)), 'one that does not exist');
+
+		$taken = $this->turnoEnded($this->farmacia, false, 2, Estado::Skipped, self::DAY)->getId();
+		$this->call($this->box('Ventanilla 2', $this->farmacia), $taken);
+		$this->assertStays($taken, 'Otra ventanilla ya llamó ese turno.', 'one that another box holds', 'call');
+		$this->assertNull($this->state($this->box)['current']);
+
+		$skipped = $this->turnoEnded($this->farmacia, false, 3, Estado::Skipped, self::DAY)->getId();
+		$this->calls()->callNext($this->box);
+		$this->assertStays($skipped, 'Finaliza la atención del turno actual o marca “No se presentó” antes de llamar otro.', 'with a turno held', 'call');
+	}
+
 	public function testAFreeBoxSkipsTheTurnoThatIsNextWithoutCallingIt(): void {
 		$next = $this->turno($this->farmacia, false, 1, $this->now);
 		$after = $this->turno($this->farmacia, false, 2, $this->now);
@@ -235,10 +293,10 @@ final class ConsoleStateTest extends IntegrationTestCase {
 		return Server::get(TurnoMapper::class)->find($turno);
 	}
 
-	/** The box may not skip this turno: it is refused with the sentence, and nothing of it changes. */
-	private function assertStays(int $turno, string $sentence, string $why): void {
+	/** The box may not do this action, skip or call, on this turno: it is refused with the sentence, and nothing of it changes. */
+	private function assertStays(int $turno, string $sentence, string $why, string $action = 'skip'): void {
 		$before = $this->find($turno);
-		$answer = $this->console()->skip($this->box, $turno);
+		$answer = $this->console()->$action($this->box, $turno);
 		$this->assertSame([422, ['message' => $sentence]], [$answer->getStatus(), $answer->getData()], $why);
 		$this->assertEquals($before, $this->find($turno), $why);
 	}
@@ -246,6 +304,14 @@ final class ConsoleStateTest extends IntegrationTestCase {
 	/** @return array<string, mixed> the box's state after it skips the turno */
 	private function skip(int $box, int $turno): array {
 		$answer = $this->console()->skip($box, $turno);
+		$this->assertSame(200, $answer->getStatus());
+
+		return $answer->getData();
+	}
+
+	/** @return array<string, mixed> the box's state after it calls the skipped turno */
+	private function call(int $box, int $turno): array {
+		$answer = $this->console()->call($box, $turno);
 		$this->assertSame(200, $answer->getStatus());
 
 		return $answer->getData();
