@@ -45,8 +45,13 @@ describe('the client for the server', () => {
 		expect(axios.get).toHaveBeenCalledWith('/index.php/apps/totem/console/4/state')
 		for (const action of ['call', 'recall', 'start', 'finish', 'absent']) {
 			await box.act(4, action)
-			expect(axios.post).toHaveBeenLastCalledWith(`/index.php/apps/totem/console/4/${action}`)
+			expect(axios.post).toHaveBeenLastCalledWith(`/index.php/apps/totem/console/4/${action}`, undefined)
 		}
+	})
+
+	it('names the turno to skip in the body', async () => {
+		await box.act(4, 'skip', { turnoId: 41 })
+		expect(axios.post).toHaveBeenLastCalledWith('/index.php/apps/totem/console/4/skip', { turnoId: 41 })
 	})
 
 	it('refuses an action the console does not have', () => {

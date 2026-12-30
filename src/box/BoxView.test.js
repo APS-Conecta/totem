@@ -111,6 +111,7 @@ function idle(extra = {}) {
 		why: 'No hay turnos en espera en las unidades de esta ventanilla.',
 		atendidos: 0,
 		noShow: 0,
+		skipped: [],
 		last: [],
 		...extra,
 	}
@@ -377,6 +378,8 @@ describe('the buttons follow the state', () => {
 	})
 })
 
+const SKIPPED = { id: 41, label: 'FAR-P-014', servicio: 'Farmacia', color: '#1e88e5', preferente: false, skippedMinutes: 8 }
+
 describe('pressing a button', () => {
 	it.each([
 		['Llamar siguiente', 'call', idle({ next: NEXT }), idle({ current: called({ label: 'FAR-P-015' }), next: null })],
@@ -384,13 +387,14 @@ describe('pressing a button', () => {
 		['Finalizar atención', 'finish', idle({ current: called({ estado: 'in_service' }) }), idle({ why: 'Nadie más espera.' })],
 		['Llamar de nuevo', 'recall', idle({ current: called() }), idle({ current: called({ since: unixNow() }) })],
 		['No se presentó', 'absent', idle({ current: called() }), idle({ why: 'Ausente registrado.' })],
-	])('%s asks the server for %s and shows the answer', async (label, action, before, after) => {
+		['Saltar', 'skip', idle({ current: called() }), idle({ skipped: [SKIPPED], why: 'Nadie más espera.' }), { turnoId: 41 }],
+	])('%s asks the server for %s and shows the answer', async (label, action, before, after, body) => {
 		box.state.mockResolvedValue(before)
 		box.act.mockResolvedValue(after)
 		await choose()
 		await button(label).trigger('click')
 		await settle()
-		expect(box.act).toHaveBeenCalledWith(3, action)
+		expect(box.act).toHaveBeenCalledWith(3, action, body)
 		const shown = after.current ? after.current.label : after.why
 		expect(seen()).toContain(shown)
 	})
@@ -504,6 +508,14 @@ describe('the waiting list', () => {
 		await vi.advanceTimersByTimeAsync(3000)
 
 		expect(rows()).toHaveLength(4)
+	})
+})
+
+describe('the skipped turnos', () => {
+	it('lists each with how long ago it was skipped, in the server\'s order', async () => {
+		box.state.mockResolvedValue(idle({ skipped: [SKIPPED, { ...SKIPPED, id: 44, label: 'FAR-G-020', skippedMinutes: 0 }] }))
+		await choose()
+		expect(wrapper.findAll('.totem-box__skipped li').map((li) => li.text().replace(/\s+/g, ' '))).toEqual(['FAR-P-014 Saltado hace 8 min', 'FAR-G-020 Saltado hace 0 min'])
 	})
 })
 

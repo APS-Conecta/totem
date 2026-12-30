@@ -50,12 +50,13 @@ class TallyTest extends TestCase {
 				$this->row('2026-10-19', 1, false, 'waiting', 2),
 				$this->row('2026-10-19', 1, false, 'called', 1),
 				$this->row('2026-10-19', 1, false, 'in_service', 5),
+				$this->row('2026-10-19', 1, false, 'skipped', 6),
 			],
 			[$this->servicio(1, 'Farmacia')],
 			self::DAYS,
 		);
 
-		$this->assertSame($this->counts(15, 4, 3, 8), $board['servicios']['rows'][0]['total']);
+		$this->assertSame($this->counts(21, 4, 9, 8), $board['servicios']['rows'][0]['total']);
 	}
 
 	public function testEveryTurnoIsInExactlyOneOfTheThreeOutcomes(): void {

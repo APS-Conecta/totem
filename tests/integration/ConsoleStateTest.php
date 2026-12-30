@@ -9,12 +9,18 @@ namespace OCA\Totem\Tests\Integration;
 
 use OCA\Totem\Controller\CallController;
 use OCA\Totem\Db\Servicio;
+use OCA\Totem\Db\Turno;
+use OCA\Totem\Db\TurnoMapper;
+use OCA\Totem\Domain\Estado;
 use OCA\Totem\Service\BoxService;
 use OCA\Totem\Service\StatsService;
 use OCP\IRequest;
 use OCP\Server;
 
-/** What `GET /console/{boxId}/state` says of the box's day: how many turnos it closed, by outcome, and the last three. */
+/**
+ * What `GET /console/{boxId}/state` says of the box's day: how many turnos it closed, by outcome, the last three, and
+ * the skipped turnos of its unidades.
+ */
 final class ConsoleStateTest extends IntegrationTestCase {
 	private Servicio $farmacia;
 	private Servicio $vacunatorio;
@@ -83,13 +89,90 @@ final class ConsoleStateTest extends IntegrationTestCase {
 		$this->assertSame(['VAC-G-001'], array_column($state['last'], 'label'));
 	}
 
+	public function testASkippedTurnoFreesTheBoxAndIsListedAtEveryBoxOfItsUnidadTheOneSkippedFirstOnTop(): void {
+		$other = $this->box('Ventanilla 2', $this->farmacia);
+		$elsewhere = $this->box('Ventanilla 1', $this->vacunatorio);
+		$second = $this->called($other, 1);
+		$first = $this->called($this->box, 2);
+		$this->skip($this->box, $first);
+		$this->now += 60;
+		$this->skip($other, $second);
+		$this->now += 119;
+
+		$row = ['servicio' => 'Farmacia', 'color' => '#0b6e69', 'preferente' => false];
+		$skipped = [
+			['id' => $first, 'label' => 'FAR-G-002', ...$row, 'skippedMinutes' => 2],
+			['id' => $second, 'label' => 'FAR-G-001', ...$row, 'skippedMinutes' => 1],
+		];
+		foreach ([$this->box, $other] as $box) {
+			$state = $this->state($box);
+			$this->assertSame($skipped, $state['skipped']);
+			$this->assertSame([null, null, [], []], [$state['current'], $state['next'], $state['waiting'], $state['last']]);
+			$this->assertSame(['atendidos' => 0, 'noShow' => 0], $this->figures($state));
+		}
+		$this->assertSame([], $this->state($elsewhere)['skipped']);
+		$overview = $this->calls()->overview([]);
+		$this->assertSame([0, 0], array_column($overview['servicios'], 'waiting'));
+	}
+
+	public function testASkippedTurnoStillCountsAsACallInTheOrderOfCalls(): void {
+		foreach ([1, 2, 3] as $seq) {
+			$this->turno($this->farmacia, true, $seq, $this->now);
+		}
+		$general = $this->turno($this->farmacia, false, 1, $this->now);
+
+		foreach ([1, 2] as $ignored) {
+			$this->now++;
+			$state = $this->skip($this->box, $this->calls()->callNext($this->box)['current']['id']);
+		}
+
+		$this->assertSame($general->getId(), $state['next']['id'], 'after two preferentes it is the turn of a general');
+	}
+
+	public function testATurnoTheBoxCannotSkipIsRefusedAndStaysAsItWas(): void {
+		$other = $this->box('Ventanilla 2', $this->farmacia);
+		$foreign = $this->turno($this->servicio('Dental', 'DEN'), false, 1, $this->now);
+		$this->assertStays($foreign->getId(), 'No hay un turno llamado para saltar.', 'of a unidad the box does not attend');
+
+		$inAttention = $this->called($this->box, 1);
+		$this->calls()->start($this->box);
+		$this->assertStays($inAttention, 'No hay un turno llamado para saltar.', 'in attention');
+		$this->calls()->finish($this->box);
+
+		$held = $this->called($other, 2);
+		$this->assertStays($held, 'No hay un turno llamado para saltar.', 'held by another box, with none here');
+		$own = $this->called($this->box, 3);
+		$this->assertStays($held, 'El turno ya cambió. Actualiza la pantalla.', 'held by another box, with one here');
+		$this->assertStays($inAttention, 'El turno ya cambió. Actualiza la pantalla.', 'the one of a late press');
+		$this->assertSame(Estado::Called->value, $this->find($own)->getEstado(), 'the turno the box holds is not skipped in its place');
+	}
+
+	public function testAHeldTurnoOfAUnidadTheBoxNoLongerAttendsCannotBeSkipped(): void {
+		$held = $this->called($this->box, 1);
+		Server::get(BoxService::class)->update($this->box, ['name' => 'Ventanilla 1', 'servicioIds' => [(int)$this->vacunatorio->getId()]]);
+
+		$this->assertStays($held, 'Esta ventanilla ya no atiende la unidad de este turno. Usa “Iniciar atención” o “No se presentó”.', 'of a unidad the box no longer attends');
+	}
+
+	public function testASkippedTurnoCountsAsNoSePresentoInTheBoardAndTheCsv(): void {
+		$this->close($this->box, $this->farmacia, 1, 'finish');
+		$this->close($this->box, $this->farmacia, 2, 'absent');
+		$this->skip($this->box, $this->called($this->box, 3));
+		$this->turno($this->farmacia, false, 4, $this->now);
+
+		$stats = Server::get(StatsService::class);
+		$this->assertSame(['emitidos' => 4, 'atendidos' => 1, 'noShow' => 2, 'sinAtender' => 1], $stats->board('day', self::DAY)['total']['total']);
+		$this->assertStringContainsString(self::DAY . ';Unidad;Farmacia;General;4;1;2;1' . "\n", $stats->csv('day', self::DAY)['content']);
+	}
+
 	public function testTheThreatModelNamesEveryFieldOfTheState(): void {
 		$this->close($this->box, $this->farmacia, 1, 'finish');
+		$this->skip($this->box, $this->called($this->box, 3));
 		$this->turno($this->farmacia, false, 2, $this->now);
 		$idle = $this->state($this->box);
 		$held = $this->calls()->callNext($this->box);
 
-		$this->assertThreatModelNames('A ventanilla\'s state', [$idle, $idle['box'], $idle['waiting'][0], $idle['next'], $idle['last'][0], $held['current']]);
+		$this->assertThreatModelNames('A ventanilla\'s state', [$idle, $idle['box'], $idle['waiting'][0], $idle['next'], $idle['last'][0], $idle['skipped'][0], $held['current']]);
 	}
 
 	/** Issues a general turno, calls it at the box a second later and closes it with this action; answers its id. */
@@ -105,9 +188,41 @@ final class ConsoleStateTest extends IntegrationTestCase {
 		return $id;
 	}
 
+	/** Issues a general turno of the farmacia and calls it at the box; answers its id. */
+	private function called(int $box, int $seq): int {
+		$id = (int)$this->turno($this->farmacia, false, $seq, $this->now)->getId();
+		$this->assertSame($id, $this->calls()->callNext($box)['current']['id']);
+
+		return $id;
+	}
+
+	private function find(int $turno): Turno {
+		return Server::get(TurnoMapper::class)->find($turno);
+	}
+
+	/** The box may not skip this turno: it is refused with the sentence, and nothing of it changes. */
+	private function assertStays(int $turno, string $sentence, string $why): void {
+		$before = $this->find($turno);
+		$answer = $this->console()->skip($this->box, $turno);
+		$this->assertSame([422, ['message' => $sentence]], [$answer->getStatus(), $answer->getData()], $why);
+		$this->assertEquals($before, $this->find($turno), $why);
+	}
+
+	/** @return array<string, mixed> the box's state after it skips the turno */
+	private function skip(int $box, int $turno): array {
+		$answer = $this->console()->skip($box, $turno);
+		$this->assertSame(200, $answer->getStatus());
+
+		return $answer->getData();
+	}
+
 	/** @return array<string, mixed> */
 	private function state(int $box): array {
-		return (new CallController(Server::get(IRequest::class), $this->calls(), Server::get(BoxService::class)))->state($box)->getData();
+		return $this->console()->state($box)->getData();
+	}
+
+	private function console(): CallController {
+		return new CallController(Server::get(IRequest::class), $this->calls(), Server::get(BoxService::class));
 	}
 
 	/** @return array{atendidos: int, noShow: int} of a state */

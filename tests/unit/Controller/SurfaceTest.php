@@ -28,7 +28,7 @@ class SurfaceTest extends TestCase {
 	 * Configuration is open to every logged-in user by the owner's decision (docs/adr/0008).
 	 */
 	private const STAFF = [
-		'page#box', 'call#boxes', 'call#state', 'call#call', 'call#recall', 'call#start', 'call#finish', 'call#absent',
+		'page#box', 'call#boxes', 'call#state', 'call#call', 'call#recall', 'call#start', 'call#finish', 'call#absent', 'call#skip',
 		'page#stats', 'stats#board', 'stats#csv',
 		'page#admin', 'servicio#index', 'servicio#create', 'servicio#update',
 		'box#index', 'box#create', 'box#update', 'box#destroy',

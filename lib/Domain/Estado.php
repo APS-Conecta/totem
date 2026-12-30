@@ -9,10 +9,10 @@ namespace OCA\Totem\Domain;
 /**
  * Where a turno is in its day. The stored value is the column's value.
  *
- * The one path is waiting -> called -> in_service -> completed; a called turno
- * that never shows becomes no_show. Nothing goes back and nothing is skipped: a
- * wrong servicio or preferente is not edited, the patient takes a new turno
- * (CONTEXT.md, "No se presentó").
+ * The path is waiting -> called -> in_service -> completed; a called turno whose
+ * patient does not come becomes no_show, or skipped when staff set it aside.
+ * Nothing goes back: a wrong servicio or preferente is not edited, the patient
+ * takes a new turno (CONTEXT.md, "No se presentó", "Saltado").
  */
 enum Estado: string {
 	case Waiting = 'waiting';
@@ -20,13 +20,14 @@ enum Estado: string {
 	case InService = 'in_service';
 	case Completed = 'completed';
 	case NoShow = 'no_show';
+	case Skipped = 'skipped';
 
 	public function canBecome(self $next): bool {
 		return match ($this) {
 			self::Waiting => $next === self::Called,
-			self::Called => $next === self::InService || $next === self::NoShow,
+			self::Called => in_array($next, [self::InService, self::NoShow, self::Skipped], true),
 			self::InService => $next === self::Completed,
-			self::Completed, self::NoShow => false,
+			self::Completed, self::NoShow, self::Skipped => false,
 		};
 	}
 }

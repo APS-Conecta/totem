@@ -99,6 +99,31 @@ final class CallAcrossTheDiaTest extends IntegrationTestCase {
 		$this->assertSame($llamadosTheNextDia, $this->llamadosOf($turno, $this->nextDay));
 	}
 
+	public function testACalledTurnoFromTheDayBeforeCannotBeSkippedOnTheNext(): void {
+		$turno = $this->turno($this->farmacia, false, 40, $this->now);
+		$this->calls()->callNext($this->boxId);
+		$held = $this->turnos->find($turno->getId());
+
+		$this->at($this->nextDay, '00:01');
+
+		$this->assertSame(
+			'Este turno es de un día anterior y ya no se podría volver a llamar. Usa “Iniciar atención” o “No se presentó”.',
+			$this->refusal(fn () => $this->calls()->skip($this->boxId, $turno->getId())),
+		);
+		$this->assertEquals($held, $this->turnos->find($turno->getId()));
+	}
+
+	public function testASkippedTurnoIsNotListedOnTheNextDia(): void {
+		$turno = $this->turno($this->farmacia, false, 40, $this->now);
+		$this->calls()->callNext($this->boxId);
+		$this->assertSame(['FAR-G-040'], array_column($this->calls()->skip($this->boxId, $turno->getId())['skipped'], 'label'));
+
+		$this->at($this->nextDay, '00:01');
+
+		$this->assertSame([], $this->calls()->state($this->boxId)['skipped']);
+		$this->assertSame(['emitidos' => 1, 'atendidos' => 0, 'noShow' => 1, 'sinAtender' => 0], $this->totals(self::DAY));
+	}
+
 	public function testTheFeedCarriesARecallOfATurnoHeldAcrossTheDia(): void {
 		$this->turno($this->farmacia, false, 40, $this->now);
 		$this->calls()->callNext($this->boxId);

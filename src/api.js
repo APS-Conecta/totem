@@ -27,17 +27,17 @@ export const issueTurno = (servicioId, preferente, totem) => axios.post(url('/tu
  */
 export const readFeed = (slug, since) => axios.get(url(`/display/${slug}/feed`), { params: { since } }).then(data)
 
-const ACTIONS = ['call', 'recall', 'start', 'finish', 'absent']
+const ACTIONS = ['call', 'recall', 'start', 'finish', 'absent', 'skip']
 
 /** The box console: any logged-in user. */
 export const box = {
 	boxes: () => axios.get(url('/console/boxes')).then(data),
 	state: (boxId) => axios.get(url(`/console/${boxId}/state`)).then(data),
-	act(boxId, action) {
+	act(boxId, action, body) {
 		if (!ACTIONS.includes(action)) {
 			throw new Error('Acción desconocida: ' + action)
 		}
-		return axios.post(url(`/console/${boxId}/${action}`)).then(data)
+		return axios.post(url(`/console/${boxId}/${action}`), body).then(data)
 	},
 }
 

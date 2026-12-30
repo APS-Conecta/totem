@@ -4,7 +4,7 @@
 // board is read the way staff read it (period selector, arrows, the CSV link). The instance keeps what
 // earlier runs left, so every assertion is about rows with this run's own names.
 //
-//   a sector (a servicio flagged as one) with 3 tickets: P1 served, G1 absent, G2 still waiting
+//   a sector (a servicio flagged as one) with 4 tickets: P1 served, G1 absent, G2 skipped after its call, G3 still waiting
 //   an ordinary servicio with 1 general ticket, still waiting
 //
 // The counts belong to one Día: a test whose Día changes under it starts over with a new sector and servicio.
@@ -64,7 +64,7 @@ async function countTickets(page) {
 	const other = await call(page, 'POST', '/apps/totem/servicios', { name: otherName, prefix: nextPrefix(), color: '#6b46c1', opens: '00:00', closes: '23:59', dailyQuota: null })
 	undo.push(() => call(page, 'PUT', `/apps/totem/servicios/${other.id}`, { ...other, active: false }).catch(() => {}))
 
-	for (const [servicio, preferente] of [[w.servicio, true], [w.servicio, false], [w.servicio, false], [other, false]]) {
+	for (const [servicio, preferente] of [[w.servicio, true], [w.servicio, false], [w.servicio, false], [w.servicio, false], [other, false]]) {
 		await issue(page, { servicio }, preferente)
 	}
 	const box = `/apps/totem/console/${w.box.id}`
@@ -73,6 +73,8 @@ async function countTickets(page) {
 	await call(page, 'POST', `${box}/finish`)
 	await callNext(page, w, false) // the first general
 	await call(page, 'POST', `${box}/absent`)
+	const { id } = await callNext(page, w, false) // the second
+	await call(page, 'POST', `${box}/skip`, { turnoId: id })
 }
 
 /**
@@ -111,7 +113,7 @@ test('the board counts the tickets of the day, the week and the month by sector,
 
 	// Semana is the opening view. Columns: Preferente, General, Total, Atendidos, No se presentó, Sin atender.
 	await expect(row(page, 'Tickets por sector', sectorName)).toBeVisible()
-	expect(await cells(row(page, 'Tickets por sector', sectorName))).toEqual([sectorName, '1', '2', '3', '1', '1', '1'])
+	expect(await cells(row(page, 'Tickets por sector', sectorName))).toEqual([sectorName, '1', '3', '4', '1', '2', '1'])
 	expect(await cells(row(page, 'Tickets por unidad', otherName))).toEqual([otherName, '0', '1', '1', '0', '0', '1'])
 	await expect(page.getByRole('button', { name: 'Semana' })).toHaveAttribute('aria-pressed', 'true')
 
@@ -119,7 +121,7 @@ test('the board counts the tickets of the day, the week and the month by sector,
 		await page.getByRole('button', { name: kind, exact: true }).click()
 		await expect(page.getByRole('button', { name: kind, exact: true })).toHaveAttribute('aria-pressed', 'true')
 		await expect(row(page, 'Tickets por sector', sectorName)).toBeVisible()
-		expect(await cells(row(page, 'Tickets por sector', sectorName))).toEqual([sectorName, '1', '2', '3', '1', '1', '1'])
+		expect(await cells(row(page, 'Tickets por sector', sectorName))).toEqual([sectorName, '1', '3', '4', '1', '2', '1'])
 	}
 
 	// The period that holds today is the last one: there is nothing after it.
@@ -135,7 +137,7 @@ test('the charts show the counts of the tables, each bar split into its three pa
 	await page.goto('/apps/totem/estadisticas')
 	const chart = page.getByRole('region', { name: 'Por unidad' })
 	const bar = (name) => chart.getByRole('listitem').filter({ hasText: `${name}.` })
-	await expect(bar(sectorName)).toContainText(line(sectorName, 3, 1, 1, 1))
+	await expect(bar(sectorName)).toContainText(line(sectorName, 4, 1, 2, 1))
 	await expect(bar(otherName)).toContainText(line(otherName, 1, 0, 0, 1))
 
 	// Every number of a chart is in a table too, sectores before the other unidades.
@@ -153,7 +155,7 @@ test('the charts show the counts of the tables, each bar split into its three pa
 		width: e.getBoundingClientRect().width,
 	})))
 	const sector = await drawn(sectorName)
-	expect(sector.map((p) => p.title)).toEqual(parts.map((part) => `${part}: 1`))
+	expect(sector.map((p) => p.title)).toEqual(['Atendidos: 1', 'No se presentó: 2', 'Sin atender: 1'])
 	expect(sector.map((p) => p.color)).toEqual(await page.evaluate(() => ['primary-element', 'element-warning', 'element-info'].map((name) => {
 		const probe = document.body.appendChild(document.createElement('i'))
 		probe.style.backgroundColor = `var(--color-${name})`
@@ -165,9 +167,9 @@ test('the charts show the counts of the tables, each bar split into its three pa
 	expect(sector[0].left).toBeLessThan(sector[1].left)
 	expect(sector[1].left).toBeLessThan(sector[2].left)
 
-	// One ticket each: three parts of one size. A part with no ticket is not drawn.
+	// Two tickets take twice the width of one. A part with no ticket is not drawn.
 	expect(sector[0].width).toBeGreaterThan(0)
-	expect(sector[1].width).toBeCloseTo(sector[0].width, 0)
+	expect(sector[1].width).toBeCloseTo(2 * sector[0].width, 0)
 	expect(sector[2].width).toBeCloseTo(sector[0].width, 0)
 	expect((await drawn(otherName)).map((p) => p.title)).toEqual(['Sin atender: 1'])
 
@@ -240,7 +242,7 @@ test('the CSV carries the day-by-day detail of the period and nothing that ident
 	expect(csv.startsWith('﻿Fecha;Bloque;Unidad;Atención;Emitidos;Atendidos;No se presentó;Sin atender\n')).toBe(true)
 	const line = (block, name, atencion, counts) => new RegExp(`^\\d{4}-\\d{2}-\\d{2};${block};${name};${atencion};${counts}$`, 'm')
 	expect(csv).toMatch(line('Sector', sectorName, 'Preferente', '1;1;0;0'))
-	expect(csv).toMatch(line('Sector', sectorName, 'General', '2;0;1;1'))
+	expect(csv).toMatch(line('Sector', sectorName, 'General', '3;0;2;1'))
 	expect(csv).toMatch(line('Unidad', otherName, 'General', '1;0;0;1'))
 }))
 

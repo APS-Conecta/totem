@@ -72,4 +72,10 @@ class CallController extends Controller {
 	public function absent(int $boxId): JSONResponse {
 		return $this->attempt(fn () => $this->calls->absent($boxId), 'Esa ventanilla ya no existe.');
 	}
+
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: 120, period: 60)]
+	public function skip(int $boxId, int $turnoId): JSONResponse {
+		return $this->attempt(fn () => $this->calls->skip($boxId, $turnoId), 'Esa ventanilla ya no existe.');
+	}
 }

@@ -138,6 +138,25 @@ class TurnoMapper extends QBMapper {
 	}
 
 	/**
+	 * That day's skipped turnos of these servicios. When each was skipped is its finished_at.
+	 *
+	 * @param list<int> $servicioIds
+	 * @return Turno[] the one skipped first on top
+	 */
+	public function findSkipped(array $servicioIds, string $day): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')
+			->from($this->getTableName())
+			->where($qb->expr()->in('servicio_id', $qb->createNamedParameter($servicioIds, IQueryBuilder::PARAM_INT_ARRAY)))
+			->andWhere($qb->expr()->eq('day', $qb->createNamedParameter($day)))
+			->andWhere($qb->expr()->eq('estado', $qb->createNamedParameter(Estado::Skipped->value)))
+			->orderBy('finished_at', 'ASC')
+			->addOrderBy('id', 'ASC');
+
+		return $this->findEntities($qb);
+	}
+
+	/**
 	 * Take a waiting turno for a box. One conditional UPDATE: of two boxes
 	 * racing for the same turno exactly one sees an affected row.
 	 */
@@ -175,7 +194,7 @@ class TurnoMapper extends QBMapper {
 			->andWhere($qb->expr()->eq('estado', $qb->createNamedParameter($from->value)));
 		if ($to === Estado::InService) {
 			$qb->set('served_at', $qb->createNamedParameter($now, IQueryBuilder::PARAM_INT));
-		} elseif ($to === Estado::Completed || $to === Estado::NoShow) {
+		} elseif (in_array($to, [Estado::Completed, Estado::NoShow, Estado::Skipped], true)) {
 			$qb->set('finished_at', $qb->createNamedParameter($now, IQueryBuilder::PARAM_INT));
 		}
 

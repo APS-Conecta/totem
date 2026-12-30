@@ -134,7 +134,7 @@ final class Tally {
 	private static function addCounts(array $counts, array $row): array {
 		$outcome = match (Estado::from($row['estado'])) {
 			Estado::Completed => 'atendidos',
-			Estado::NoShow => 'noShow',
+			Estado::NoShow, Estado::Skipped => 'noShow',
 			Estado::Waiting, Estado::Called, Estado::InService => 'sinAtender',
 		};
 		$counts['emitidos'] += $row['n'];

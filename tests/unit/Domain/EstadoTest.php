@@ -17,6 +17,8 @@ class EstadoTest extends TestCase {
 			'a waiting turno is called' => [Estado::Waiting, Estado::Called, true],
 			'a called turno starts service' => [Estado::Called, Estado::InService, true],
 			'a called turno that never shows is a no-show' => [Estado::Called, Estado::NoShow, true],
+			'a called turno is skipped' => [Estado::Called, Estado::Skipped, true],
+			'a turno in service cannot be skipped' => [Estado::InService, Estado::Skipped, false],
 			'a turno in service completes' => [Estado::InService, Estado::Completed, true],
 			'a waiting turno cannot skip the call' => [Estado::Waiting, Estado::InService, false],
 			'a waiting turno cannot be a no-show' => [Estado::Waiting, Estado::NoShow, false],
