@@ -17,9 +17,9 @@ class TallyTest extends TestCase {
 		return ['id' => $id, 'name' => $name, 'prefix' => strtoupper(substr($name, 0, 3)), 'color' => '#0b6e69', 'isSector' => $isSector, 'active' => $active];
 	}
 
-	/** @return array{day: string, servicio_id: int, preferente: bool, estado: string, n: int} */
-	private function row(string $day, int $servicioId, bool $preferente, string $estado, int $n): array {
-		return ['day' => $day, 'servicio_id' => $servicioId, 'preferente' => $preferente, 'estado' => $estado, 'n' => $n];
+	/** @return array{day: string, servicio_id: int, preferente: bool, estado: string, n: int, called: int} */
+	private function row(string $day, int $servicioId, bool $preferente, string $estado, int $n, ?int $called = null): array {
+		return ['day' => $day, 'servicio_id' => $servicioId, 'preferente' => $preferente, 'estado' => $estado, 'n' => $n, 'called' => $called ?? ($estado === 'waiting' ? 0 : $n)];
 	}
 
 	/** @return array{emitidos: int, atendidos: int, noShow: int, sinAtender: int} */
@@ -50,13 +50,13 @@ class TallyTest extends TestCase {
 				$this->row('2026-10-19', 1, false, 'waiting', 2),
 				$this->row('2026-10-19', 1, false, 'called', 1),
 				$this->row('2026-10-19', 1, false, 'in_service', 5),
-				$this->row('2026-10-19', 1, false, 'skipped', 6),
+				$this->row('2026-10-19', 1, false, 'skipped', 6, called: 4),
 			],
 			[$this->servicio(1, 'Farmacia')],
 			self::DAYS,
 		);
 
-		$this->assertSame($this->counts(21, 4, 9, 8), $board['servicios']['rows'][0]['total']);
+		$this->assertSame($this->counts(21, 4, 7, 10), $board['servicios']['rows'][0]['total']);
 	}
 
 	public function testEveryTurnoIsInExactlyOneOfTheThreeOutcomes(): void {
@@ -66,6 +66,7 @@ class TallyTest extends TestCase {
 				$this->row('2026-10-20', 1, false, 'no_show', 3),
 				$this->row('2026-10-21', 2, true, 'waiting', 2),
 				$this->row('2026-10-21', 2, false, 'in_service', 1),
+				$this->row('2026-10-21', 2, true, 'skipped', 5, called: 2),
 			],
 			[$this->servicio(1, 'Farmacia'), $this->servicio(2, 'Sector Azul', true)],
 			self::DAYS,

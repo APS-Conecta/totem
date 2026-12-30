@@ -4,7 +4,7 @@
 // board is read the way staff read it (period selector, arrows, the CSV link). The instance keeps what
 // earlier runs left, so every assertion is about rows with this run's own names.
 //
-//   a sector (a servicio flagged as one) with 4 tickets: P1 served, G1 absent, G2 skipped after its call, G3 still waiting
+//   a sector (a servicio flagged as one) with 4 tickets: P1 served, G1 absent, G2 skipped after its call, G3 skipped with no call
 //   an ordinary servicio with 1 general ticket, still waiting
 //
 // The counts belong to one Día: a test whose Día changes under it starts over with a new sector and servicio.
@@ -74,7 +74,8 @@ async function countTickets(page) {
 	await callNext(page, w, false) // the first general
 	await call(page, 'POST', `${box}/absent`)
 	const { id } = await callNext(page, w, false) // the second
-	await call(page, 'POST', `${box}/skip`, { turnoId: id })
+	const { next } = await call(page, 'POST', `${box}/skip`, { turnoId: id })
+	await call(page, 'POST', `${box}/skip`, { turnoId: next.id }) // the third, never called
 }
 
 /**
@@ -116,6 +117,7 @@ test('the board counts the tickets of the day, the week and the month by sector,
 	expect(await cells(row(page, 'Tickets por sector', sectorName))).toEqual([sectorName, '1', '3', '4', '1', '2', '1'])
 	expect(await cells(row(page, 'Tickets por unidad', otherName))).toEqual([otherName, '0', '1', '1', '0', '0', '1'])
 	await expect(page.getByRole('button', { name: 'Semana' })).toHaveAttribute('aria-pressed', 'true')
+	await expect(page.getByText('“Sin atender” son los tickets')).toContainText('y los que se saltaron sin llamarlos.')
 
 	for (const kind of ['Día', 'Mes']) {
 		await page.getByRole('button', { name: kind, exact: true }).click()

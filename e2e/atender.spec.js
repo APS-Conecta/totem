@@ -4,7 +4,7 @@
 // «Atender» with a ventanilla chosen: the turno, the day's figures, the queue and the last turnos in one view.
 
 const { test, expect } = require('@playwright/test')
-const { call, callNew, callNext, chooseVentanilla, issue, login, titleOf, world } = require('./helpers')
+const { call, callNew, callNext, chooseVentanilla, issue, login, openDisplay, secondVentanilla, titleOf, world } = require('./helpers')
 
 const STATE = /\/apps\/totem\/console\/\d+\/state$/
 const CALL = /\/apps\/totem\/console\/\d+\/call$/
@@ -90,6 +90,7 @@ test('a turno goes from the queue to the last ones with one large action at a ti
 	await expect(turno(page)).toContainText('No hay turnos en espera en las unidades de esta ventanilla.')
 	await expect(primary(page)).toHaveText(['No hay turnos en espera'])
 	await expect(primary(page)).toBeDisabled()
+	await expect(button(page, 'Saltar')).toBeDisabled()
 })
 
 test('«Saltar» frees the ventanilla and lists the turno under «Saltados» at every ventanilla of its unidad', async ({ page }) => {
@@ -100,7 +101,6 @@ test('«Saltar» frees the ventanilla and lists the turno under «Saltados» at 
 		await chooseVentanilla(page, w)
 		await expect(turno(page)).toContainText('Siguiente')
 		await expect(skipped(page)).toContainText('Aquí quedan los turnos que saltes, para llamarlos después.')
-		await expect(button(page, 'Saltar')).toBeDisabled()
 
 		await button(page, 'Llamar siguiente').click()
 		await expect(turno(page)).toContainText('Llamado')
@@ -132,6 +132,52 @@ test('«Saltar» frees the ventanilla and lists the turno under «Saltados» at 
 	} finally {
 		await elsewhere.cleanup()
 		await call(page, 'DELETE', `/apps/totem/boxes/${second.id}`)
+	}
+})
+
+test('with the ventanilla free, «Saltar» sets the next turno aside, and the pantalla announces only the one called after it', async ({ browser, page }) => {
+	const [first, second] = [`${w.prefix}-G-001`, `${w.prefix}-G-002`]
+	const room = await openDisplay(browser, w)
+	try {
+		await issueMany(page, 2)
+		await chooseVentanilla(page, w)
+		await expect(turno(page)).toContainText('Siguiente')
+		await expect(turno(page)).toContainText(first)
+
+		await button(page, 'Saltar').click()
+		await expect(turno(page)).toContainText(second)
+		await expect(turno(page)).toContainText('Siguiente')
+		await expect(skipped(page).getByRole('listitem')).toHaveText([new RegExp(`^\\s*${first}\\s*Saltado hace 0 min\\s*$`)])
+		await expect(queue(page).getByRole('listitem')).toContainText([second])
+		await expect(figures(page)).toHaveText(['1', '0 min', '0', '0'])
+
+		// The next llamado reaches the pantalla, which would hold an earlier one on its card first and list it after.
+		await button(page, 'Llamar siguiente').click()
+		await expect(room.getByRole('status')).toContainText(second)
+		await expect(room.locator('.stage')).not.toContainText(first)
+	} finally {
+		await room.context().close()
+	}
+})
+
+test('a «Saltar» of a turno that another ventanilla called first says so, and skips neither it nor the one after it', async ({ page }) => {
+	const other = await secondVentanilla(page, w)
+	try {
+		await issueMany(page, 2)
+		await chooseVentanilla(page, w)
+		await expect(turno(page)).toContainText(`${w.prefix}-G-001`)
+		await page.route(SKIP, async (route) => {
+			await callNext(page, other, false)
+			await route.continue()
+		})
+
+		await button(page, 'Saltar').click()
+		await expect(main(page).getByRole('alert')).toHaveText('El turno ya cambió. Actualiza la pantalla.')
+		await expect(turno(page)).toContainText('Siguiente')
+		await expect(turno(page)).toContainText(`${w.prefix}-G-002`)
+		await expect(skipped(page).getByRole('listitem')).toHaveCount(0)
+	} finally {
+		await other.cleanup()
 	}
 })
 

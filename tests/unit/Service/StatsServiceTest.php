@@ -46,9 +46,9 @@ class StatsServiceTest extends TestCase {
 		return $s;
 	}
 
-	/** @return array{day: string, servicio_id: int, preferente: bool, estado: string, n: int} */
+	/** @return array{day: string, servicio_id: int, preferente: bool, estado: string, n: int, called: int} */
 	private function row(string $day, int $servicioId, bool $preferente, string $estado, int $n): array {
-		return ['day' => $day, 'servicio_id' => $servicioId, 'preferente' => $preferente, 'estado' => $estado, 'n' => $n];
+		return ['day' => $day, 'servicio_id' => $servicioId, 'preferente' => $preferente, 'estado' => $estado, 'n' => $n, 'called' => $estado === 'waiting' ? 0 : $n];
 	}
 
 	public function testItCountsTheWholeWeekFromMondayToSunday(): void {
