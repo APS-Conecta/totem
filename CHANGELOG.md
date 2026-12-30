@@ -7,6 +7,42 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-30
+
+### Added
+
+- «Saltar» in «Atender», between «Llamar de nuevo» and «No se presentó», sets the called turno aside and frees the
+  ventanilla for the next one. The turno is listed under «Saltados», with the minutes since it was skipped, at every
+  ventanilla that attends its unidad, until its day ends. In Estadísticas and the CSV a turno skipped after it was
+  called counts as «No se presentó» (#312).
+- «Llamar» on each turno of «Saltados» in «Atender» calls it to that ventanilla when the person comes back, also from a
+  ventanilla other than the one that skipped it. It is a call like any other: the pantalla announces it, its clock starts
+  then, and the turno can be skipped again. It needs a free ventanilla, and the panel says so while one is held (#313).
+- «Saltar» in «Atender» also works with the ventanilla free: it sets the turno under «Siguiente» aside without calling
+  it. Nothing is announced, the one after it is next, and the skipped one goes to «Saltados». In Estadísticas and the CSV
+  a turno skipped and never called counts as «Sin atender» (#314).
+
+### Changed
+
+- «Cambiar ventanilla» in «Atender» is a primary button with an icon of two arrows, like «Iniciar atención» (#311).
+- «Unidades y ventanillas» opens each ventanilla on its own, from its row in the tile of its unidad: its name, the unidad
+  it belongs to, the others it attends, «Guardar ventanilla» and «Eliminar ventanilla». «Pertenece a» lists every unidad,
+  and a ventanilla that moves to another one leaves the first unless it is ticked in «También atiende». The form of a
+  unidad holds only the unidad's own data (#315).
+- The voice of the pantalla says a llamado once when another is waiting by the time it has said it, and the next one
+  starts. A llamado with nobody behind it is said twice, and the chime rings before each (#317).
+
+### Fixed
+
+- Llamados that arrive together no longer change the card of the pantalla at once to the last of them: each has it while
+  the voice says it, and at least six seconds, also with no sound. Up to three that wait are listed under «Enseguida»,
+  above «Últimos llamados». A sound that stalls does not hold the llamados that wait (#316, #327).
+
+### Removed
+
+- The link «Abrir tótem» at the end of the staff menu, which opened the default kiosk. «Abrir» on the tile of each tótem
+  opens that tótem (#310).
+
 ## [0.7.0] - 2026-12-28
 
 ### Added
