@@ -163,6 +163,7 @@ test.describe('the ventanillas of a unidad', () => {
 		await expect(sidebarOf(page).getByText(`Editar ventanilla de ${w.servicio.name}`)).toBeVisible()
 		await expect(page.locator('.totem-pane [aria-pressed="true"]')).toHaveCount(1)
 		await expect(row).toHaveAttribute('aria-pressed', 'true')
+		await expect(row.getByText(`Solo ${w.servicio.name}`)).toHaveCSS('color', await row.evaluate((button) => getComputedStyle(button).color))
 		await openUnidad(page, w.servicio.name)
 		await expect(row).toHaveAttribute('aria-pressed', 'false')
 	})

@@ -341,6 +341,7 @@
 .totem-tile .totem-boxes .button-vue__text {
 	flex: 1;
 	padding-block: var(--default-grid-baseline);
+	font-weight: 600;
 	text-align: start;
 	white-space: normal;
 	overflow-wrap: anywhere;
@@ -351,6 +352,11 @@
 	font-size: var(--font-size-small);
 	font-weight: normal;
 	color: var(--color-text-maxcontrast);
+}
+
+/* The softer text does not read on the colour of the open one while the mouse is over it. */
+.totem-boxes [aria-pressed="true"] small {
+	color: inherit;
 }
 
 .totem-tile footer {
