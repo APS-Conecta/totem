@@ -675,12 +675,16 @@ test.describe('screens adapt to any size', () => {
 			}
 		})
 
-		test(`display at ${width}x${height}: before the first call, one call, seven, and no Pantalla`, async ({ browser }) => {
+		test(`display at ${width}x${height}: before the first call, one call, seven, three that wait, and no Pantalla`, async ({ browser }) => {
 			const k = designPixel(width, height)
 			const context = await browser.newContext({ locale: 'es-CL', viewport: { width, height } })
 			const room = await context.newPage()
 			let answer
-			await room.route(FEED, (route) => route.fulfill(answer))
+			// As the server does, only the llamados after the last one the page read.
+			await room.route(FEED, (route) => {
+				const since = Number(new URL(route.request().url()).searchParams.get('since'))
+				return route.fulfill({ ...answer, json: { ...answer.json, llamados: answer.json.llamados?.filter(({ id }) => id > since) } })
+			})
 			const open = async (response, shown) => {
 				answer = response
 				await room.goto('/apps/totem/display/sala')
@@ -705,6 +709,16 @@ test.describe('screens adapt to any size', () => {
 				await open({ json: feedOf(n, extra) }, extra.label ?? `${PREFIX}-G-${119 + n}`)
 				await expect(room.locator('.d-row')).toHaveCount(n - 1)
 				expect(await room.evaluate(fill, k), JSON.stringify(extra)).toEqual([])
+			}
+
+			// Those called since the page opened: one takes the card and the rest wait under «Enseguida».
+			for (const waiting of [1, 2, 3]) {
+				await open({ json: feedOf(7) }, `${PREFIX}-G-126`)
+				answer = { json: feedOf(8 + waiting) }
+				await expect(room.locator('.d-next .d-label')).toHaveText([128, 129, 130].slice(0, waiting).map((n) => `${PREFIX}-G-${n}`))
+				await expect(room.locator('.d-row')).toHaveCount(6)
+				expect(await room.evaluate(audit, k), `${waiting} under «Enseguida»`).toEqual([])
+				expect(await room.evaluate(fill, k), `${waiting} under «Enseguida»`).toEqual([])
 			}
 
 			answer = { status: 500, json: {} }

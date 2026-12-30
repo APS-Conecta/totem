@@ -8,7 +8,7 @@
 // The Pantalla has sound but no voice, so an Aviso is the chime alone, counted by openDisplay.
 
 const { test, expect } = require('@playwright/test')
-const { FEED, callNew, chimes, launchSoundBlocked, login, openDisplay, world } = require('./helpers')
+const { FEED, callNew, chimes, inOneAnswer, launchSoundBlocked, login, openDisplay, world } = require('./helpers')
 
 /** The page offers nothing to press and has no word about sound. */
 async function saysNothingOfSound(room) {
@@ -105,6 +105,20 @@ test.describe('the sound of a Pantalla', () => {
 		await readsTheFeed(room)
 		expect(await chimes(room)).toBe(0)
 		await nextLlamadoIsHeard(room, page, w)
+	})
+
+	test('sound that stops while a llamado waits: that one takes the card with no Aviso', async ({ browser, page }) => {
+		const room = await openDisplay(browser, w)
+		const card = room.getByRole('status')
+
+		const [heard, silent] = await inOneAnswer(room, async () => [await callNew(page, w), await callNew(page, w)])
+		await expect(card).toContainText(heard)
+		await expect.poll(() => chimes(room)).toBe(1)
+		await room.evaluate(() => window.__audio.suspend())
+
+		await expect(card).toContainText(silent, { timeout: 8_000 })
+		await readsTheFeed(room)
+		expect(await chimes(room)).toBe(1)
 	})
 
 	test('sound that starts again by itself plays the next Aviso with no touch', async ({ browser, page }) => {

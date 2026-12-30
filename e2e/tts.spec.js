@@ -88,9 +88,40 @@ test('a phrase the bundled voice never answers leaves the next llamado its Aviso
 		expect(await chimes(room)).toBe(1)
 
 		const next = await callNew(page, w)
-		await expect(card).toContainText(next, { timeout: 8_000 })
-		// The unanswered phrase fails after its time limit, so the queue moves on and the next llamado rings.
-		await expect.poll(() => chimes(room), { timeout: 60_000, intervals: [1000] }).toBe(2)
+		// The unanswered phrase fails after its time limit, so the next llamado takes the card and rings.
+		await expect(card).toContainText(next, { timeout: 60_000 })
+		await expect.poll(() => chimes(room)).toBe(2)
+	} finally {
+		await w.cleanup()
+	}
+})
+
+test('a phrase that the browser stops halfway leaves the next llamado the card, and is not finished later', async ({ browser, page }) => {
+	test.setTimeout(150_000)
+	await login(page)
+	const w = await world(page, { pantalla: { volume: 100, voice: 'mujer' } })
+	try {
+		const room = await openDisplay(browser, w)
+		await recordVoiceBuffers(room)
+		await room.reload()
+		await room.waitForResponse(FEED)
+		const buffers = () => room.evaluate(() => window.__voiceBuffers.length)
+
+		const stopped = await callNew(page, w)
+		await expect.poll(buffers, { timeout: 90_000, intervals: [200] }).toBe(1)
+		await room.evaluate(() => window.__audio.suspend())
+		const card = room.getByRole('status')
+		await expect(card).toContainText(stopped)
+
+		const next = await callNew(page, w)
+		await expect(card).toContainText(next, { timeout: 15_000 })
+		await room.evaluate(() => window.__audio.resume())
+		const heard = await callNew(page, w)
+		await expect(card).toContainText(heard, { timeout: 15_000 })
+		const after = await callNew(page, w)
+		await expect(card).toContainText(after, { timeout: 40_000 })
+		// Played until this one took the card: the stopped phrase once, and the llamado before it twice.
+		expect(await buffers()).toBe(3)
 	} finally {
 		await w.cleanup()
 	}
@@ -161,8 +192,10 @@ test('a model that downloads for longer than the load time limit still loads, an
 		await expect.poll(workers, { timeout: 90_000, intervals: [1000] }).toEqual([{ ready: true, terminated: false }])
 
 		const later = await callNew(page, w)
-		await expect(card).toContainText(later, { timeout: 8_000 })
-		await expect.poll(async () => (await buffers()).length, { timeout: 60_000, intervals: [1000] }).toBeGreaterThanOrEqual(2)
+		// The bundled voice may load in time to say the first one, which then holds the card meanwhile.
+		await expect(card).toContainText(later, { timeout: 40_000 })
+		const played = (await buffers()).length
+		await expect.poll(async () => (await buffers()).length, { timeout: 60_000, intervals: [1000] }).toBeGreaterThanOrEqual(played + 2)
 		expect((await buffers())[0]).toBeGreaterThan(2)
 		expect(await workers()).toEqual([{ ready: true, terminated: false }])
 	} finally {

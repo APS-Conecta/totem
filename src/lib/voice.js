@@ -65,6 +65,9 @@ function loadedVoices(synth, ms = 1000) {
 	})
 }
 
+/** Longer than any phrase: a browser that never tells the end of one must not hold the llamados that wait. */
+const SAY_TIMEOUT_MS = 30000
+
 /**
  * The browser's own voice: the last resort. It depends on what the operating system has
  * installed, which on a kiosk is often no Spanish voice at all (docs/adr/0005).
@@ -77,6 +80,7 @@ export function browserEngine() {
 			return (synth() ?? null) !== null && spanish(await loadedVoices(synth())) !== null
 		},
 		say(text, volume) {
+			let timer
 			return new Promise((resolve, reject) => {
 				const utterance = new SpeechSynthesisUtterance(text)
 				utterance.lang = 'es-CL'
@@ -85,8 +89,12 @@ export function browserEngine() {
 				utterance.volume = Math.min(1, volume / 100)
 				utterance.onend = resolve
 				utterance.onerror = (event) => reject(new Error(event.error))
+				timer = setTimeout(() => {
+					synth().cancel()
+					reject(new Error('the browser voice did not end'))
+				}, SAY_TIMEOUT_MS)
 				synth().speak(utterance)
-			})
+			}).finally(() => clearTimeout(timer))
 		},
 	}
 }
