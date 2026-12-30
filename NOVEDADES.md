@@ -2,6 +2,42 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 # Novedades de Tótem
 
+## 0.8.0 - 2026-12-30
+
+### Después de actualizar
+
+- Recarga las pantallas y las páginas de Tótem que estén abiertas. Hasta entonces siguen con la versión anterior.
+
+### «Atender»
+
+- Si llamas y la persona no viene, usa «Saltar». El turno queda guardado y tu ventanilla queda libre para el siguiente.
+- Con la ventanilla libre, «Saltar» aparta el turno que sigue, sin llamarlo.
+- Los turnos que saltas quedan en «Saltados» hasta el fin del día, con los minutos que han pasado. Los ven todas las ventanillas que atienden esa unidad.
+- Cuando la persona vuelva, usa «Llamar» al lado de su turno. Tu ventanilla tiene que estar libre. La pantalla lo anuncia como cualquier otro llamado.
+- «No se presentó» sigue igual: cierra el turno que llamaste, y ese turno no se puede volver a llamar.
+- «Cambiar ventanilla» tiene ahora el color de «Iniciar atención» y un ícono de dos flechas.
+
+### La pantalla
+
+- Los llamados aparecen de a uno. Mientras la voz dice un turno, ese turno sigue en grande. Cada uno está en grande seis segundos o más, también sin sonido.
+- Los llamados que esperan aparecen en «Enseguida», sobre «Últimos llamados». Se ven hasta tres.
+- La voz dice cada llamado dos veces. Si al terminar la primera vez ya espera otro, pasa a ese.
+
+### «Unidades y ventanillas»
+
+- Cada ventanilla tiene su propio editor. Tócala en su unidad para cambiar su nombre o sus unidades, o para eliminarla.
+- «Pertenece a» muestra todas las unidades. Para cambiar una ventanilla de unidad, elige la otra y guarda.
+- La ventanilla deja entonces la unidad anterior. Si debe seguir atendiéndola, márcala en «También atiende» antes de guardar.
+- El editor de una unidad ya no muestra sus ventanillas.
+
+### «Estadísticas»
+
+- Un turno saltado que nadie volvió a llamar cuenta como «No se presentó» si se había llamado, y como «Sin atender» si no.
+
+### El menú
+
+- Ya no tiene «Abrir tótem». Para abrir un tótem, usa su botón «Abrir» en «Tótems».
+
 ## 0.7.0 - 2026-12-28
 
 ### Después de actualizar
