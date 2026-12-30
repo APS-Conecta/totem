@@ -117,7 +117,7 @@ test.describe('a unidad', () => {
 		expect((await call(page, 'GET', '/apps/totem/servicios')).find(({ id }) => id === w.servicio.id).name).toBe(name)
 	})
 
-	for (const [width, height] of [[1366, 768], [360, 740]]) {
+	for (const [width, height] of [[1366, 600], [360, 640]]) {
 		test(`at ${width}x${height} its editor keeps «Guardar unidad», and why it was refused, in view at either end`, async ({ page }) => {
 			await page.setViewportSize({ width, height })
 			await openEditor(page)
