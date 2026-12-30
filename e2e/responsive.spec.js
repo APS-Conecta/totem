@@ -9,7 +9,7 @@
 // (with its chip).
 
 const { test, expect } = require('@playwright/test')
-const { inflateSync } = require('node:zlib')
+const { deflateSync, inflateSync } = require('node:zlib')
 const { FEED, LIST, LONG_NAME, LONG_WORD, TURNOS, answerQuestion, call, callNew, callNext, freeServicio, issue, kiosk, login, openQuestion, takeTurno, world } = require('./helpers')
 
 const TOTEM_SIZES = [[1080, 1920], [720, 1280], [768, 1024], [1920, 1080], [1366, 768], [1024, 1024], [3840, 2160], [1280, 800], [800, 1280]]
@@ -364,11 +364,18 @@ function inkOf(locator) {
  */
 async function printed(page, height) {
 	const pdf = (await page.pdf({ width: '80mm', height })).toString('latin1')
-	return [...pdf.matchAll(/FlateDecode[^>]*>>\s*stream\r?\n([^]*?)\r?\nendstream/g)]
+	return [...pdf.matchAll(/FlateDecode[^>]*>>\s*stream\r?\n([^]*?)\nendstream/g)]
 		.map(([, stream]) => inflateSync(Buffer.from(stream, 'latin1')).toString('latin1').match(/^BT$[^]*?^ET$/gm))
 		.filter(Boolean)
 		.map((lines) => lines.map((line) => line.match(/<\w+>(?= Tj)/g).join('')))
 }
+
+test('the reader of the printed paper keeps the last byte of a stream, one that ends in 0x0D too', async () => {
+	const data = deflateSync('BT\n<89> Tj\nET')
+	expect(data.at(-1), 'the last byte of the stream').toBe(0x0D)
+	const pdf = Buffer.concat([Buffer.from('<</Filter /FlateDecode>> stream\n'), data, Buffer.from('\nendstream')])
+	expect(await printed({ pdf: async () => pdf })).toEqual([['<89>']])
+})
 
 test.describe('screens adapt to any size', () => {
 	test.setTimeout(240_000)
