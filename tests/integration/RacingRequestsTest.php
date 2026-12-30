@@ -14,10 +14,12 @@ use OCA\Totem\Db\Turno;
 use OCA\Totem\Db\TurnoMapper;
 use OCA\Totem\Domain\Estado;
 use OCA\Totem\Service\BoxService;
+use OCA\Totem\Service\StatsService;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\Entity;
 use OCP\IDBConnection;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Two requests that overlap, against real PostgreSQL. A TurnoMapper subclass plays the other request: when one
@@ -43,8 +45,8 @@ final class RacingRequestsTest extends IntegrationTestCase {
 				return $this->run(__FUNCTION__, fn () => parent::findActiveForBox($boxId), $boxId);
 			}
 
-			public function claim(int $id, int $boxId, int $now): bool {
-				return $this->run(__FUNCTION__, fn () => parent::claim($id, $boxId, $now), $id, $boxId, $now);
+			public function claim(int $id, int $boxId, int $now, Estado $from = Estado::Waiting): bool {
+				return $this->run(__FUNCTION__, fn () => parent::claim($id, $boxId, $now, $from), $id, $boxId, $now);
 			}
 
 			public function transition(int $id, Estado $from, Estado $to, int $now): bool {
@@ -104,13 +106,7 @@ final class RacingRequestsTest extends IntegrationTestCase {
 		$boxId = $this->box('Box 1', $s);
 		$calledHere = $this->waiting($s, false, 1);
 		$givenBack = $this->waiting($s, false, 2);
-		$this->turnos->once('countActiveForBox', function (\Closure $parent) use ($givenBack, $boxId): int {
-			$this->turnos->claim($givenBack->getId(), $boxId, $this->now); // the box's other console has claimed it before this count
-			$held = $parent();
-			$this->turnos->release($givenBack->getId(), $boxId); // and, counting two as well, gives it back
-
-			return $held;
-		});
+		$this->turnos->once('countActiveForBox', $this->claimsAndGivesBack($givenBack, $boxId));
 
 		$state = $this->calls($this->turnos)->callNext($boxId);
 
@@ -196,6 +192,86 @@ final class RacingRequestsTest extends IntegrationTestCase {
 		$this->assertNull($this->turnos->find($next->getId())->getFinishedAt());
 	}
 
+	public function testOfTwoBoxesThatCallTheSameSkippedTurnoOneGetsItAndTheOtherHoldsNothing(): void {
+		[$boxId, $otherId, $t] = $this->twoBoxesAndTheirNext($this->servicio());
+		$this->calls()->skip($boxId, $t->getId());
+		$this->turnos->once('claim', function (\Closure $parent) use ($otherId, $t): bool {
+			$this->calls()->callSkipped($otherId, $t->getId()); // the other box calls this turno a moment earlier
+
+			return $parent();
+		});
+
+		$refusal = $this->refusal(fn () => $this->calls($this->turnos)->callSkipped($boxId, $t->getId()));
+
+		$this->assertSame('Otra ventanilla ya llamó ese turno.', $refusal);
+		$this->assertSame($t->getId(), $this->turnos->findActiveForBox($otherId)?->getId());
+		$this->assertNull($this->turnos->findActiveForBox($boxId));
+		$this->assertSame(1, $this->llamadosOf($t));
+	}
+
+	/** @return array<string, array{bool}> */
+	public static function skippedBefore(): array {
+		return ['skipped after its call' => [true], 'skipped without a call' => [false]];
+	}
+
+	#[DataProvider('skippedBefore')]
+	public function testASkippedTurnoGivenBackToARacingCallOnItsBoxIsSkippedAsBefore(bool $called): void {
+		[$boxId, $before, $s] = $this->boxAndItsSkipped($called);
+		$next = $this->waiting($s, false, 2);
+		$counted = $this->counted();
+		$this->turnos->once('findActiveForBox', function (\Closure $parent) use ($boxId): ?Turno {
+			$held = $parent();
+			$this->calls()->callNext($boxId); // the box's other console calls the next turno meanwhile
+
+			return $held;
+		});
+
+		$refusal = $this->refusal(fn () => $this->calls($this->turnos)->callSkipped($boxId, $before->getId()));
+
+		$this->assertSame('Finaliza la atención del turno actual o marca “No se presentó” antes de llamar otro.', $refusal);
+		$this->assertSame(1, $this->turnos->countActiveForBox($boxId));
+		$this->assertSame($next->getId(), $this->turnos->findActiveForBox($boxId)?->getId());
+		$this->assertEquals($before, $this->turnos->find($before->getId()));
+		$this->assertSame($counted, $this->counted());
+	}
+
+	public function testACallByHandAndAnotherOnTheSameBoxThatBothGiveTheirTurnoBackLeaveItWithTheOneCalledByHand(): void {
+		[$boxId, $skipped, $s] = $this->boxAndItsSkipped(true);
+		$givenBack = $this->waiting($s, false, 2);
+		$this->turnos->once('countActiveForBox', $this->claimsAndGivesBack($givenBack, $boxId));
+
+		$state = $this->calls($this->turnos)->callSkipped($boxId, $skipped->getId());
+
+		$this->assertSame($skipped->getId(), $state['current']['id']);
+		$this->assertSame(1, $this->turnos->countActiveForBox($boxId));
+		$this->assertSame(Estado::Waiting->value, $this->turnos->find($givenBack->getId())->getEstado());
+	}
+
+	#[DataProvider('skippedBefore')]
+	public function testASkippedTurnoCalledAtABoxDeletedBeforeItsClaimIsSkippedAsBefore(bool $called): void {
+		[$boxId, $before] = $this->boxAndItsSkipped($called);
+		$this->turnos->once('claim', $this->deletesFirst($boxId));
+
+		$this->assertBoxIsGone(fn () => $this->calls($this->turnos)->callSkipped($boxId, $before->getId()));
+
+		$this->assertEquals($before, $this->turnos->find($before->getId()));
+	}
+
+	#[DataProvider('skippedBefore')]
+	public function testDeletingABoxWhoseRacingCallTookASkippedTurnoLeavesItSkippedAsBefore(bool $called): void {
+		[$boxId, $before] = $this->boxAndItsSkipped($called);
+		$this->turnos->once('findActiveForBox', function (\Closure $parent) use ($boxId, $before): ?Turno {
+			$held = $parent();
+			$this->calls()->callSkipped($boxId, $before->getId()); // the box's console calls it once the guard has read it idle
+
+			return $held;
+		});
+
+		$this->boxes()->delete($boxId);
+
+		$this->assertEquals($before, $this->turnos->find($before->getId()));
+	}
+
 	public function testAnIssueThatCollidesOnTheSequencePastTheQuotaIsWithdrawn(): void {
 		$s = $this->servicio(dailyQuota: 3);
 		$this->waiting($s, false, 1);
@@ -260,20 +336,10 @@ final class RacingRequestsTest extends IntegrationTestCase {
 		$s = $this->servicio();
 		$boxId = $this->box('Box 1', $s);
 		$t = $this->waiting($s, false, 1);
-		$this->turnos->once('claim', function (\Closure $parent) use ($boxId): bool {
-			$this->boxes()->delete($boxId); // the admin deletes the ventanilla a moment earlier
+		$this->turnos->once('claim', $this->deletesFirst($boxId));
 
-			return $parent();
-		});
+		$this->assertBoxIsGone(fn () => $this->calls($this->turnos)->callNext($boxId));
 
-		$notFound = false;
-		try {
-			$this->calls($this->turnos)->callNext($boxId);
-		} catch (DoesNotExistException) {
-			$notFound = true;
-		}
-
-		$this->assertTrue($notFound, 'the console that pressed the button is told its ventanilla is gone');
 		$given = $this->turnos->find($t->getId());
 		$this->assertSame(Estado::Waiting->value, $given->getEstado(), 'the turno is waiting again for another ventanilla');
 		$this->assertNull($given->getBoxId());
@@ -308,7 +374,60 @@ final class RacingRequestsTest extends IntegrationTestCase {
 			Server::get(ServicioLinks::class),
 			Server::get(ServicioMapper::class),
 			$this->turnos,
+			$this->today(),
 		);
+	}
+
+	/** @return array{int, Turno, Servicio} a free box, the turno it skipped ten minutes ago, called before that or not, and its servicio */
+	private function boxAndItsSkipped(bool $called): array {
+		$boxId = $this->box('Box 1', $s = $this->servicio());
+		$t = $this->waiting($s, false, 1);
+		if ($called) {
+			$this->calls()->callNext($boxId);
+		}
+		$this->now += 60;
+		$this->calls()->skip($boxId, $t->getId());
+		$this->now += 600;
+
+		return [$boxId, $this->turnos->find($t->getId()), $s];
+	}
+
+	/** @return array{emitidos: int, atendidos: int, noShow: int, sinAtender: int} what Estadísticas counts that day */
+	private function counted(): array {
+		return Server::get(StatsService::class)->board('day', self::DAY)['total']['total'];
+	}
+
+	/** The box's other console has claimed the turno before this count and, counting two as well, gives it back. */
+	private function claimsAndGivesBack(Turno $t, int $boxId): \Closure {
+		return function (\Closure $parent) use ($t, $boxId): int {
+			$this->turnos->claim($t->getId(), $boxId, $this->now);
+			$held = $parent();
+			$this->turnos->release($t->getId(), $boxId);
+
+			return $held;
+		};
+	}
+
+	/** The admin deletes the box a moment before the claim. */
+	private function deletesFirst(int $boxId): \Closure {
+		return function (\Closure $parent) use ($boxId): bool {
+			$this->boxes()->delete($boxId);
+
+			return $parent();
+		};
+	}
+
+	/** The console that pressed the button is told its box no longer exists. */
+	private function assertBoxIsGone(callable $call): void {
+		try {
+			$call();
+		} catch (DoesNotExistException) {
+			$this->addToAssertionCount(1);
+
+			return;
+		}
+
+		$this->fail('The call went through.');
 	}
 
 	/** @return array{int, int, Turno} two free boxes of the servicio and the turno that is next at both */

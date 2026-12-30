@@ -516,7 +516,7 @@ describe('the skipped turnos', () => {
 	it('lists each with how long ago it was skipped, in the server\'s order', async () => {
 		box.state.mockResolvedValue(idle({ skipped: [SKIPPED, { ...SKIPPED, id: 44, label: 'FAR-G-020', skippedMinutes: 0 }] }))
 		await choose()
-		expect(wrapper.findAll('.totem-box__skipped li').map((li) => li.text().replace(/\s+/g, ' '))).toEqual(['FAR-P-014 Saltado hace 8 min', 'FAR-G-020 Saltado hace 0 min'])
+		expect(wrapper.findAll('.totem-box__skipped li').map((li) => li.text().replace(/\s+/g, ' '))).toEqual(['FAR-P-014 Saltado hace 8 min Llamar', 'FAR-G-020 Saltado hace 0 min Llamar'])
 	})
 })
 

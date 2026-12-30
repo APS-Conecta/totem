@@ -14,6 +14,7 @@ use OCA\Totem\Db\Turno;
 use OCA\Totem\Db\TurnoMapper;
 use OCA\Totem\Exception\Refused;
 use OCA\Totem\Service\BoxService;
+use OCA\Totem\Service\Today;
 use OCP\AppFramework\Db\DoesNotExistException;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -30,7 +31,7 @@ class BoxServiceTest extends TestCase {
 		$this->links = $this->createMock(ServicioLinks::class);
 		$this->servicios = $this->createMock(ServicioMapper::class);
 		$this->turnos = $this->createMock(TurnoMapper::class);
-		$this->service = new BoxService($this->boxes, $this->links, $this->servicios, $this->turnos);
+		$this->service = new BoxService($this->boxes, $this->links, $this->servicios, $this->turnos, $this->createMock(Today::class));
 	}
 
 	private function box(int $id, string $name): Box {
