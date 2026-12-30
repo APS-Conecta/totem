@@ -66,10 +66,11 @@ export default {
 	methods: {
 		/**
 		 * On a wide window, open the first record as a person would: with the button that says it is open
-		 * (`aria-pressed`). Decided once, when the list arrives, so a record that was closed stays closed.
+		 * (`aria-pressed`). A ventanilla, a row in the tile of its unidad, does not count. Decided once, when the list
+		 * arrives, so a record that was closed stays closed.
 		 */
 		openFirst() {
-			const first = this.$refs.pane?.querySelector('[aria-pressed]')
+			const first = this.$refs.pane?.querySelector(':not(li) > [aria-pressed]')
 			if (this.decided || !first) {
 				return
 			}

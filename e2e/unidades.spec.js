@@ -1,11 +1,11 @@
 // SPDX-FileCopyrightText: 2026 APS Conecta
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// «Unidades y ventanillas»: one tile per unidad, and an editor that shows the Tótem's card while the person types and
-// keeps «Guardar unidad» in view. On a wide window every configuration section opens its first item by itself.
+// «Unidades y ventanillas»: one tile per unidad with a row per ventanilla, and an editor that shows the Tótem's card while
+// the person types and keeps «Guardar unidad» in view. On a wide window every configuration section opens its first item by itself.
 
 const { test, expect } = require('@playwright/test')
-const { LONG_NAME, call, closeEditor, login, nameField, sidebarOf, tileOf, world } = require('./helpers')
+const { LONG_NAME, call, closeEditor, login, nameField, openUnidad, rowOf, sidebarOf, tileOf, world } = require('./helpers')
 
 const saveButton = (page) => sidebarOf(page).locator('button[type="submit"]')
 
@@ -55,7 +55,7 @@ test.describe('a unidad', () => {
 
 	async function openEditor(page) {
 		await page.goto('/apps/totem/admin#servicios')
-		await tileOf(page, w.servicio.name).getByRole('button', { name: `Editar ${w.servicio.name}` }).click()
+		await openUnidad(page, w.servicio.name)
 	}
 
 	test('its editor shows the Tótem\'s card, which follows the name, the prefix, the colour and the hours before they are saved', async ({ page }) => {
@@ -117,7 +117,7 @@ test.describe('a unidad', () => {
 		expect((await call(page, 'GET', '/apps/totem/servicios')).find(({ id }) => id === w.servicio.id).name).toBe(name)
 	})
 
-	for (const [width, height] of [[1366, 768], [360, 740]]) {
+	for (const [width, height] of [[1366, 600], [360, 640]]) {
 		test(`at ${width}x${height} its editor keeps «Guardar unidad», and why it was refused, in view at either end`, async ({ page }) => {
 			await page.setViewportSize({ width, height })
 			await openEditor(page)
@@ -140,6 +140,46 @@ test.describe('a unidad', () => {
 	}
 })
 
+test.describe('the ventanillas of a unidad', () => {
+	let w
+
+	test.beforeEach(async ({ page }) => {
+		await login(page)
+		w = await world(page)
+	})
+
+	test.afterEach(() => w.cleanup())
+
+	test('are rows that open with the keyboard and say which one is open', async ({ page }) => {
+		await page.setViewportSize({ width: 1180, height: 800 })
+		await page.goto('/apps/totem/admin#servicios')
+		const row = rowOf(page, w.servicio.name, w.box.name)
+		await expect(row).toHaveAttribute('aria-pressed', 'false')
+
+		await row.focus()
+		await page.keyboard.press('Enter')
+
+		await expect(sidebarOf(page).getByRole('heading', { name: w.box.name, exact: true })).toBeVisible()
+		await expect(sidebarOf(page).getByText(`Editar ventanilla de ${w.servicio.name}`)).toBeVisible()
+		await expect(page.locator('.totem-pane [aria-pressed="true"]')).toHaveCount(1)
+		await expect(row).toHaveAttribute('aria-pressed', 'true')
+		await expect(row.getByText(`Solo ${w.servicio.name}`)).toHaveCSS('color', await row.evaluate((button) => getComputedStyle(button).color))
+		await openUnidad(page, w.servicio.name)
+		await expect(row).toHaveAttribute('aria-pressed', 'false')
+	})
+
+	test('have the size of a finger on a touch screen', async ({ browser, page }) => {
+		const phone = await (await browser.newContext({ viewport: { width: 360, height: 740 }, hasTouch: true, locale: 'es-CL', storageState: await page.context().storageState() })).newPage()
+		await phone.goto('/apps/totem/admin#servicios')
+
+		await expect(rowOf(phone, w.servicio.name, w.box.name)).toBeVisible()
+		expect((await rowOf(phone, w.servicio.name, w.box.name).boundingBox()).height).toBeGreaterThanOrEqual(48)
+		await rowOf(phone, w.servicio.name, w.box.name).tap()
+		await expect(sidebarOf(phone).getByLabel('Nombre de la ventanilla')).toHaveValue(w.box.name)
+		await phone.context().close()
+	})
+})
+
 test.describe('the editor of a configuration section', () => {
 	const SECTIONS = { servicios: 'Unidades y ventanillas', pantallas: 'Pantallas', totems: 'Tótems' }
 	let w
@@ -156,9 +196,9 @@ test.describe('the editor of a configuration section', () => {
 		await w.cleanup()
 	})
 
-	const items = (page) => page.locator('.totem-pane [aria-pressed]')
-	/** The places in the list of the items open in the editor. */
-	const opened = (page) => items(page).evaluateAll((all) => all.flatMap((item, place) => (item.getAttribute('aria-pressed') === 'true' ? [place] : [])))
+	const items = (page) => page.locator('.totem-pane').getByRole('article')
+	/** The places in the list of the items open in the editor: a ventanilla open in it is no item. */
+	const opened = (page) => items(page).evaluateAll((all) => all.flatMap((item, place) => (item.querySelector('[aria-pressed="true"][aria-label^="Editar "]') ? [place] : [])))
 
 	for (const [section, link] of Object.entries(SECTIONS)) {
 		test(`${section}: opens by itself at 1181 px and stays closed once closed, until the section changes`, async ({ page }) => {
@@ -198,7 +238,7 @@ test.describe('the editor of a configuration section', () => {
 
 	const NAME = 'Toma de Muestras de Niños'
 	const editButton = (page, section) => page.locator('.totem-pane').getByRole('button', {
-		name: { servicios: `Editar ${w.servicio.name}`, pantallas: w.screen.name, totems: totem.name }[section],
+		name: { servicios: `Editar unidad ${w.servicio.name}`, pantallas: w.screen.name, totems: totem.name }[section],
 	})
 
 	/** Press «Editar» where no editor opens by itself, and hold the slide of the one it opens. */
