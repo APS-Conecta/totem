@@ -364,7 +364,7 @@ function inkOf(locator) {
  */
 async function printed(page, height) {
 	const pdf = (await page.pdf({ width: '80mm', height })).toString('latin1')
-	return [...pdf.matchAll(/FlateDecode[^>]*>>\s*stream\r?\n([^]*?)\r?\nendstream/g)]
+	return [...pdf.matchAll(/FlateDecode[^>]*>>\s*stream\r?\n([^]*?)\nendstream/g)]
 		.map(([, stream]) => inflateSync(Buffer.from(stream, 'latin1')).toString('latin1').match(/^BT$[^]*?^ET$/gm))
 		.filter(Boolean)
 		.map((lines) => lines.map((line) => line.match(/<\w+>(?= Tj)/g).join('')))
