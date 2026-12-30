@@ -18,9 +18,9 @@ The domain's words, fixed so the code says what the team says. **On screen two o
 
 **Box** (on screen: **Ventanilla**): a desk that belongs to one servicio, the first of its `servicioIds`, and may help others, the rest of them. Its name is unique among the boxes of its own servicio, so each sector can have its «Ventanilla 1». It calls the candidate that has waited longest among all its servicios. When that turno is of a servicio it helps, the spoken call adds the box's own («Dirígete a ventanilla 1 de Sector Luna.»). _Avoid_: "box" on screen, módulo, puesto.
 
-**Estado**: `waiting → called → in_service → completed`, or `called → no_show`, or `called → skipped`. _Avoid_: status.
+**Estado**: `waiting → called → in_service → completed`, or `called → no_show`, or `waiting | called → skipped`. _Avoid_: status.
 
-**Saltado** (estado `skipped`): a turno that staff set aside with «Saltar» after its call, because the patient did not come; the box is free for the next one. Every box that attends its servicio lists it under «Saltados» for the rest of its Día, with the minutes since it was skipped. It waits in no queue and in no count of who waits, and still counts for the daily quota. Its call still counts in the order of calls, and in Estadísticas it counts as no se presentó. _Avoid_: pospuesto, pausado.
+**Saltado** (estado `skipped`): a turno that staff set aside with «Saltar»: the one the box called, because the patient did not come, which frees the box; or, with the box free, the next one, with no call and nothing announced. Every box that attends its servicio lists it under «Saltados» for the rest of its Día, with the minutes since it was skipped. It waits in no queue and in no count of who waits, and still counts for the daily quota. Once called, its call counts in the order of calls, and in Estadísticas it counts as no se presentó; never called, it does not count in the order and in Estadísticas it counts as sin atender. _Avoid_: pospuesto, pausado.
 
 **No se presentó**: the called patient did not come, and staff closed the turno. There is no editing of a turno: a wrong servicio or preferente means a new turno.
 

@@ -129,10 +129,38 @@ final class ConsoleStateTest extends IntegrationTestCase {
 		$this->assertSame($general->getId(), $state['next']['id'], 'after two preferentes it is the turn of a general');
 	}
 
+	public function testAFreeBoxSkipsTheTurnoThatIsNextWithoutCallingIt(): void {
+		$next = $this->turno($this->farmacia, false, 1, $this->now);
+		$after = $this->turno($this->farmacia, false, 2, $this->now);
+		$this->now += 60;
+
+		$state = $this->skip($this->box, $next->getId());
+
+		$this->assertNull($state['current']);
+		$this->assertSame($after->getId(), $state['next']['id']);
+		$this->assertSame(['FAR-G-002'], array_column($state['waiting'], 'label'));
+		$this->assertSame([['FAR-G-001', 0]], array_map(static fn (array $t) => [$t['label'], $t['skippedMinutes']], $state['skipped']));
+		$this->assertSame(0, $this->llamadosOf($next));
+	}
+
+	public function testATurnoSkippedWithoutACallDoesNotCountInTheOrderOfCalls(): void {
+		foreach ([1, 2, 3, 4] as $seq) {
+			$preferentes[$seq] = $this->turno($this->farmacia, true, $seq, $this->now)->getId();
+			$generales[$seq] = $this->turno($this->farmacia, false, $seq, $this->now)->getId();
+		}
+
+		$this->assertSame('FAR-P-001', $this->callAndClose($this->box));
+		$this->assertSame('FAR-P-003', $this->skip($this->box, $preferentes[2])['next']['label'], 'one preferente was called, so another is due');
+		$this->assertSame('FAR-P-003', $this->callAndClose($this->box));
+		$this->assertSame('FAR-G-002', $this->skip($this->box, $generales[1])['next']['label'], 'two preferentes were called, so a general is still due');
+		$this->assertSame('FAR-G-002', $this->callAndClose($this->box));
+		$this->assertSame('FAR-P-004', $this->state($this->box)['next']['label']);
+	}
+
 	public function testATurnoTheBoxCannotSkipIsRefusedAndStaysAsItWas(): void {
 		$other = $this->box('Ventanilla 2', $this->farmacia);
 		$foreign = $this->turno($this->servicio('Dental', 'DEN'), false, 1, $this->now);
-		$this->assertStays($foreign->getId(), 'No hay un turno llamado para saltar.', 'of a unidad the box does not attend');
+		$this->assertStays($foreign->getId(), 'El turno ya cambió. Actualiza la pantalla.', 'of a unidad the box does not attend, with nobody waiting here');
 
 		$inAttention = $this->called($this->box, 1);
 		$this->calls()->start($this->box);
@@ -140,11 +168,17 @@ final class ConsoleStateTest extends IntegrationTestCase {
 		$this->calls()->finish($this->box);
 
 		$held = $this->called($other, 2);
-		$this->assertStays($held, 'No hay un turno llamado para saltar.', 'held by another box, with none here');
+		$this->assertStays($held, 'El turno ya cambió. Actualiza la pantalla.', 'held by another box, with none here');
 		$own = $this->called($this->box, 3);
 		$this->assertStays($held, 'El turno ya cambió. Actualiza la pantalla.', 'held by another box, with one here');
 		$this->assertStays($inAttention, 'El turno ya cambió. Actualiza la pantalla.', 'the one of a late press');
 		$this->assertSame(Estado::Called->value, $this->find($own)->getEstado(), 'the turno the box holds is not skipped in its place');
+
+		$this->calls()->absent($this->box);
+		$general = $this->turno($this->farmacia, false, 4, $this->now);
+		$preferente = $this->turno($this->farmacia, true, 1, $this->now);
+		$this->assertStays($general->getId(), 'El turno ya cambió. Actualiza la pantalla.', 'one that waits and is not the next');
+		$this->assertSame(Estado::Waiting->value, $this->find($preferente->getId())->getEstado(), 'the next one is not skipped in its place');
 	}
 
 	public function testAHeldTurnoOfAUnidadTheBoxNoLongerAttendsCannotBeSkipped(): void {
@@ -154,15 +188,16 @@ final class ConsoleStateTest extends IntegrationTestCase {
 		$this->assertStays($held, 'Esta ventanilla ya no atiende la unidad de este turno. Usa “Iniciar atención” o “No se presentó”.', 'of a unidad the box no longer attends');
 	}
 
-	public function testASkippedTurnoCountsAsNoSePresentoInTheBoardAndTheCsv(): void {
+	public function testASkippedTurnoCountsAsNoSePresentoOnceCalledAndAsSinAtenderWhenNeverCalled(): void {
 		$this->close($this->box, $this->farmacia, 1, 'finish');
 		$this->close($this->box, $this->farmacia, 2, 'absent');
 		$this->skip($this->box, $this->called($this->box, 3));
-		$this->turno($this->farmacia, false, 4, $this->now);
+		$this->skip($this->box, $this->turno($this->farmacia, false, 4, $this->now)->getId());
+		$this->turno($this->farmacia, false, 5, $this->now);
 
 		$stats = Server::get(StatsService::class);
-		$this->assertSame(['emitidos' => 4, 'atendidos' => 1, 'noShow' => 2, 'sinAtender' => 1], $stats->board('day', self::DAY)['total']['total']);
-		$this->assertStringContainsString(self::DAY . ';Unidad;Farmacia;General;4;1;2;1' . "\n", $stats->csv('day', self::DAY)['content']);
+		$this->assertSame(['emitidos' => 5, 'atendidos' => 1, 'noShow' => 2, 'sinAtender' => 2], $stats->board('day', self::DAY)['total']['total']);
+		$this->assertStringContainsString(self::DAY . ';Unidad;Farmacia;General;5;1;2;2' . "\n", $stats->csv('day', self::DAY)['content']);
 	}
 
 	public function testTheThreatModelNamesEveryFieldOfTheState(): void {

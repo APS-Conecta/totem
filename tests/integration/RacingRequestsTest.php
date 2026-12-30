@@ -47,6 +47,10 @@ final class RacingRequestsTest extends IntegrationTestCase {
 				return $this->run(__FUNCTION__, fn () => parent::claim($id, $boxId, $now), $id, $boxId, $now);
 			}
 
+			public function transition(int $id, Estado $from, Estado $to, int $now): bool {
+				return $this->run(__FUNCTION__, fn () => parent::transition($id, $from, $to, $now), $id, $from, $to, $now);
+			}
+
 			public function countActiveForBox(int $boxId): int {
 				return $this->run(__FUNCTION__, fn () => parent::countActiveForBox($boxId), $boxId);
 			}
@@ -152,6 +156,44 @@ final class RacingRequestsTest extends IntegrationTestCase {
 
 		$this->assertSame('El turno ya cambió. Actualiza la pantalla.', $refusal);
 		$this->assertSame(Estado::NoShow->value, $this->turnos->find($t->getId())->getEstado());
+	}
+
+	public function testACallThatLosesTheNextTurnoToASkipCallsTheOneAfterIt(): void {
+		[$boxId, $otherId, $next] = $this->twoBoxesAndTheirNext($s = $this->servicio());
+		$after = $this->waiting($s, false, 2);
+		$this->skipsTheClaimedTurnoFirst($otherId);
+
+		$state = $this->calls($this->turnos)->callNext($boxId);
+
+		$this->assertSame($after->getId(), $state['current']['id']);
+		$this->assertSame([$next->getId()], array_column($state['skipped'], 'id'));
+		$this->assertSame([0, 1], [$this->llamadosOf($next), $this->llamadosOf($after)]);
+	}
+
+	public function testACallThatLosesTheOnlyTurnoToASkipIsRefused(): void {
+		[$boxId, $otherId, $next] = $this->twoBoxesAndTheirNext($this->servicio());
+		$this->skipsTheClaimedTurnoFirst($otherId);
+
+		$refusal = $this->refusal(fn () => $this->calls($this->turnos)->callNext($boxId));
+
+		$this->assertSame('No hay turnos en espera.', $refusal);
+		$this->assertSame(Estado::Skipped->value, $this->turnos->find($next->getId())->getEstado());
+		$this->assertSame(0, $this->llamadosOf($next));
+	}
+
+	public function testASkipThatLosesTheNextTurnoToACallIsRefusedAndTheTurnoStaysCalled(): void {
+		[$boxId, $otherId, $next] = $this->twoBoxesAndTheirNext($this->servicio());
+		$this->turnos->once('transition', function (\Closure $parent) use ($otherId): bool {
+			$this->calls()->callNext($otherId); // the other box calls this turno a moment earlier
+
+			return $parent();
+		});
+
+		$refusal = $this->refusal(fn () => $this->calls($this->turnos)->skip($boxId, $next->getId()));
+
+		$this->assertSame('El turno ya cambió. Actualiza la pantalla.', $refusal);
+		$this->assertSame($next->getId(), $this->turnos->findActiveForBox($otherId)?->getId());
+		$this->assertNull($this->turnos->find($next->getId())->getFinishedAt());
 	}
 
 	public function testAnIssueThatCollidesOnTheSequencePastTheQuotaIsWithdrawn(): void {
@@ -267,6 +309,20 @@ final class RacingRequestsTest extends IntegrationTestCase {
 			Server::get(ServicioMapper::class),
 			$this->turnos,
 		);
+	}
+
+	/** @return array{int, int, Turno} two free boxes of the servicio and the turno that is next at both */
+	private function twoBoxesAndTheirNext(Servicio $s): array {
+		return [$this->box('Box 1', $s), $this->box('Box 2', $s), $this->waiting($s, false, 1)];
+	}
+
+	/** The other box skips the turno of the next claim a moment before it. */
+	private function skipsTheClaimedTurnoFirst(int $otherId): void {
+		$this->turnos->once('claim', function (\Closure $parent, int $id) use ($otherId): bool {
+			$this->calls()->skip($otherId, $id);
+
+			return $parent();
+		});
 	}
 
 	/** A waiting turno issued in sequence order. */

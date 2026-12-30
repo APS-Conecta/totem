@@ -388,6 +388,7 @@ describe('pressing a button', () => {
 		['Llamar de nuevo', 'recall', idle({ current: called() }), idle({ current: called({ since: unixNow() }) })],
 		['No se presentó', 'absent', idle({ current: called() }), idle({ why: 'Ausente registrado.' })],
 		['Saltar', 'skip', idle({ current: called() }), idle({ skipped: [SKIPPED], why: 'Nadie más espera.' }), { turnoId: 41 }],
+		['Saltar', 'skip', idle({ next: NEXT }), idle({ skipped: [{ ...SKIPPED, id: 42 }], why: 'Nadie más espera.' }), { turnoId: 42 }],
 	])('%s asks the server for %s and shows the answer', async (label, action, before, after, body) => {
 		box.state.mockResolvedValue(before)
 		box.act.mockResolvedValue(after)

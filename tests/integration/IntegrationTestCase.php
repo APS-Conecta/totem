@@ -156,6 +156,15 @@ abstract class IntegrationTestCase extends TestCase {
 		return new CallService(Server::get(BoxMapper::class), Server::get(ServicioLinks::class), Server::get(ServicioMapper::class), $turnos ?? Server::get(TurnoMapper::class), Server::get(LlamadoMapper::class), $this->today());
 	}
 
+	/** Calls the box's next turno, a second after the call before, and marks it No se presentó; answers its label. */
+	protected function callAndClose(int $box): string {
+		$this->now++;
+		$label = $this->calls()->callNext($box)['current']['label'];
+		$this->calls()->absent($box);
+
+		return $label;
+	}
+
 	/** The turnos a Tótem issues, on the clock of {@see self::today()}, through the given TurnoMapper or the instance's. */
 	protected function issuing(?TurnoMapper $turnos = null): TurnoService {
 		return new TurnoService(Server::get(ServicioMapper::class), $turnos ?? Server::get(TurnoMapper::class), $this->today(), Server::get(TotemMapper::class), Server::get(ServicioLinks::class), Server::get(TicketPrinting::class));

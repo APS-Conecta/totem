@@ -200,15 +200,20 @@ final class TurnoMapperTest extends IntegrationTestCase {
 		$this->turno($far, false, 2, 1001, '2026-10-19');
 		$this->turnoEnded($far, true, 1, Estado::Completed, '2026-10-19');
 		$this->turnoEnded($mue, false, 1, Estado::NoShow, '2026-10-20');
+		$called = $this->turno($mue, false, 2, 1000, '2026-10-21');
+		$this->turnos->claim($called->getId(), 7, 5000);
+		$this->turnos->transition($called->getId(), Estado::Called, Estado::Skipped, 5100);
+		$this->turnoEnded($mue, false, 3, Estado::Skipped, '2026-10-21'); // never called
 		$this->turno($far, false, 3, 1002, '2026-10-18'); // the day before: outside
 		$this->turno($far, false, 4, 1003, '2026-10-27'); // the day after: outside
 
 		$counts = $this->turnos->countsBetween('2026-10-19', '2026-10-26');
 
 		$this->assertSame([
-			['day' => '2026-10-19', 'servicio_id' => $far->getId(), 'preferente' => false, 'estado' => 'waiting', 'n' => 2],
-			['day' => '2026-10-19', 'servicio_id' => $far->getId(), 'preferente' => true, 'estado' => 'completed', 'n' => 1],
-			['day' => '2026-10-20', 'servicio_id' => $mue->getId(), 'preferente' => false, 'estado' => 'no_show', 'n' => 1],
+			['day' => '2026-10-19', 'servicio_id' => $far->getId(), 'preferente' => false, 'estado' => 'waiting', 'n' => 2, 'called' => 0],
+			['day' => '2026-10-19', 'servicio_id' => $far->getId(), 'preferente' => true, 'estado' => 'completed', 'n' => 1, 'called' => 0],
+			['day' => '2026-10-20', 'servicio_id' => $mue->getId(), 'preferente' => false, 'estado' => 'no_show', 'n' => 1, 'called' => 0],
+			['day' => '2026-10-21', 'servicio_id' => $mue->getId(), 'preferente' => false, 'estado' => 'skipped', 'n' => 2, 'called' => 1],
 		], $counts);
 	}
 
