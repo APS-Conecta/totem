@@ -122,9 +122,9 @@
 							</NcButton>
 							<NcButton
 								variant="secondary"
-								:disabled="!isCalled || !!sending"
+								:disabled="!skippable || !!sending"
 								wide
-								@click="act('skip', { turnoId: view.current.id })">
+								@click="act('skip', { turnoId: skippable.id })">
 								<template #icon>
 									<Spinner v-if="sending === 'skip'" label="" inButton />
 									<SkipNext v-else :size="20" />
@@ -258,6 +258,11 @@ export default {
 		/** The turno on the page: the one held, else the one the server calls next. */
 		shown() {
 			return this.view.current ?? this.view.next
+		},
+
+		/** The turno «Saltar» sets aside: the one called or, with the ventanilla free, the next one. */
+		skippable() {
+			return this.view.current && !this.isCalled ? null : this.shown
 		},
 
 		heading() {

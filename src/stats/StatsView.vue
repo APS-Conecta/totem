@@ -104,7 +104,7 @@
 
 			<p class="totem-pane__note">
 				Se cuentan tickets, no personas: quien saca dos tickets cuenta dos veces. No se guarda ningún dato personal.
-				“Sin atender” son los tickets que quedaron esperando, llamados o en atención al terminar el día.
+				“Sin atender” son los tickets que quedaron esperando, llamados o en atención al terminar el día, y los que se saltaron sin llamarlos.
 			</p>
 		</div>
 	</NcAppContent>

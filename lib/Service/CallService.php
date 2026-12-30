@@ -117,22 +117,28 @@ class CallService {
 	}
 
 	/**
-	 * Set the called turno aside and free the box. The caller names the turno, so a late press never skips another one.
-	 * The box keeps one of an earlier Día, which no box could call again, and one of a servicio it does not attend.
+	 * Set aside the turno the box called, which frees the box; or, with the box free, the next one, which nobody calls.
+	 * The caller names the turno, so a late press never skips another one. The box keeps a called turno of an earlier
+	 * Día, which no box could call again, and one of a servicio it does not attend.
 	 */
 	public function skip(int $boxId, int $turnoId): array {
-		$turno = $this->held($boxId, Estado::Called, 'No hay un turno llamado para saltar.');
-		if ($turno->getId() !== $turnoId) {
+		$this->boxes->find($boxId);
+		$servicioIds = $this->links->ids(ServicioLinks::BOX, $boxId);
+		$turno = $this->turnos->findActiveForBox($boxId) ?? $this->pick($servicioIds)['turno'] ?? null;
+		if ($turno?->getEstado() === Estado::InService->value) {
+			throw new Refused('No hay un turno llamado para saltar.');
+		}
+		if ($turno?->getId() !== $turnoId) {
 			throw new Refused(self::CHANGED);
 		}
 		if ($turno->getDay() !== $this->today->day()) {
 			throw new Refused('Este turno es de un día anterior y ya no se podría volver a llamar. Usa “Iniciar atención” o “No se presentó”.');
 		}
-		if (!in_array($turno->getServicioId(), $this->links->ids(ServicioLinks::BOX, $boxId), true)) {
+		if (!in_array($turno->getServicioId(), $servicioIds, true)) {
 			throw new Refused('Esta ventanilla ya no atiende la unidad de este turno. Usa “Iniciar atención” o “No se presentó”.');
 		}
 
-		return $this->transition($boxId, $turno, Estado::Called, Estado::Skipped);
+		return $this->transition($boxId, $turno, Estado::from($turno->getEstado()), Estado::Skipped);
 	}
 
 	/**

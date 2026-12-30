@@ -53,15 +53,16 @@ class TurnoMapper extends QBMapper {
 
 	/**
 	 * How many turnos each (day, servicio, preferente, estado) holds between two
-	 * days, both included: the raw material of the statistics board. Counts only;
-	 * a turno has nothing else to report.
+	 * days, both included, and how many of them were called: the raw material of
+	 * the statistics board. Counts only; a turno has nothing else to report.
 	 *
-	 * @return list<array{day: string, servicio_id: int, preferente: bool, estado: string, n: int}>
+	 * @return list<array{day: string, servicio_id: int, preferente: bool, estado: string, n: int, called: int}>
 	 */
 	public function countsBetween(string $from, string $to): array {
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('day', 'servicio_id', 'preferente', 'estado')
 			->selectAlias($qb->func()->count('*'), 'n')
+			->selectAlias($qb->func()->count('called_at'), 'called')
 			->from($this->getTableName())
 			->where($qb->expr()->gte('day', $qb->createNamedParameter($from)))
 			->andWhere($qb->expr()->lte('day', $qb->createNamedParameter($to)))
@@ -79,6 +80,7 @@ class TurnoMapper extends QBMapper {
 				'preferente' => (bool)$row['preferente'],
 				'estado' => (string)$row['estado'],
 				'n' => (int)$row['n'],
+				'called' => (int)$row['called'],
 			];
 		}
 		$result->closeCursor();

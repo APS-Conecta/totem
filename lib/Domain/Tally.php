@@ -20,7 +20,7 @@ namespace OCA\Totem\Domain;
  */
 final class Tally {
 	/**
-	 * @param list<array{day: string, servicio_id: int, preferente: bool, estado: string, n: int}> $rows one per (day, servicio, preferente, estado)
+	 * @param list<array{day: string, servicio_id: int, preferente: bool, estado: string, n: int, called: int}> $rows one per (day, servicio, preferente, estado)
 	 * @param list<array{id: int, name: string, prefix: string, color: string, isSector: bool, active: bool}> $servicios in the order the board lists them
 	 * @param list<string> $days every day of the period, oldest first
 	 * @return array{sectores: array{rows: list<array<string, mixed>>, total: Figure}, servicios: array{rows: list<array<string, mixed>>, total: Figure}, total: Figure, days: list<array<string, mixed>>}
@@ -72,7 +72,7 @@ final class Tally {
 	 * the rows came in: the detail the CSV carries, of which every figure on the
 	 * board is a sum. A servicio the board does not know is left out, as in fold().
 	 *
-	 * @param list<array{day: string, servicio_id: int, preferente: bool, estado: string, n: int}> $rows
+	 * @param list<array{day: string, servicio_id: int, preferente: bool, estado: string, n: int, called: int}> $rows
 	 * @param list<array{id: int, name: string, prefix: string, color: string, isSector: bool, active: bool}> $servicios
 	 * @return list<array{day: string, servicio_id: int, preferente: bool, emitidos: int, atendidos: int, noShow: int, sinAtender: int}>
 	 */
@@ -118,7 +118,7 @@ final class Tally {
 
 	/**
 	 * @param Figure $figure
-	 * @param array{preferente: bool, estado: string, n: int} $row
+	 * @param array{preferente: bool, estado: string, n: int, called: int} $row
 	 */
 	private static function add(array &$figure, array $row): void {
 		foreach ([$row['preferente'] ? 'preferente' : 'general', 'total'] as $part) {
@@ -127,18 +127,23 @@ final class Tally {
 	}
 
 	/**
+	 * A skipped turno is a no se presentó once it has been called, and sin atender when it never was.
+	 *
 	 * @param Counts $counts
-	 * @param array{estado: string, n: int} $row
+	 * @param array{estado: string, n: int, called: int} $row
 	 * @return Counts
 	 */
 	private static function addCounts(array $counts, array $row): array {
-		$outcome = match (Estado::from($row['estado'])) {
+		$estado = Estado::from($row['estado']);
+		$outcome = match ($estado) {
 			Estado::Completed => 'atendidos',
 			Estado::NoShow, Estado::Skipped => 'noShow',
 			Estado::Waiting, Estado::Called, Estado::InService => 'sinAtender',
 		};
+		$neverCalled = $estado === Estado::Skipped ? $row['n'] - $row['called'] : 0;
 		$counts['emitidos'] += $row['n'];
-		$counts[$outcome] += $row['n'];
+		$counts[$outcome] += $row['n'] - $neverCalled;
+		$counts['sinAtender'] += $neverCalled;
 
 		return $counts;
 	}
