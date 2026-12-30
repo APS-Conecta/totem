@@ -165,11 +165,20 @@
 										{{ turno.label }}
 										<small>Saltado hace {{ turno.skippedMinutes }} min</small>
 									</span>
+									<NcButton
+										variant="secondary"
+										:disabled="!!view.current || !!sending"
+										:aria-label="`Llamar ${turno.label}`"
+										@click="act('call', { turnoId: turno.id }, turno.id)">
+										<template #icon>
+											<Spinner v-if="sending === turno.id" label="" inButton />
+											<Bullhorn v-else :size="20" />
+										</template>
+										Llamar
+									</NcButton>
 								</li>
 							</ul>
-							<p v-else>
-								Aquí quedan los turnos que saltes, para llamarlos después.
-							</p>
+							<p>{{ skippedNote }}</p>
 						</section>
 						<section class="totem-box__panel" aria-labelledby="totem-box-last">
 							<h3 id="totem-box-last">
@@ -246,7 +255,7 @@ export default {
 
 	emits: ['refresh'],
 	data() {
-		// `sending` is the action the server has not answered yet.
+		// `sending` is the pressed button whose action the server has not answered yet.
 		return { OFFLINE, chosen: null, view: null, now: Date.now(), sending: null, error: '', stateOffline: false }
 	},
 
@@ -263,6 +272,13 @@ export default {
 		/** The turno «Saltar» sets aside: the one called or, with the ventanilla free, the next one. */
 		skippable() {
 			return this.view.current && !this.isCalled ? null : this.shown
+		},
+
+		skippedNote() {
+			if (this.view.skipped.length === 0) {
+				return 'Aquí quedan los turnos que saltes, para llamarlos después.'
+			}
+			return this.view.current ? 'Podrás llamarlos al terminar el turno actual.' : 'Llámalos cuando la persona vuelva.'
 		},
 
 		heading() {
@@ -363,13 +379,14 @@ export default {
 		/**
 		 * @param action
 		 * @param body what the action names, for one that names a turno
+		 * @param button what tells the pressed button from another that does the same action
 		 */
-		async act(action, body) {
+		async act(action, body, button = action) {
 			if (this.sending) {
 				return
 			}
 			const id = this.chosen.id
-			this.sending = action
+			this.sending = button
 			this.error = ''
 			try {
 				const answer = await box.act(id, action, body)
@@ -663,7 +680,7 @@ export default {
 
 	.totem-box__panel--queue {
 		flex: 1 1 0;
-		min-height: 14em;
+		min-height: 12.5em;
 	}
 
 	/* What the window leaves it beside a queue at its least height: nearly two rows on a laptop, nearly four at most. */

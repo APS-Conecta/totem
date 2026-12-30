@@ -159,17 +159,18 @@ class TurnoMapper extends QBMapper {
 	}
 
 	/**
-	 * Take a waiting turno for a box. One conditional UPDATE: of two boxes
-	 * racing for the same turno exactly one sees an affected row.
+	 * Take a turno for a box from the estado the caller saw, waiting or skipped. One conditional UPDATE: of two boxes
+	 * racing for the same turno exactly one sees an affected row. finished_at, when it was skipped, is emptied.
 	 */
-	public function claim(int $id, int $boxId, int $now): bool {
+	public function claim(int $id, int $boxId, int $now, Estado $from = Estado::Waiting): bool {
 		$qb = $this->db->getQueryBuilder();
 		$qb->update($this->getTableName())
 			->set('estado', $qb->createNamedParameter(Estado::Called->value))
 			->set('box_id', $qb->createNamedParameter($boxId, IQueryBuilder::PARAM_INT))
 			->set('called_at', $qb->createNamedParameter($now, IQueryBuilder::PARAM_INT))
+			->set('finished_at', $qb->createNamedParameter(null, IQueryBuilder::PARAM_NULL))
 			->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
-			->andWhere($qb->expr()->eq('estado', $qb->createNamedParameter(Estado::Waiting->value)));
+			->andWhere($qb->expr()->eq('estado', $qb->createNamedParameter($from->value)));
 
 		return $qb->executeStatement() === 1;
 	}
@@ -204,16 +205,17 @@ class TurnoMapper extends QBMapper {
 	}
 
 	/**
-	 * Undo a claim that lost a race (a second call on the box, or the box's delete): the called turno is waiting
-	 * again, with no box and no first call. Not an Estado transition (nothing goes back); false when the turno is
-	 * not called at this box any more.
+	 * Undo a claim that lost a race (a second call on the box, or the box's delete): the called turno is again as it
+	 * was before the claim, or without $before waiting, with no box and no call. Not an Estado transition (nothing
+	 * goes back to the queue); false when the turno is not called at this box any more.
 	 */
-	public function release(int $id, int $boxId): bool {
+	public function release(int $id, int $boxId, ?Turno $before = null): bool {
 		$qb = $this->db->getQueryBuilder();
 		$qb->update($this->getTableName())
-			->set('estado', $qb->createNamedParameter(Estado::Waiting->value))
-			->set('box_id', $qb->createNamedParameter(null, IQueryBuilder::PARAM_NULL))
-			->set('called_at', $qb->createNamedParameter(null, IQueryBuilder::PARAM_NULL))
+			->set('estado', $qb->createNamedParameter($before?->getEstado() ?? Estado::Waiting->value))
+			->set('box_id', $qb->createNamedParameter($before?->getBoxId(), IQueryBuilder::PARAM_INT))
+			->set('called_at', $qb->createNamedParameter($before?->getCalledAt(), IQueryBuilder::PARAM_INT))
+			->set('finished_at', $qb->createNamedParameter($before?->getFinishedAt(), IQueryBuilder::PARAM_INT))
 			->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
 			->andWhere($qb->expr()->eq('box_id', $qb->createNamedParameter($boxId, IQueryBuilder::PARAM_INT)))
 			->andWhere($qb->expr()->eq('estado', $qb->createNamedParameter(Estado::Called->value)));
@@ -264,8 +266,8 @@ class TurnoMapper extends QBMapper {
 
 	/**
 	 * Whether each of the last turnos called today in this servicio was
-	 * preferente, newest first. called_at is the FIRST call, so a re-llamado
-	 * does not count as another call.
+	 * preferente, newest first. A turno counts once, at its last call: a box that
+	 * calls a skipped one moves called_at, a re-llamado does not.
 	 *
 	 * @return list<bool>
 	 */

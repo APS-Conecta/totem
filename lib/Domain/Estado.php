@@ -11,8 +11,8 @@ namespace OCA\Totem\Domain;
  *
  * The path is waiting -> called -> in_service -> completed; a called turno whose
  * patient does not come becomes no_show, and staff may set a waiting or a called
- * one aside: skipped.
- * Nothing goes back: a wrong servicio or preferente is not edited, the patient
+ * one aside: skipped, which a box may call later.
+ * Nothing goes back to the queue: a wrong servicio or preferente is not edited, the patient
  * takes a new turno (CONTEXT.md, "No se presentó", "Saltado").
  */
 enum Estado: string {
@@ -28,7 +28,8 @@ enum Estado: string {
 			self::Waiting => in_array($next, [self::Called, self::Skipped], true),
 			self::Called => in_array($next, [self::InService, self::NoShow, self::Skipped], true),
 			self::InService => $next === self::Completed,
-			self::Completed, self::NoShow, self::Skipped => false,
+			self::Skipped => $next === self::Called,
+			self::Completed, self::NoShow => false,
 		};
 	}
 }
