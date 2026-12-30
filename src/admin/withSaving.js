@@ -7,8 +7,9 @@ import { isGone, reasonFor } from './reason.js'
 /**
  * How the three configuration forms save, and what they say about it and about any other failure of theirs
  * (SaveButton, FormOutcome). The view brings
- * `form` (its `id` is null until the record exists), `editing` (whether that form is on screen), `formOf(record)`,
- * `load()`, and its records under the name they have in `admin`.
+ * `form` (its `id` is null until the record exists; where a view has forms of two kinds of record, `plural` says which),
+ * `editing` (whether that form is on screen), `formOf(record, plural)`, `load()`, and its records under the name they
+ * have in `admin`.
  */
 export default {
 	data() {
@@ -40,7 +41,7 @@ export default {
 		 * @param sent
 		 */
 		isOpen(sent) {
-			return this.form === sent || (sent.id !== null && this.form.id === sent.id)
+			return this.form === sent || (sent.id !== null && this.form.id === sent.id && this.form.plural === sent.plural)
 		},
 
 		/**
@@ -82,9 +83,8 @@ export default {
 		 * @param record.id
 		 * @param sentences what `reasonFor` says when the server gives no reason; `record` is what the notice names, the
 		 * record itself unless given
-		 * @param saveRest sends what else the form holds, once the server has answered with the stored record
 		 */
-		async saveForm(plural, { id, ...body }, sentences, saveRest = () => {}) {
+		async saveForm(plural, { id, ...body }, sentences) {
 			// The disabled button stops a second press only once the page has redrawn.
 			if (this.saving) {
 				return
@@ -95,9 +95,8 @@ export default {
 			try {
 				const stored = await admin[plural].save(id, body)
 				this.putInList(plural, stored)
-				await saveRest(stored)
 				if (this.isOpen(sent)) {
-					this.form = this.formOf(stored)
+					this.form = this.formOf(stored, plural)
 					this.isSaved = true
 				}
 			} catch (error) {

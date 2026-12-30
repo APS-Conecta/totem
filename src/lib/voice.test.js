@@ -22,6 +22,23 @@ describe('speak', () => {
 		expect(piper.say).toHaveBeenCalledWith('Turno Farmacia, preferente 12. Dirígete a Ventanilla 2.', 100)
 	})
 
+	it('asks whether to say it again only once the first saying has ended, and leaves it out when told no', async () => {
+		const log = []
+		const piper = { name: 'piper', available: async () => true, say: async () => {
+			log.push('begins')
+			await Promise.resolve()
+			log.push('ends')
+		} }
+		const again = () => {
+			log.push('again?')
+			return false
+		}
+		const used = await speak('hola', { engines: [piper], volume: 80, pauseMs: 0, again })
+
+		expect(log).toEqual(['begins', 'ends', 'again?'])
+		expect(used).toBe('piper')
+	})
+
 	it('falls back to the next engine when the first is unavailable', async () => {
 		const piper = engine('piper', { available: false })
 		const browser = engine('browser')

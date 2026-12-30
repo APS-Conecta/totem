@@ -318,14 +318,33 @@
 /* Every tile of a row is as high as the highest: the ventanillas take the room, the actions stay at the end. */
 .totem-boxes {
 	flex: 1;
+	display: grid;
+	align-content: start;
+	gap: var(--default-grid-baseline);
 	padding: 0;
 	list-style: none;
 }
 
-.totem-boxes li {
-	padding-block: calc(var(--default-grid-baseline) * 2);
-	border-block-start: 1px solid var(--color-border);
+/* Each ventanilla is a button as wide as the tile. Nextcloud's own button rules are more specific than two classes. */
+.totem-tile .totem-boxes [aria-pressed="false"] {
+	background-color: var(--color-background-hover);
+}
+
+.totem-tile .totem-boxes [aria-pressed="false"]:hover {
+	background-color: var(--color-background-dark);
+}
+
+.totem-tile .totem-boxes [aria-pressed="true"] {
+	outline: 2px solid var(--color-primary-element);
+}
+
+.totem-tile .totem-boxes .button-vue__text {
+	flex: 1;
+	padding-block: var(--default-grid-baseline);
 	font-weight: 600;
+	text-align: start;
+	white-space: normal;
+	overflow-wrap: anywhere;
 }
 
 .totem-boxes small {
@@ -333,6 +352,11 @@
 	font-size: var(--font-size-small);
 	font-weight: normal;
 	color: var(--color-text-maxcontrast);
+}
+
+/* The softer text does not read on the colour of the open one while the mouse is over it. */
+.totem-boxes [aria-pressed="true"] small {
+	color: inherit;
 }
 
 .totem-tile footer {
@@ -383,15 +407,6 @@
 	margin: 0;
 	font-size: 1em;
 	font-weight: 700;
-}
-
-/* One ventanilla in the form of its unidad. */
-.totem-form__part {
-	display: flex;
-	flex-direction: column;
-	gap: calc(var(--default-grid-baseline) * 3);
-	padding-block-end: calc(var(--default-grid-baseline) * 4);
-	border-block-end: 1px solid var(--color-border);
 }
 
 .totem-row {

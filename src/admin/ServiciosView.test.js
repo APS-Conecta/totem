@@ -31,7 +31,7 @@ async function mountView() {
 }
 
 const tiles = (wrapper) => wrapper.findAll('article')
-const pick = (wrapper, name) => wrapper.find(`button[aria-label="Editar ${name}"]`).trigger('click')
+const pick = (wrapper, name) => wrapper.find(`button[aria-label="Editar unidad ${name}"]`).trigger('click')
 const openNew = (wrapper) => wrapper.findAll('button').find((button) => button.text() === 'Nueva unidad').trigger('click')
 
 beforeEach(() => {
@@ -353,54 +353,33 @@ describe('ServiciosView saving', () => {
 
 describe('ServiciosView ventanillas', () => {
 	const button = (wrapper, text) => wrapper.findAll('button').find((candidate) => candidate.text() === text)
-	const group = (wrapper, name) => wrapper.find(`aside [role="group"][aria-label="${name}"]`)
-	const groups = (wrapper) => wrapper.findAll('aside [role="group"][aria-label]').map((candidate) => candidate.attributes('aria-label'))
-	const listed = (wrapper) => tiles(wrapper).map((tile) => tile.findAll('li').map((item) => item.text().replace(/\s+/g, ' ')))
-	const nameOf = (wrapper, name) => group(wrapper, name).find('input[maxlength="14"]')
-	const refusal = (status, message) => ({ response: { status, data: { message } } })
+	const rows = (wrapper) => tiles(wrapper).map((tile) => tile.findAll('li').map((item) => item.text().replace(/\s+/g, ' ')))
+	const open = (wrapper, name) => wrapper.findAll('li button').find((row) => row.text().startsWith(name)).trigger('click')
+	const ticks = (wrapper) => wrapper.findAll('aside input[type="checkbox"]').map(({ element }) => element.checked)
 
-	const open = (wrapper, name = 'Farmacia') => pick(wrapper, name)
-
-	async function submit(wrapper) {
-		await wrapper.find('form').trigger('submit')
-		await flushPromises()
-	}
-
-	async function add(wrapper, unidad = 'Farmacia') {
-		await wrapper.find(`button[aria-label="Agregar ventanilla a ${unidad}"]`).trigger('click')
-		await flushPromises()
-	}
-
-	const askToDelete = (wrapper, name) => group(wrapper, name).findAll('button').find((candidate) => candidate.text() === 'Eliminar ventanilla').trigger('click')
-
-	async function confirmDeletion(wrapper, name) {
-		await askToDelete(wrapper, name)
-		await button(wrapper, 'Sí, eliminar').trigger('click')
-		await flushPromises()
-	}
-
-	beforeEach(() => {
-		admin.boxes.list.mockResolvedValue([VENTANILLA1, OF_MUESTRAS, VENTANILLA3])
-		admin.servicios.save.mockResolvedValue(FARMACIA)
-	})
+	beforeEach(() => admin.boxes.list.mockResolvedValue([VENTANILLA1, OF_MUESTRAS, VENTANILLA3]))
 
 	it('lists each ventanilla under its own unidad, with the ones it helps', async () => {
 		const wrapper = await mountView()
 
-		expect(listed(wrapper)).toEqual([['Ventanilla 1', 'Ventanilla 3 También Toma de Muestras'], ['Ventanilla 2']])
+		expect(rows(wrapper)).toEqual([['Ventanilla 1 Solo Farmacia', 'Ventanilla 3 También Toma de Muestras'], ['Ventanilla 2 Solo Toma de Muestras']])
 	})
 
-	it('opens them in the editor of their unidad, with every other unidad under "También atiende"', async () => {
+	it('opens one alone, with every unidad under "Pertenece a" and the others under "También atiende"', async () => {
+		admin.servicios.list.mockResolvedValue([FARMACIA, AZUL, MUESTRAS])
 		const wrapper = await mountView()
 
-		await open(wrapper)
+		await open(wrapper, 'Ventanilla 3')
 
-		expect(groups(wrapper)).toEqual(['Ventanilla 1', 'Ventanilla 3'])
-		expect(nameOf(wrapper, 'Ventanilla 3').element.value).toBe('Ventanilla 3')
-		const help = group(wrapper, 'Ventanilla 3').find('fieldset')
-		expect(help.find('legend').text()).toBe('También atiende')
-		expect(help.findAll('input[type="checkbox"]').map((box) => box.element.checked)).toEqual([true])
-		expect(help.text()).toContain('Toma de Muestras')
+		expect(wrapper.find('aside h2').text()).toBe('Ventanilla 3')
+		expect(wrapper.find('aside').text()).toContain('Editar ventanilla de Farmacia')
+		expect(field(wrapper, 'Nombre de la ventanilla').value).toBe('Ventanilla 3')
+		expect(field(wrapper, 'Nombre de la ventanilla').maxLength).toBe(14)
+		expect([...field(wrapper, 'Pertenece a').options].map((option) => option.text.trim())).toEqual(['Farmacia', 'Sector Azul', 'Toma de Muestras'])
+		expect(field(wrapper, 'Pertenece a').selectedOptions[0].text.trim()).toBe('Farmacia')
+		expect(ticks(wrapper)).toEqual([false, true])
+		expect(wrapper.findAll('[aria-pressed="true"]').map((row) => row.text().split(' También')[0])).toEqual(['Ventanilla 3'])
+		expect(wrapper.find('.totem-tile--selected').exists()).toBe(false)
 	})
 
 	it('has no "También atiende" while there is no other unidad', async () => {
@@ -408,9 +387,40 @@ describe('ServiciosView ventanillas', () => {
 		admin.boxes.list.mockResolvedValue([VENTANILLA1])
 		const wrapper = await mountView()
 
-		await open(wrapper)
+		await open(wrapper, 'Ventanilla 1')
 
-		expect(group(wrapper, 'Ventanilla 1').find('fieldset').exists()).toBe(false)
+		expect(wrapper.find('aside fieldset').exists()).toBe(false)
+	})
+
+	it('asks before deleting, naming the stored ventanilla, with the focus on "Cancelar", which deletes nothing', async () => {
+		const wrapper = await mountView()
+		await open(wrapper, 'Ventanilla 3')
+		await wrapper.find('input[maxlength="14"]').setValue('Otro nombre')
+
+		await button(wrapper, 'Eliminar ventanilla').trigger('click')
+		await flushPromises()
+
+		expect(wrapper.find('aside').text()).toContain('¿Eliminar Ventanilla 3?')
+		expect(document.activeElement.textContent.trim()).toBe('Cancelar')
+		await button(wrapper, 'Cancelar').trigger('click')
+
+		expect(wrapper.find('aside').text()).not.toContain('¿Eliminar')
+		expect(admin.boxes.remove).not.toHaveBeenCalled()
+	})
+
+	it('leaves another ventanilla opened meanwhile alone when one is deleted', async () => {
+		admin.boxes.remove.mockResolvedValue({})
+		const wrapper = await mountView()
+		await open(wrapper, 'Ventanilla 3')
+		await button(wrapper, 'Eliminar ventanilla').trigger('click')
+
+		button(wrapper, 'Sí, eliminar').trigger('click')
+		await open(wrapper, 'Ventanilla 2')
+		await flushPromises()
+
+		expect(admin.boxes.remove).toHaveBeenCalledWith(30)
+		expect(rows(wrapper)[0]).toEqual(['Ventanilla 1 Solo Farmacia'])
+		expect(wrapper.find('aside h2').text()).toBe('Ventanilla 2')
 	})
 
 	it.each([
@@ -420,214 +430,16 @@ describe('ServiciosView ventanillas', () => {
 		[['Box 1', 'Preferente'], 'Ventanilla 2'],
 		[['Ventanilla 10'], 'Ventanilla 1'],
 		[['Ventanilla1K2Z'], 'Ventanilla 1'],
-	])('with %j, "Agregar ventanilla" proposes %s and stores nothing yet', async (names, proposed) => {
+	])('with %j, "+ Ventanilla" creates %s at once and opens no editor', async (names, created) => {
 		admin.boxes.list.mockResolvedValue([...names.map((name, index) => ({ id: 50 + index, name, servicioIds: [1] })), OF_MUESTRAS])
-		const wrapper = await mountView()
-		await open(wrapper)
-
-		await button(wrapper, 'Agregar ventanilla').trigger('click')
-
-		expect(groups(wrapper)).toEqual([...names, proposed])
-		expect(admin.boxes.save).not.toHaveBeenCalled()
-	})
-
-	it('saves only the ventanillas that changed, their own unidad first', async () => {
-		admin.boxes.save.mockImplementation(async (id, body) => ({ id: id ?? 60, ...body }))
-		const wrapper = await mountView()
-		await open(wrapper)
-		await nameOf(wrapper, 'Ventanilla 3').setValue('Preferente')
-		await button(wrapper, 'Agregar ventanilla').trigger('click')
-
-		await submit(wrapper)
-
-		expect(admin.boxes.save.mock.calls).toEqual([
-			[30, { name: 'Preferente', servicioIds: [1, 2] }],
-			[null, { name: 'Ventanilla 2', servicioIds: [1] }],
-		])
-		expect(listed(wrapper)[0]).toEqual(['Preferente También Toma de Muestras', 'Ventanilla 1', 'Ventanilla 2'])
-		expect(admin.boxes.list).toHaveBeenCalledTimes(1)
-		expect(wrapper.text()).toContain('Guardado.')
-	})
-
-	it('saves a ventanilla whose helped unidades changed', async () => {
-		admin.boxes.save.mockImplementation(async (id, body) => ({ id, ...body }))
-		const wrapper = await mountView()
-		await open(wrapper)
-
-		await group(wrapper, 'Ventanilla 3').find('input[type="checkbox"]').element.click()
-		await submit(wrapper)
-
-		expect(admin.boxes.save.mock.calls).toEqual([[30, { name: 'Ventanilla 3', servicioIds: [1] }]])
-	})
-
-	const choice = (wrapper, name) => group(wrapper, name).find('select')
-	const give = (wrapper, name, unidad) => choice(wrapper, name).findAll('option').find((option) => option.text() === unidad).setValue()
-	const chosen = (wrapper, name) => choice(wrapper, name).element.selectedOptions[0].textContent.trim()
-
-	it('offers "Pertenece a" only for a ventanilla that attends more than one, with those it attends and the open one chosen', async () => {
-		admin.servicios.list.mockResolvedValue([FARMACIA, MUESTRAS, AZUL])
-		const wrapper = await mountView()
-
-		await open(wrapper)
-
-		expect(choice(wrapper, 'Ventanilla 1').exists()).toBe(false)
-		expect(group(wrapper, 'Ventanilla 3').find('label:has(select)').text()).toMatch(/^Pertenece a/)
-		expect(choice(wrapper, 'Ventanilla 3').findAll('option').map((option) => option.text())).toEqual(['Farmacia', 'Toma de Muestras'])
-		expect(chosen(wrapper, 'Ventanilla 3')).toBe('Farmacia')
-	})
-
-	it('saves the chosen unidad first, then the open one and the rest, and lists the ventanilla there', async () => {
-		admin.servicios.list.mockResolvedValue([FARMACIA, MUESTRAS, AZUL])
-		admin.boxes.list.mockResolvedValue([{ ...VENTANILLA3, servicioIds: [1, 2, 4] }])
-		admin.boxes.save.mockImplementation(async (id, body) => ({ id, ...body }))
-		const wrapper = await mountView()
-		await open(wrapper)
-
-		await give(wrapper, 'Ventanilla 3', 'Sector Azul')
-		await submit(wrapper)
-
-		expect(admin.boxes.save.mock.calls).toEqual([[30, { name: 'Ventanilla 3', servicioIds: [4, 1, 2] }]])
-		// By name: Farmacia, Sector Azul, Toma de Muestras.
-		expect(listed(wrapper)).toEqual([[], ['Ventanilla 3 También Farmacia, Toma de Muestras'], []])
-		expect(groups(wrapper)).toEqual([])
-	})
-
-	it('goes back to the open unidad when the chosen one is unticked, and not when another is', async () => {
-		admin.servicios.list.mockResolvedValue([FARMACIA, MUESTRAS, AZUL])
-		admin.boxes.list.mockResolvedValue([{ ...VENTANILLA3, servicioIds: [1, 2, 4] }])
-		const wrapper = await mountView()
-		await open(wrapper)
-		const [muestras, azul] = group(wrapper, 'Ventanilla 3').findAll('input[type="checkbox"]').map(({ element }) => element)
-
-		await give(wrapper, 'Ventanilla 3', 'Toma de Muestras')
-		azul.click()
-		await flushPromises()
-		expect(chosen(wrapper, 'Ventanilla 3')).toBe('Toma de Muestras')
-
-		azul.click()
-		await flushPromises()
-		muestras.click()
-		await flushPromises()
-		expect(chosen(wrapper, 'Ventanilla 3')).toBe('Farmacia')
-
-		muestras.click()
-		await flushPromises()
-		expect(chosen(wrapper, 'Ventanilla 3')).toBe('Farmacia')
-	})
-
-	it('names the ventanilla that no longer exists when saving it, and reads the lists again', async () => {
-		admin.boxes.save.mockRejectedValue(refusal(404))
-		const wrapper = await mountView()
-		await open(wrapper)
-		await nameOf(wrapper, 'Ventanilla 3').setValue('Preferente')
-
-		await submit(wrapper)
-
-		expect(wrapper.find('[role="alert"]').text()).toBe('Ventanilla 3 ya no existe.')
-		expect(wrapper.text()).not.toContain('Guardado.')
-		expect(admin.boxes.list).toHaveBeenCalledTimes(2)
-	})
-
-	it('asks before deleting, naming the stored ventanilla, with the focus on "Cancelar", which deletes nothing', async () => {
-		const wrapper = await mountView()
-		await open(wrapper)
-		await nameOf(wrapper, 'Ventanilla 3').setValue('Otro nombre')
-
-		await askToDelete(wrapper, 'Ventanilla 3')
-		await flushPromises()
-
-		expect(group(wrapper, 'Ventanilla 3').text()).toContain('¿Eliminar Ventanilla 3?')
-		expect(document.activeElement.textContent.trim()).toBe('Cancelar')
-		await button(wrapper, 'Cancelar').trigger('click')
-
-		expect(group(wrapper, 'Ventanilla 3').text()).not.toContain('¿Eliminar')
-		expect(admin.boxes.remove).not.toHaveBeenCalled()
-	})
-
-	it('deletes on "Sí, eliminar" and keeps what else was typed', async () => {
-		admin.boxes.remove.mockResolvedValue({})
-		const wrapper = await mountView()
-		await open(wrapper)
-		await nameOf(wrapper, 'Ventanilla 1').setValue('A medio editar')
-
-		await confirmDeletion(wrapper, 'Ventanilla 3')
-
-		expect(admin.boxes.remove).toHaveBeenCalledWith(30)
-		expect(listed(wrapper)[0]).toEqual(['Ventanilla 1'])
-		expect(groups(wrapper)).toEqual(['Ventanilla 1'])
-		expect(nameOf(wrapper, 'Ventanilla 1').element.value).toBe('A medio editar')
-		expect(wrapper.text()).toContain('Ventanilla eliminada.')
-	})
-
-	it('takes a proposed ventanilla away without asking the server', async () => {
-		const wrapper = await mountView()
-		await open(wrapper)
-		await button(wrapper, 'Agregar ventanilla').trigger('click')
-
-		await confirmDeletion(wrapper, 'Ventanilla 2')
-
-		expect(admin.boxes.remove).not.toHaveBeenCalled()
-		expect(groups(wrapper)).toEqual(['Ventanilla 1', 'Ventanilla 3'])
-	})
-
-	it('shows why a ventanilla that holds a turno was not deleted, and keeps it', async () => {
-		admin.boxes.remove.mockRejectedValue(refusal(422, 'Esta ventanilla tiene un turno en curso.'))
-		const wrapper = await mountView()
-		await open(wrapper)
-
-		await confirmDeletion(wrapper, 'Ventanilla 3')
-
-		expect(wrapper.find('[role="alert"]').text()).toBe('Esta ventanilla tiene un turno en curso.')
-		expect(groups(wrapper)).toEqual(['Ventanilla 1', 'Ventanilla 3'])
-	})
-
-	it('says a deleted ventanilla no longer existed, and drops it', async () => {
-		admin.boxes.remove.mockRejectedValue(refusal(404))
-		const wrapper = await mountView()
-		await open(wrapper)
-
-		await confirmDeletion(wrapper, 'Ventanilla 3')
-
-		expect(wrapper.find('[role="alert"]').text()).toBe('Esta ventanilla ya no existe.')
-		expect(groups(wrapper)).toEqual(['Ventanilla 1'])
-		expect(listed(wrapper)[0]).toEqual(['Ventanilla 1'])
-	})
-
-	it.each([
-		['deleted', () => admin.boxes.remove.mockResolvedValue({}), []],
-		['refused', () => admin.boxes.remove.mockRejectedValue(refusal(422, 'Esta ventanilla tiene un turno en curso.')), ['No se pudo eliminar «Ventanilla 3» de «Farmacia». Esta ventanilla tiene un turno en curso.']],
-	])('leaves another unidad opened meanwhile alone when the ventanilla is %s', async (_, answer, notices) => {
-		const error = vi.fn()
-		vi.stubGlobal('OCP', { Toast: { error } })
-		answer()
-		const wrapper = await mountView()
-		await open(wrapper)
-		await askToDelete(wrapper, 'Ventanilla 3')
-
-		button(wrapper, 'Sí, eliminar').trigger('click')
-		await open(wrapper, 'Toma de Muestras')
-		await flushPromises()
-
-		expect(groups(wrapper)).toEqual(['Ventanilla 2'])
-		expect(wrapper.find('[role="alert"]').exists()).toBe(false)
-		expect(wrapper.text()).not.toContain('Ventanilla eliminada.')
-		expect(error.mock.calls.map(([notice]) => notice.textContent)).toEqual(notices)
-	})
-
-	it('"+ Ventanilla" creates the lowest number free at once, also in the open editor and past what it proposes', async () => {
 		admin.boxes.save.mockImplementation(async (id, body) => ({ id: 70, ...body }))
 		const wrapper = await mountView()
-		await add(wrapper)
-		expect(admin.boxes.save).toHaveBeenLastCalledWith(null, { name: 'Ventanilla 2', servicioIds: [1] })
-		expect(listed(wrapper)[0]).toEqual(['Ventanilla 1', 'Ventanilla 2', 'Ventanilla 3 También Toma de Muestras'])
+
+		await wrapper.find('button[aria-label="Agregar ventanilla a Farmacia"]').trigger('click')
+		await flushPromises()
+
+		expect(admin.boxes.save.mock.calls).toEqual([[null, { name: created, servicioIds: [1] }]])
+		expect(rows(wrapper)[0]).toEqual([...names, created].sort().map((name) => `${name} Solo Farmacia`))
 		expect(wrapper.find('aside').exists()).toBe(false)
-
-		await open(wrapper)
-		await button(wrapper, 'Agregar ventanilla').trigger('click')
-		admin.boxes.save.mockImplementation(async (id, body) => ({ id: 80, ...body }))
-		await add(wrapper)
-
-		expect(admin.boxes.save).toHaveBeenLastCalledWith(null, { name: 'Ventanilla 5', servicioIds: [1] })
-		expect(groups(wrapper)).toEqual(['Ventanilla 1', 'Ventanilla 2', 'Ventanilla 3', 'Ventanilla 4', 'Ventanilla 5'])
 	})
 })

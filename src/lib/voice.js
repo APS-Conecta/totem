@@ -4,18 +4,19 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /**
  * Say `text` twice (a room is noisy and a voice is gone once spoken) with the first engine that
- * can. An engine is `{ name, available(), say(text, volume) }`; an unavailable or failing one
- * hands over to the next. Answers the name of the engine that spoke, or null when none could:
- * the chime and the pulsing card still announce, so this never throws.
+ * can, or once when `again`, asked as the first saying ends, answers false. An engine is
+ * `{ name, available(), say(text, volume) }`; an unavailable or failing one hands over to the next.
+ * Answers the name of the engine that spoke, or null when none could: the chime and the pulsing
+ * card still announce, so this never throws.
  *
  * @param text
  * @param root0
  * @param root0.engines
  * @param root0.volume
  * @param root0.pauseMs
- * @param root0.times
+ * @param root0.again
  */
-export async function speak(text, { engines, volume, pauseMs = 700, times = 2 }) {
+export async function speak(text, { engines, volume, pauseMs = 700, again = () => true }) {
 	if (volume <= 0) {
 		return null
 	}
@@ -24,10 +25,9 @@ export async function speak(text, { engines, volume, pauseMs = 700, times = 2 })
 			if (!(await engine.available())) {
 				continue
 			}
-			for (let i = 0; i < times; i++) {
-				if (i > 0) {
-					await sleep(pauseMs)
-				}
+			await engine.say(text, volume)
+			if (again()) {
+				await sleep(pauseMs)
 				await engine.say(text, volume)
 			}
 			return engine.name
