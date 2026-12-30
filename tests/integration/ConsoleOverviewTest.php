@@ -110,13 +110,4 @@ final class ConsoleOverviewTest extends IntegrationTestCase {
 	private function overview(): array {
 		return (new CallController(Server::get(IRequest::class), $this->calls(), Server::get(BoxService::class)))->boxes()->getData();
 	}
-
-	/** Calls the box's next turno, a second after the call before, and marks it No se presentó; answers its label. */
-	private function callAndClose(int $box): string {
-		$this->now++;
-		$label = $this->calls()->callNext($box)['current']['label'];
-		$this->calls()->absent($box);
-
-		return $label;
-	}
 }

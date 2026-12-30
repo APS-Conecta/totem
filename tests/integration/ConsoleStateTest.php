@@ -144,18 +144,17 @@ final class ConsoleStateTest extends IntegrationTestCase {
 	}
 
 	public function testATurnoSkippedWithoutACallDoesNotCountInTheOrderOfCalls(): void {
-		$preferentes = $generales = [];
 		foreach ([1, 2, 3, 4] as $seq) {
-			$preferentes[] = $this->turno($this->farmacia, true, $seq, $this->now)->getId();
-			$generales[] = $this->turno($this->farmacia, false, $seq, $this->now)->getId();
+			$preferentes[$seq] = $this->turno($this->farmacia, true, $seq, $this->now)->getId();
+			$generales[$seq] = $this->turno($this->farmacia, false, $seq, $this->now)->getId();
 		}
 
-		$this->assertSame($preferentes[0], $this->callAndClose());
-		$this->assertSame($preferentes[2], $this->skip($this->box, $preferentes[1])['next']['id'], 'one preferente was called, so another is due');
-		$this->assertSame($preferentes[2], $this->callAndClose());
-		$this->assertSame($generales[1], $this->skip($this->box, $generales[0])['next']['id'], 'two preferentes were called, so a general is still due');
-		$this->assertSame($generales[1], $this->callAndClose());
-		$this->assertSame($preferentes[3], $this->state($this->box)['next']['id']);
+		$this->assertSame('FAR-P-001', $this->callAndClose($this->box));
+		$this->assertSame('FAR-P-003', $this->skip($this->box, $preferentes[2])['next']['label'], 'one preferente was called, so another is due');
+		$this->assertSame('FAR-P-003', $this->callAndClose($this->box));
+		$this->assertSame('FAR-G-002', $this->skip($this->box, $generales[1])['next']['label'], 'two preferentes were called, so a general is still due');
+		$this->assertSame('FAR-G-002', $this->callAndClose($this->box));
+		$this->assertSame('FAR-P-004', $this->state($this->box)['next']['label']);
 	}
 
 	public function testATurnoTheBoxCannotSkipIsRefusedAndStaysAsItWas(): void {
@@ -220,15 +219,6 @@ final class ConsoleStateTest extends IntegrationTestCase {
 			$this->calls()->start($box);
 		}
 		$this->calls()->$action($box);
-
-		return $id;
-	}
-
-	/** Calls the box's next turno a second later and closes it; answers its id. */
-	private function callAndClose(): int {
-		$this->now++;
-		$id = $this->calls()->callNext($this->box)['current']['id'];
-		$this->calls()->absent($this->box);
 
 		return $id;
 	}
