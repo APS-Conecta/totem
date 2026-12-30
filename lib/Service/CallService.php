@@ -90,7 +90,7 @@ class CallService {
 				// The claim has committed before this count (autocommit; a caller's transaction under MySQL's REPEATABLE READ would hide a racing claim).
 				if ($this->turnos->countActiveForBox($boxId) > 1) {
 					$this->turnos->release($id, $boxId, $turno); // false when a console already moved it on: it keeps that estado, unannounced
-					continue; // refused above, unless the racing call gave its turno back too: the box then holds nothing, so choose again
+					continue; // refused above, or below on the last attempt, unless the racing call gave its turno back too: the box then holds nothing, so choose again
 				}
 				// Re-read the box after the claim, as the count above: a racing delete either sees this claim or is seen here.
 				try {
@@ -105,7 +105,7 @@ class CallService {
 			}
 		}
 
-		throw new Refused('Otra ventanilla tomó ese turno. Inténtalo de nuevo.');
+		throw new Refused($this->turnos->findActiveForBox($boxId) === null ? 'Otra ventanilla tomó ese turno. Inténtalo de nuevo.' : self::STILL_HOLDS);
 	}
 
 	/** Announce the held turno again: another llamado, the turno itself unchanged. */
