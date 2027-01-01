@@ -12,7 +12,7 @@ namespace OCA\Totem\Domain;
  * private network, on a JetDirect port. That keeps the feature from being a way to probe loopback services,
  * cloud metadata endpoints, other hosts on the Internet or arbitrary ports (docs/threat-model.md).
  *
- * Pure: the name resolver is passed in, so a test gives it a fake.
+ * The name resolver is passed in, so a test gives it a fake.
  */
 final class PrinterAddress {
 	private const NETWORK = 'La impresora debe estar en la red de la clínica (direcciones 10.x, 172.16 a 172.31 o 192.168.x).';
@@ -56,7 +56,7 @@ final class PrinterAddress {
 	/** @return array{0: string, 1: null}|array{0: null, 1: string} */
 	private static function hostAddress(string $host, callable $resolve): array {
 		if (filter_var($host, FILTER_VALIDATE_IP) !== false) {
-			return self::isPrivate($host) ? [$host, null] : [null, self::NETWORK];
+			return self::isOnTheClinicNetwork($host) ? [$host, null] : [null, self::NETWORK];
 		}
 		if (strlen($host) > 253 || preg_match('/^[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?$/', $host) !== 1) {
 			return [null, self::NOT_FOUND];
@@ -66,12 +66,36 @@ final class PrinterAddress {
 			return [null, self::NOT_FOUND];
 		}
 		foreach ($addresses as $address) {
-			if (!self::isPrivate($address)) {
+			if (!self::isOnTheClinicNetwork($address)) {
 				return [null, self::NETWORK];
 			}
 		}
 
 		return [$addresses[0], null];
+	}
+
+	private static function isOnTheClinicNetwork(string $address): bool {
+		return self::isPrivate($address) && !self::isOnTheSuiteNetwork($address);
+	}
+
+	/**
+	 * Whether the address is on a network this container is attached to. Only the suite's (AIO's) container asks:
+	 * that network holds its containers, while a server installed without it may share the printers' network.
+	 */
+	private static function isOnTheSuiteNetwork(string $address): bool {
+		if (getenv('THIS_IS_AIO') !== 'true') {
+			return false;
+		}
+		foreach (net_get_interfaces() ?: [] as $interface) {
+			foreach ($interface['unicast'] ?? [] as $own) {
+				$mask = ip2long($own['netmask'] ?? '');
+				if ($mask !== false && (ip2long($own['address']) & $mask) === (ip2long($address) & $mask)) {
+					return true;
+				}
+			}
+		}
+
+		return false;
 	}
 
 	private static function isPrivate(string $address): bool {
