@@ -9,8 +9,10 @@ namespace OCA\Totem\Tests\Integration;
 use OCA\Totem\Db\Totem;
 use OCA\Totem\Db\TotemMapper;
 use OCA\Totem\Domain\PrintableTicket;
+use OCA\Totem\Exception\Refused;
 use OCA\Totem\Service\PrinterTransport;
 use OCA\Totem\Service\TicketPrinter;
+use OCA\Totem\Service\TotemService;
 use OCP\ICacheFactory;
 use OCP\Server;
 use Psr\Log\AbstractLogger;
@@ -22,6 +24,7 @@ use Psr\Log\AbstractLogger;
  * The clock, the resolver and the logger are stand-ins; everything else is the container's.
  */
 final class PrinterNameLookupTest extends IntegrationTestCase {
+	private const NETWORK = 'La impresora debe estar en la red de la clínica (direcciones 10.x, 172.16 a 172.31 o 192.168.x).';
 	private const START = 1_792_400_000;
 
 	private int $lookups = 0;
@@ -37,6 +40,11 @@ final class PrinterNameLookupTest extends IntegrationTestCase {
 		$this->answer = fn (): false => false;
 		// The cache outlives a test, so each test names a printer host no other test has used.
 		$this->host = 'impresora-' . bin2hex(random_bytes(6)) . '.clinica';
+	}
+
+	protected function tearDown(): void {
+		putenv('THIS_IS_AIO');
+		parent::tearDown();
 	}
 
 	private function printer(): TicketPrinter {
@@ -165,7 +173,31 @@ final class PrinterNameLookupTest extends IntegrationTestCase {
 			'host' => $this->host,
 			'address' => null,
 			'port' => 9100,
-			'reason' => 'La impresora debe estar en la red de la clínica (direcciones 10.x, 172.16 a 172.31 o 192.168.x).',
+			'reason' => self::NETWORK,
 		]]], $this->warnings);
+	}
+
+	public function testInTheSuiteANameOnTheContainersNetworkIsNotAPrinters(): void {
+		putenv('THIS_IS_AIO=true');
+		$this->answer = fn (): array => [$this->ownAddress()];
+
+		$this->assertFalse($this->print($this->printer(), $this->totem('sala', 'Sala', $this->host)));
+
+		$this->assertSame([[null, self::NETWORK]], array_map(fn (array $warning): array => [$warning[1]['address'], $warning[1]['reason']], $this->warnings));
+	}
+
+	public function testInTheSuiteATotemIsNotSavedWithAnAddressOnTheContainersNetwork(): void {
+		putenv('THIS_IS_AIO=true');
+
+		$this->expectExceptionObject(new Refused(self::NETWORK));
+		Server::get(TotemService::class)->create(['name' => 'Sala', 'printerHost' => $this->ownAddress()]);
+	}
+
+	public function testInTheSuiteATotemKeepsAPrinterOnAnotherPrivateNetwork(): void {
+		putenv('THIS_IS_AIO=true');
+		// The two ranges differ, so one of them is never the container's.
+		$host = str_starts_with($this->ownAddress(), '192.168.') ? '10.20.30.40' : '192.168.1.50';
+
+		$this->assertSame($host, Server::get(TotemService::class)->create(['name' => 'Sala', 'printerHost' => $host])['printerHost']);
 	}
 }
